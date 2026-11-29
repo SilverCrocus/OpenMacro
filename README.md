@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/icon-rounded.png" width="128" alt="OpenMacro's icon: a smiling blue bowl of broccoli, rice and salmon">
+  <img src="docs/images/icon-rounded.png" width="128" alt="OpenMacro's icon: a ring split into pink, yellow and green arcs for protein, fat and carbs">
 </p>
 
 <h1 align="center">OpenMacro</h1>
