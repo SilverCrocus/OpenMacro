@@ -31,7 +31,36 @@ const MAIN_CSS: Asset = asset!("/assets/main.css");
 const ICON: Asset = asset!("/assets/icon-192.png");
 
 fn main() {
+    #[cfg(feature = "mobile")]
+    dioxus::LaunchBuilder::new()
+        .with_cfg(first_paint())
+        .launch(App);
+    #[cfg(not(feature = "mobile"))]
     dioxus::launch(App);
+}
+
+/// Starts the page already styled, in the saved theme. Added by the app as
+/// it renders, the stylesheet arrived just after the first paint, so the
+/// app showed as an unstyled white page for a moment when it opened.
+/// Until the page paints, the web view shows the theme's background rather
+/// than white.
+#[cfg(feature = "mobile")]
+fn first_paint() -> dioxus::mobile::Config {
+    let theme = persist::Persistence::open()
+        .load_prefs()
+        .unwrap_or_default()
+        .theme;
+    let background = match theme {
+        prefs::Theme::Light => (0xf4, 0xf5, 0xf7, 0xff),
+        // System could be either, so it's dark like the splash screen.
+        prefs::Theme::Dark | prefs::Theme::System => (0x0f, 0x11, 0x15, 0xff),
+    };
+    dioxus::mobile::Config::new()
+        .with_custom_head(format!(
+            r#"<link rel="stylesheet" href="{MAIN_CSS}"><script>document.documentElement.dataset.theme = "{}";</script>"#,
+            theme.code()
+        ))
+        .with_background_color(background)
 }
 
 #[component]
@@ -108,7 +137,10 @@ fn App() -> Element {
         document::Title { "OpenMacro" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" }
         document::Meta { name: "theme-color", content: "#0f1115" }
-        document::Stylesheet { href: MAIN_CSS }
+        // On Android the stylesheet is in the page's own head (see first_paint).
+        if cfg!(not(feature = "mobile")) {
+            document::Stylesheet { href: MAIN_CSS }
+        }
         document::Link { rel: "icon", href: ICON }
         Router::<Route> {}
     }
