@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 use openmacro_core::expenditure::EstimateStatus;
 use openmacro_core::nutrients::Nutrient;
 
-use super::{Ring, Sparkline, fmt0};
+use super::{Icon, Ring, Sparkline, fmt0};
 use crate::prefs;
 use crate::state::{AppState, CoachSnapshot, day_totals, today, week_start};
 
@@ -36,9 +36,38 @@ pub fn Dashboard() -> Element {
         .iter()
         .map(|(_, e, t, _)| e.max(*t))
         .fold(1.0, f64::max);
+    let week_logged: Vec<f64> = week
+        .iter()
+        .map(|(_, e, _, _)| *e)
+        .filter(|e| *e > 0.0)
+        .collect();
+    let week_avg = (!week_logged.is_empty())
+        .then(|| prefs::energy(week_logged.iter().sum::<f64>() / week_logged.len() as f64));
 
-    let today_kcal = day_totals(&log, today).get_or_zero(Nutrient::Energy);
-    let today_target = coach.target_for(today).kcal;
+    let today_totals = day_totals(&log, today);
+    let today_targets = coach.target_for(today);
+    let today_kcal = today_totals.get_or_zero(Nutrient::Energy);
+    let today_target = today_targets.kcal;
+    let today_macros = [
+        (
+            "Protein",
+            "protein",
+            today_totals.get_or_zero(Nutrient::Protein),
+            today_targets.protein_g,
+        ),
+        (
+            "Fat",
+            "fat",
+            today_totals.get_or_zero(Nutrient::Fat),
+            today_targets.fat_g,
+        ),
+        (
+            "Carbs",
+            "carbs",
+            today_totals.get_or_zero(Nutrient::Carbs),
+            today_targets.carbs_g,
+        ),
+    ];
     let (left_text, is_over) = remaining_text(
         prefs::energy_value(today_kcal),
         prefs::energy_value(today_target),
@@ -191,11 +220,7 @@ pub fn Dashboard() -> Element {
         })
         .count();
 
-    let today_text = format!(
-        "{} / {}",
-        prefs::energy(today_kcal),
-        prefs::energy(today_target)
-    );
+    let date_text = today.format("%A %-d %B").to_string();
     let trend_text = trend_now.map_or("—".into(), |kg| prefs::weight(kg, 1));
     let trend_change_text = trend_change.map_or("Not enough data".into(), |c| {
         format!(
@@ -213,7 +238,10 @@ pub fn Dashboard() -> Element {
 
     rsx! {
         header { class: "page-header",
-            h1 { "Dashboard" }
+            div { class: "page-title",
+                span { class: "eyebrow", "{date_text}" }
+                h1 { "Dashboard" }
+            }
         }
         super::update::UpdateCard {}
         if !empty {
@@ -238,53 +266,83 @@ pub fn Dashboard() -> Element {
             }
         }
         section { class: "card hero",
-            div { class: "hero-ring",
-                Ring { fraction: today_kcal / today_target.max(1.0), size: 88 }
-                div { class: "hero-ring-label",
-                    span { class: "hero-ring-num", "{left_text}" }
-                    span { class: "muted", "{energy_unit} {left_word}" }
+            div { class: "hero-top",
+                div { class: "hero-side",
+                    span { class: "hero-side-label", "Eaten" }
+                    span { class: "hero-side-num", {prefs::energy(today_kcal)} }
+                }
+                div { class: "hero-ring",
+                    Ring { fraction: today_kcal / today_target.max(1.0), size: 148 }
+                    div { class: "hero-ring-label",
+                        span { class: "hero-ring-num", "{left_text}" }
+                        span { class: "hero-ring-unit", "{energy_unit} {left_word}" }
+                    }
+                }
+                div { class: "hero-side",
+                    span { class: "hero-side-label", "Target" }
+                    span { class: "hero-side-num", {prefs::energy(today_target)} }
                 }
             }
-            div {
-                div { class: "muted", "Today" }
-                div { class: "hero-num", "{today_text}" }
-                div { class: "muted", "{energy_unit} eaten / target" }
+            div { class: "hero-macros",
+                for (label , tone , eaten , goal) in today_macros {
+                    div {
+                        key: "{tone}",
+                        class: if eaten > goal * 1.05 { "hero-macro {tone} over" } else { "hero-macro {tone}" },
+                        span { class: "hero-macro-label", "{label}" }
+                        span { class: "hero-macro-value",
+                            span { class: "num", {fmt0(eaten)} }
+                            span { class: "muted", " / {fmt0(goal)} g" }
+                        }
+                        div { class: "bar-track",
+                            div {
+                                class: "bar-fill",
+                                style: "width: {(eaten / goal.max(1.0) * 100.0).clamp(0.0, 100.0):.0}%",
+                            }
+                        }
+                    }
+                }
             }
         }
         section { class: "card",
-            h2 { "This week" }
+            div { class: "card-head",
+                h2 { "This week" }
+                if let Some(avg) = week_avg {
+                    span { class: "card-head-note", "Avg {avg} {energy_unit}" }
+                }
+            }
             div { class: "week-bars",
                 for (label , eaten , target , is_today) in week {
                     div { key: "{label}", class: if is_today { "week-col today" } else { "week-col" },
                         div { class: "week-bar-area",
-                            div { class: "week-target", style: "bottom: {target / bar_max * 100.0}%" }
+                            div { class: "week-track" }
                             div { class: "week-bar", style: "height: {eaten / bar_max * 100.0}%" }
+                            div { class: "week-target", style: "bottom: {target / bar_max * 100.0}%" }
                         }
-                        span { class: "muted", "{label}" }
+                        span { class: "week-label", "{label}" }
                     }
                 }
             }
         }
         div { class: "tiles",
-            Link { to: super::insight::route("expenditure"), class: "card tile link-tile",
-                h3 { "Expenditure" }
+            Link { to: super::insight::route("expenditure"), class: "card tile link-tile tone-exp",
+                TileHead { title: "Expenditure", icon: "flame" }
                 div { class: "tile-num", {prefs::energy(expenditure)} span { class: "unit", " {energy_unit}" } }
                 div { class: "muted", "{status}" }
                 Sparkline { values: exp_series, class: "exp" }
             }
-            Link { to: super::insight::route("weight"), class: "card tile link-tile",
-                h3 { "Weight trend" }
+            Link { to: super::insight::route("weight"), class: "card tile link-tile tone-trend",
+                TileHead { title: "Weight trend", icon: "scale" }
                 div { class: "tile-num", "{trend_text}" span { class: "unit", " {weight_unit}" } }
                 div { class: "muted", "{trend_change_text}" }
                 Sparkline { values: trend_series, class: "trend" }
             }
             Link { to: super::insight::route("energy-balance"), class: "card tile link-tile",
-                h3 { "Energy balance" }
+                TileHead { title: "Energy balance", icon: "balance" }
                 div { class: "tile-num", "{balance_text}" span { class: "unit", " {energy_unit}/day" } }
                 div { class: "muted", "Last 7 days, intake − expenditure" }
             }
-            Link { to: super::insight::route("macros"), class: "card tile link-tile",
-                h3 { "Calories and macros" }
+            Link { to: super::insight::route("macros"), class: "card tile link-tile tone-accent",
+                TileHead { title: "Calories and macros", icon: "pie" }
                 match &macros_text {
                     Some((pct, protein)) => rsx! {
                         div { class: "tile-num", "{pct}" span { class: "unit", " of target" } }
@@ -297,8 +355,8 @@ pub fn Dashboard() -> Element {
                 }
                 div { class: "muted small", "Last 7 days" }
             }
-            Link { to: super::insight::route("goal"), class: "card tile link-tile",
-                h3 { "Goal" }
+            Link { to: super::insight::route("goal"), class: "card tile link-tile tone-trend",
+                TileHead { title: "Goal", icon: "flag" }
                 match goal_text {
                     Some((left, progress)) => rsx! {
                         div { class: "tile-num", "{left}" span { class: "unit", " {weight_unit} to go" } }
@@ -313,8 +371,8 @@ pub fn Dashboard() -> Element {
                     },
                 }
             }
-            Link { to: super::insight::route("nutrients"), class: "card tile link-tile",
-                h3 { "Nutrients" }
+            Link { to: super::insight::route("nutrients"), class: "card tile link-tile tone-success",
+                TileHead { title: "Nutrients", icon: "leaf" }
                 if nutrient_days > 0 {
                     div { class: "tile-num", "{nutrients_met}" span { class: "unit", " of {nutrients_known}" } }
                     div { class: "muted", "On target, last 7 days" }
@@ -324,7 +382,7 @@ pub fn Dashboard() -> Element {
                 }
             }
             Link { to: super::insight::route("body"), class: "card tile link-tile",
-                h3 { "Body" }
+                TileHead { title: "Body", icon: "ruler" }
                 match body_latest {
                     Some((label, text)) => rsx! {
                         div { class: "tile-num", "{text}" }
@@ -336,8 +394,8 @@ pub fn Dashboard() -> Element {
                     },
                 }
             }
-            section { class: "card tile",
-                h3 { "Water" }
+            section { class: "card tile tone-water",
+                TileHead { title: "Water", icon: "drop" }
                 div { class: "tile-num", {fmt0(water_ml)} span { class: "unit", " / {fmt0(water_goal)} ml" } }
                 div { class: "bar-track tile-progress",
                     div { class: "bar-fill water-fill", style: "width: {(water_ml / water_goal.max(1.0) * 100.0).min(100.0):.0}%" }
@@ -355,12 +413,23 @@ pub fn Dashboard() -> Element {
                 }
             }
             section { class: "card tile",
-                h3 { "Habits" }
+                TileHead { title: "Habits", icon: "calendar-check" }
                 div { class: "habit", span { "Weigh-ins" } span { class: "num", "{weighed_days}/7" } }
                 div { class: "habit", span { "Days logged" } span { class: "num", "{logged_days}/7" } }
             }
         }
         WeighInCard {}
+    }
+}
+
+/// A tile's symbol and title.
+#[component]
+fn TileHead(title: &'static str, icon: &'static str) -> Element {
+    rsx! {
+        div { class: "tile-head",
+            span { class: "tile-icon", Icon { name: icon } }
+            h3 { "{title}" }
+        }
     }
 }
 

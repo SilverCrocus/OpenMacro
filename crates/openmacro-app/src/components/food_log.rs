@@ -6,7 +6,9 @@ use openmacro_core::expenditure::DayStatus;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 
 use super::{Icon, MacroStrip, Ring, hour_label, macro_line};
-use crate::state::{AppState, CoachSnapshot, Copying, LogEntry, day_totals, today, week_start};
+use crate::state::{
+    AppState, CoachSnapshot, Copying, LogEntry, current_hour, day_totals, today, week_start,
+};
 
 #[component]
 pub fn FoodLog() -> Element {
@@ -120,13 +122,74 @@ pub fn FoodLog() -> Element {
             }
         }
         div { class: "timeline",
-            for hour in first_hour..=last_hour {
-                HourRow {
-                    key: "{hour}",
-                    date: selected,
-                    hour,
-                    entries: entries.iter().filter(|e| e.hour == hour).cloned().collect::<Vec<_>>(),
+            for slot in slots(&entries, first_hour, last_hour) {
+                match slot {
+                    Slot::Hour(hour, entries) => rsx! {
+                        HourRow { key: "{hour}", date: selected, hour, entries }
+                    },
+                    Slot::Gap(start, end) => rsx! {
+                        GapRow { key: "gap-{start}", date: selected, start, end }
+                    },
                 }
+            }
+        }
+    }
+}
+
+/// A stretch of the day's timeline: an hour with food in it, or a run of
+/// empty hours shown as one row.
+#[derive(Debug, PartialEq)]
+enum Slot {
+    Hour(u32, Vec<LogEntry>),
+    Gap(u32, u32),
+}
+
+/// The hours from `first` to `last`, with each run of empty hours folded
+/// into one gap. `entries` are sorted by hour.
+fn slots(entries: &[LogEntry], first: u32, last: u32) -> Vec<Slot> {
+    let mut slots = Vec::new();
+    let mut gap_start = None;
+    for hour in first..=last {
+        let here: Vec<LogEntry> = entries.iter().filter(|e| e.hour == hour).cloned().collect();
+        if here.is_empty() {
+            gap_start.get_or_insert(hour);
+            continue;
+        }
+        if let Some(start) = gap_start.take() {
+            slots.push(Slot::Gap(start, hour - 1));
+        }
+        slots.push(Slot::Hour(hour, here));
+    }
+    if let Some(start) = gap_start {
+        slots.push(Slot::Gap(start, last));
+    }
+    slots
+}
+
+/// Empty hours as one row: tapping it adds food at the current hour when
+/// it falls inside, otherwise at the first.
+#[component]
+fn GapRow(date: NaiveDate, start: u32, end: u32) -> Element {
+    let state = use_context::<AppState>();
+    let now = current_hour();
+    let hour = if date == today() && (start..=end).contains(&now) {
+        now
+    } else {
+        start
+    };
+    let text = if start == end {
+        hour_label(start)
+    } else {
+        format!("{} – {}", hour_label(start), hour_label(end))
+    };
+    rsx! {
+        div { class: "hour-row gap",
+            button {
+                class: "gap-add",
+                aria_label: "Add food, {text}",
+                onclick: move |_| state.open_plate(date, hour),
+                Icon { name: "plus" }
+                span { "{text}" }
             }
         }
     }
@@ -372,5 +435,45 @@ mod tests {
             .collect();
         // A meal of one shows as a plain entry.
         assert_eq!(shape, ["1", "Curry[2, 4]", "3", "5"]);
+    }
+
+    fn at(id: i64, hour: u32) -> LogEntry {
+        LogEntry {
+            hour,
+            ..entry(id, None)
+        }
+    }
+
+    /// Hours and gaps as "7[1,2]" and "8-11".
+    fn shape(slots: &[Slot]) -> Vec<String> {
+        slots
+            .iter()
+            .map(|s| match s {
+                Slot::Hour(h, entries) => {
+                    format!("{h}{:?}", entries.iter().map(|e| e.id).collect::<Vec<_>>())
+                }
+                Slot::Gap(a, b) => format!("{a}-{b}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn empty_hours_fold_into_gaps() {
+        let entries = [at(1, 7), at(2, 7), at(3, 12), at(4, 13)];
+        assert_eq!(
+            shape(&slots(&entries, 6, 23)),
+            ["6-6", "7[1, 2]", "8-11", "12[3]", "13[4]", "14-23"]
+        );
+    }
+
+    #[test]
+    fn an_empty_day_is_one_gap() {
+        assert_eq!(shape(&slots(&[], 6, 23)), ["6-23"]);
+    }
+
+    #[test]
+    fn no_gaps_at_the_edges_when_the_ends_have_food() {
+        let entries = [at(1, 6), at(2, 23)];
+        assert_eq!(shape(&slots(&entries, 6, 23)), ["6[1]", "7-22", "23[2]"]);
     }
 }

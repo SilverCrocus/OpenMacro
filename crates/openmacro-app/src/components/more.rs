@@ -1,18 +1,173 @@
-//! Profile, data management and about.
+//! Profile, display, food database, connections, data and about: a short
+//! grouped list, each row opening its own page.
 
 use dioxus::prelude::*;
 use openmacro_core::bmr::{self, ActivityLevel, BmrEquation, Sex};
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::health::HealthConnect;
-use super::hour_label;
+use super::{Icon, ListRow, SubPageHeader, hour_label};
+use crate::Route;
 use crate::export;
 use crate::food_search::{self, Database, FoodRegion};
 use crate::prefs::{EnergyUnit, FoodEntryTab, PREFS, Theme, WeightUnit};
 use crate::state::{AppState, CoachSnapshot, Data, today};
 
+fn page(section: &str) -> Route {
+    Route::MoreSection {
+        section: section.to_string(),
+    }
+}
+
 #[component]
 pub fn More() -> Element {
+    let state = use_context::<AppState>();
+    let profile = (state.profile)();
+    let stats = profile.stats;
+    let prior = bmr::initial_expenditure(&stats, profile.equation, profile.activity);
+    let summary = format!(
+        "{:.0} years · {:.0} cm · {}",
+        stats.age_years,
+        stats.height_cm,
+        crate::prefs::weight_text(stats.weight_kg, 1)
+    );
+    let estimate = format!("Starting estimate {}/day", crate::prefs::energy_text(prior));
+    let prefs = PREFS();
+    let display = format!("{} · {}", prefs.theme.label(), prefs.energy.symbol());
+    let region = (state.region)().label().to_string();
+    let ai = if crate::ai::ready() { "On" } else { "Off" };
+
+    rsx! {
+        header { class: "page-header",
+            h1 { "More" }
+        }
+        Link { to: page("profile"), class: "card profile-card",
+            span { class: "profile-avatar", Icon { name: "user" } }
+            span { class: "profile-text",
+                span { class: "profile-name", "Your profile" }
+                span { class: "muted small", "{summary}" }
+                span { class: "muted small", "{estimate}" }
+            }
+            span { class: "list-chevron", Icon { name: "right" } }
+        }
+        h3 { class: "list-heading", "App" }
+        div { class: "list-group",
+            ListRow {
+                to: page("display"),
+                icon: "palette",
+                tone: "accent",
+                label: "Display",
+                value: display,
+            }
+            ListRow {
+                to: page("foods"),
+                icon: "database",
+                tone: "success",
+                label: "Food database",
+                value: region,
+            }
+            ListRow {
+                to: page("ai"),
+                icon: "sparkles",
+                tone: "trend",
+                label: "AI logging",
+                value: ai,
+            }
+        }
+        if cfg!(not(target_arch = "wasm32")) {
+            h3 { class: "list-heading", "Connections" }
+            div { class: "list-group",
+                ListRow {
+                    to: page("health"),
+                    icon: "heart",
+                    tone: "protein",
+                    label: "Health Connect",
+                    value: health_value(),
+                }
+            }
+        }
+        h3 { class: "list-heading", "Your data" }
+        div { class: "list-group",
+            ListRow {
+                to: page("data"),
+                icon: "cloud",
+                tone: "water",
+                label: "Backup and export",
+            }
+            ListRow {
+                to: page("about"),
+                icon: "info",
+                label: "About",
+                value: crate::updater::CURRENT_VERSION,
+            }
+        }
+    }
+}
+
+/// Whether Health Connect sharing is on, for its row.
+#[cfg(not(target_arch = "wasm32"))]
+fn health_value() -> String {
+    if crate::health::SETTINGS.read().enabled {
+        "On".into()
+    } else {
+        "Off".into()
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn health_value() -> String {
+    String::new()
+}
+
+/// One of More's pages, opened from its row.
+#[component]
+pub fn MoreSection(section: String) -> Element {
+    let title = match section.as_str() {
+        "profile" => "Profile",
+        "display" => "Display",
+        "foods" => "Food database",
+        "ai" => "AI logging",
+        "health" => "Health Connect",
+        "data" => "Your data",
+        "about" => "About",
+        _ => "More",
+    };
+    rsx! {
+        SubPageHeader { title, back: Route::More {} }
+        div { class: "subpage",
+            match section.as_str() {
+                "profile" => rsx! {
+                    ProfileSettings {}
+                },
+                "display" => rsx! {
+                    DisplaySettings {}
+                },
+                "foods" => rsx! {
+                    FoodDatabase {}
+                },
+                "ai" => rsx! {
+                    super::ai_log::AiSettingsCard {}
+                },
+                "health" => rsx! {
+                    HealthConnect {}
+                },
+                "data" => rsx! {
+                    DataSettings {}
+                },
+                "about" => rsx! {
+                    AboutApp {}
+                },
+                _ => rsx! {
+                    p { "Page not found." }
+                },
+            }
+        }
+    }
+}
+
+/// Sex, age, height, weight, body fat, activity and BMR equation.
+#[component]
+fn ProfileSettings() -> Element {
     let mut state = use_context::<AppState>();
     let profile = (state.profile)();
     let stats = profile.stats;
@@ -27,20 +182,8 @@ pub fn More() -> Element {
     } else {
         "Weight (kg)"
     };
-    let mut confirm_clear = use_signal(|| false);
-    let saved_at = state.persist.read().location();
-    let foods = use_context::<Resource<Option<Database>>>();
-    let (food_count, credits) = {
-        let guard = foods.read();
-        let db = guard.as_ref().and_then(Option::as_ref);
-        (food_search::food_count(db), food_search::attribution(db))
-    };
-    let region = (state.region)();
 
     rsx! {
-        header { class: "page-header",
-            h1 { "More" }
-        }
         section { class: "card",
             h2 { "Profile" }
             p { class: "muted small", "Used for the starting expenditure estimate before you have logged enough data." }
@@ -131,7 +274,22 @@ pub fn More() -> Element {
             }
             p { class: "muted pad", "Starting estimate: {prior_text}" }
         }
-        DisplaySettings {}
+    }
+}
+
+/// Which region's foods and spellings to search, and where the data comes from.
+#[component]
+fn FoodDatabase() -> Element {
+    let mut state = use_context::<AppState>();
+    let foods = use_context::<Resource<Option<Database>>>();
+    let (food_count, credits) = {
+        let guard = foods.read();
+        let db = guard.as_ref().and_then(Option::as_ref);
+        (food_search::food_count(db), food_search::attribution(db))
+    };
+    let region = (state.region)();
+
+    rsx! {
         section { class: "card",
             h2 { "Food database" }
             label { class: "field",
@@ -156,8 +314,17 @@ pub fn More() -> Element {
                 }
             }
         }
-        super::ai_log::AiSettingsCard {}
-        HealthConnect {}
+    }
+}
+
+/// Where data is saved, demo data, clearing, backups and exports.
+#[component]
+fn DataSettings() -> Element {
+    let state = use_context::<AppState>();
+    let mut confirm_clear = use_signal(|| false);
+    let saved_at = state.persist.read().location();
+
+    rsx! {
         section { class: "card",
             h2 { "Data" }
             p { class: "muted small",
@@ -192,6 +359,13 @@ pub fn More() -> Element {
             BackupData {}
             ExportData {}
         }
+    }
+}
+
+/// Updates, what the app is, and its source.
+#[component]
+fn AboutApp() -> Element {
+    rsx! {
         section { class: "card",
             h2 { "About" }
             super::update::UpdateCheck {}

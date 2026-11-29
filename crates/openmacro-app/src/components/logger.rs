@@ -108,7 +108,10 @@ pub fn Logger() -> Element {
                             }
                         }
                     }
-                    div { class: "sheet-total", "{total_text}" }
+                    // Keyed by the total, so it flashes when food is added.
+                    for text in std::iter::once(total_text.clone()) {
+                        div { key: "{text}", class: "sheet-total", "{text}" }
+                    }
                 }
                 if confirm_discard() {
                     div { class: "discard-confirm", role: "alert",
@@ -167,6 +170,7 @@ pub fn Logger() -> Element {
                                     detail.set(None);
                                     tab.set(value);
                                 },
+                                Icon { name: tab_icon(value) }
                                 "{value.label()}"
                             }
                         }
@@ -711,7 +715,7 @@ pub(super) fn FoodDetail(
         div { class: "impact",
             for (label , fraction) in impact {
                 div { key: "{label}", class: "impact-item",
-                    super::Ring { fraction, size: 48 }
+                    super::Ring { fraction, size: 48, tone: impact_tone(label) }
                     span { class: "impact-pct", "{fraction * 100.0:.0}%" }
                     span { class: "muted", "{label}" }
                 }
@@ -910,5 +914,27 @@ pub(super) fn NumberField(
                 span { class: "unit", "{unit}" }
             }
         }
+    }
+}
+
+/// The symbol beside each way of adding food.
+fn tab_icon(tab: Tab) -> &'static str {
+    match tab {
+        Tab::Search => "search",
+        Tab::Scan => "barcode",
+        Tab::Ai => "sparkles",
+        Tab::EatOut => "utensils",
+        Tab::QuickAdd => "bolt",
+        Tab::Library => "book",
+    }
+}
+
+/// The colour of a macro's impact ring; calories use the accent.
+fn impact_tone(label: &str) -> &'static str {
+    match label {
+        "Protein" => "protein",
+        "Fat" => "fat",
+        "Carbs" => "carbs",
+        _ => "",
     }
 }

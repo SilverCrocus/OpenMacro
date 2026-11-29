@@ -15,7 +15,8 @@ use crate::back::use_back_handler;
 use crate::prefs;
 use crate::state::{AppState, CoachSnapshot, day_totals, today};
 
-fn due(state: &AppState, coach: &CoachSnapshot) -> NaiveDate {
+/// When the next check-in is due.
+pub(super) fn due(state: &AppState, coach: &CoachSnapshot) -> NaiveDate {
     let last = coach.last_check_in.as_ref().map(|c| c.date);
     checkin::due_date(today(), (state.check_in_day)(), last)
 }
@@ -74,9 +75,23 @@ pub fn CheckInCard(only_when_due: bool) -> Element {
 pub fn CheckInSheet() -> Element {
     let mut state = use_context::<AppState>();
     let mut step = use_signal(|| 0usize);
+    // The new average daily target once applied; None on a manual program.
+    let mut applied = use_signal(|| None::<Option<f64>>);
     use_back_handler(move |_| state.check_in_open.set(false));
     let titles = ["Weigh in", "Review your week", "Your new targets"];
     let current = step();
+    let (title, subtitle) = match applied() {
+        Some(_) => ("All set", "Weekly check-in complete".to_string()),
+        None => (
+            titles[current],
+            format!("Weekly check-in · step {} of 3", current + 1),
+        ),
+    };
+    let progress = if applied().is_some() {
+        100
+    } else {
+        (current + 1) * 100 / 3
+    };
 
     rsx! {
         div { class: "sheet-backdrop",
@@ -89,23 +104,26 @@ pub fn CheckInSheet() -> Element {
                         Icon { name: "close" }
                     }
                     div {
-                        div { class: "checkin-title", "{titles[current]}" }
-                        div { class: "muted small", "Weekly check-in · step {current + 1} of 3" }
+                        div { class: "checkin-title", "{title}" }
+                        div { class: "muted small", "{subtitle}" }
                     }
                 }
                 div { class: "checkin-progress",
-                    div { class: "checkin-progress-fill", style: "width: {(current + 1) * 100 / 3}%" }
+                    div { class: "checkin-progress-fill", style: "width: {progress}%" }
                 }
                 div { class: "sheet-body",
-                    match current {
-                        0 => rsx! {
+                    match (applied(), current) {
+                        (Some(target), _) => rsx! {
+                            DoneStep { target }
+                        },
+                        (None, 0) => rsx! {
                             WeighInStep { on_next: move |_| step.set(1) }
                         },
-                        1 => rsx! {
+                        (None, 1) => rsx! {
                             ReviewStep { on_next: move |_| step.set(2) }
                         },
-                        _ => rsx! {
-                            UpdateStep {}
+                        (None, _) => rsx! {
+                            UpdateStep { on_done: move |target| applied.set(Some(target)) }
                         },
                     }
                 }
@@ -267,7 +285,7 @@ fn ReviewStep(on_next: EventHandler<()>) -> Element {
 }
 
 #[component]
-fn UpdateStep() -> Element {
+fn UpdateStep(on_done: EventHandler<Option<f64>>) -> Element {
     let state = use_context::<AppState>();
     let coach = use_context::<Memo<CoachSnapshot>>();
     let coach = coach.read();
@@ -364,6 +382,53 @@ fn UpdateStep() -> Element {
                     "These targets stay fixed until your next check-in. Changing your goal or program updates them straight away."
                 }
             }
-            button { class: "primary wide", onclick: move |_| state.add_check_in(check_in.clone()), "Apply new targets" }
+            button {
+                class: "primary wide",
+                onclick: move |_| {
+                    state.add_check_in(check_in.clone());
+                    on_done.call((!manual).then_some(new_target));
+                },
+                "Apply new targets"
+            }
         }
+}
+
+/// The end of the check-in: a short celebration, then back to the app.
+#[component]
+fn DoneStep(target: Option<f64>) -> Element {
+    let mut state = use_context::<AppState>();
+    let detail = match target {
+        Some(kcal) => format!(
+            "Your new target is {} a day on average, fixed until your next check-in.",
+            prefs::energy_text(kcal)
+        ),
+        None => "Your expenditure estimate is recorded. Your manual targets stay as you set them."
+            .to_string(),
+    };
+    // Sparks that burst out of the tick, in the macro colours.
+    let sparks = (0..10).map(|i| {
+        let colour = ["protein", "fat", "carbs", "accent", "trend"][i % 5];
+        format!("--angle: {}deg; --spark: var(--{colour});", i * 36)
+    });
+    rsx! {
+        div { class: "checkin-done",
+            div { class: "done-badge", aria_hidden: "true",
+                for (i , style) in sparks.enumerate() {
+                    span { key: "{i}", class: "done-spark", style: "{style}" }
+                }
+                svg { class: "done-check", "viewBox": "0 0 52 52",
+                    circle { class: "done-circle", cx: "26", cy: "26", r: "24", fill: "none" }
+                    path { class: "done-tick", d: "M15 27l7.5 7.5L37 19", fill: "none" }
+                }
+            }
+            h2 { "Check-in done" }
+            p { class: "muted", "{detail}" }
+            p { class: "muted small", "See you next week." }
+            button {
+                class: "primary wide",
+                onclick: move |_| state.check_in_open.set(false),
+                "Done"
+            }
+        }
+    }
 }
