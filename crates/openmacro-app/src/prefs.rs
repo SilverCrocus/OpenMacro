@@ -29,7 +29,7 @@ impl Theme {
     }
 
     /// The `data-theme` value the stylesheet keys on.
-    fn code(self) -> &'static str {
+    pub fn code(self) -> &'static str {
         match self {
             Theme::Dark => "dark",
             Theme::Light => "light",
