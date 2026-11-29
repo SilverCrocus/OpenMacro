@@ -160,6 +160,63 @@ pub fn Icon(name: &'static str) -> Element {
             circle { cx: "11", cy: "11", r: "7" }
             line { x1: "20", y1: "20", x2: "16", y2: "16" }
         },
+        "flame" => rsx! {
+            path { d: "M12 3c1 3 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.6 1 2.6 2 3 .5-2.5-.5-5.5.5-8z" }
+        },
+        "scale" => rsx! {
+            rect { x: "3", y: "4", width: "18", height: "16", rx: "4" }
+            path { d: "M8.5 10a3.5 3.5 0 0 1 7 0" }
+            line { x1: "12", y1: "10", x2: "13.3", y2: "8.2" }
+        },
+        "balance" => rsx! {
+            path { d: "M7 20V4" }
+            polyline { points: "4 7 7 4 10 7" }
+            path { d: "M17 4v16" }
+            polyline { points: "14 17 17 20 20 17" }
+        },
+        "pie" => rsx! {
+            path { d: "M11 4a8 8 0 1 0 9 9h-9z" }
+            path { d: "M14 3.3A8 8 0 0 1 20.7 10H14z" }
+        },
+        "flag" => rsx! {
+            path { d: "M5 21V4" }
+            path { d: "M5 4h12l-2.5 4.5L17 13H5" }
+        },
+        "leaf" => rsx! {
+            path { d: "M5 19c0-8 5-14 14-14 0 9-6 14-14 14z" }
+            line { x1: "5", y1: "19", x2: "13", y2: "11" }
+        },
+        "ruler" => rsx! {
+            rect { x: "3", y: "8", width: "18", height: "8", rx: "2" }
+            path { d: "M7 8v3M11 8v4M15 8v3" }
+        },
+        "drop" => rsx! {
+            path { d: "M12 3c3 4 6 7.2 6 10.5a6 6 0 0 1-12 0C6 10.2 9 7 12 3z" }
+        },
+        "calendar-check" => rsx! {
+            rect { x: "3", y: "5", width: "18", height: "16", rx: "3" }
+            path { d: "M8 3v4M16 3v4M3 10h18" }
+            polyline { points: "9 15 11 17 15 13" }
+        },
+        "barcode" => rsx! {
+            path { d: "M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" }
+            path { d: "M8 8v8M12 8v8M16 8v8" }
+        },
+        "sparkles" => rsx! {
+            path { d: "M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z" }
+            path { d: "M18.5 14.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" }
+        },
+        "utensils" => rsx! {
+            path { d: "M6 3v6a2 2 0 0 0 2 2v10M10 3v6a2 2 0 0 1-2 2M8 3v5" }
+            path { d: "M18 21V3c-2.2 1.5-3.5 4-3.5 7.5 0 1.6 1.2 2.5 3.5 2.5" }
+        },
+        "bolt" => rsx! {
+            path { d: "M13 3L5 14h6l-1 7 8-11h-6z" }
+        },
+        "book" => rsx! {
+            path { d: "M5 5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5z" }
+            path { d: "M5 19.5A2.5 2.5 0 0 0 7.5 22H19v-5" }
+        },
         _ => rsx! {},
     };
     rsx! {
@@ -176,9 +233,10 @@ pub fn Icon(name: &'static str) -> Element {
     }
 }
 
-/// A progress ring; `fraction` of 1.0 is a full circle.
+/// A progress ring; `fraction` of 1.0 is a full circle. `tone` colours it
+/// (`protein`, `fat`, `carbs`); without one it uses the accent.
 #[component]
-pub fn Ring(fraction: f64, size: u32) -> Element {
+pub fn Ring(fraction: f64, size: u32, #[props(default)] tone: &'static str) -> Element {
     let pct = fraction.clamp(0.0, 1.0) * 100.0;
     let class = if fraction > 1.05 {
         "ring-fill over"
@@ -186,7 +244,7 @@ pub fn Ring(fraction: f64, size: u32) -> Element {
         "ring-fill"
     };
     rsx! {
-        svg { class: "ring", width: "{size}", height: "{size}", "viewBox": "0 0 36 36",
+        svg { class: "ring {tone}", width: "{size}", height: "{size}", "viewBox": "0 0 36 36",
             circle { class: "ring-track", cx: "18", cy: "18", r: "15.9155", fill: "none", "stroke-width": "3.5" }
             if pct >= 0.5 {
                 circle {
@@ -229,8 +287,18 @@ pub fn Sparkline(values: Vec<f64>, class: &'static str) -> Element {
         })
         .collect::<Vec<_>>()
         .join(" ");
+    // The area under the line, fading out towards the bottom.
+    let area = format!("0,30 {points} 100,30");
+    let fade = format!("spark-fade-{class}");
     rsx! {
         svg { class: "spark {class}", "viewBox": "0 0 100 30", "preserveAspectRatio": "none",
+            defs {
+                linearGradient { id: "{fade}", x1: "0", y1: "0", x2: "0", y2: "1",
+                    stop { offset: "0", "stop-color": "currentColor", "stop-opacity": "0.28" }
+                    stop { offset: "1", "stop-color": "currentColor", "stop-opacity": "0" }
+                }
+            }
+            polygon { points: area, fill: "url(#{fade})", stroke: "none" }
             polyline {
                 points,
                 fill: "none",
