@@ -680,7 +680,8 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 
 .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
 .stat { display: flex; flex-direction: column; }
-.stat .num { font-size: 24px; font-weight: 750; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+/* Scales with the screen so three numbers with units fit one row. */
+.stat .num { font-size: clamp(17px, 5.4vw, 22px); font-weight: 750; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat .muted { font-size: 12px; }
 
 .choice { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
@@ -887,6 +888,8 @@ a.link-tile { color: inherit; text-decoration: none; display: block; }
 a.link-tile { transition: transform 0.1s, border-color 0.15s; }
 a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .insight-header { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
+/* Pages opened from another have a smaller title, so long names fit one line. */
+.insight-header h1 { font-size: 26px; }
 .insight-header .icon-btn { color: var(--text); text-decoration: none; }
 .range-chips { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
 .range-chips .chip { flex: 1; min-width: 44px; }

@@ -61,7 +61,7 @@ Most calorie apps give you a target from a formula and leave it there. OpenMacro
   <tr>
     <td align="center"><img src="docs/screenshots/weight-trend.png" width="230" alt="Weight trend"><br><b>Weight trend</b><br><sub>A smoothed trend that sees past daily water swings</sub></td>
     <td align="center"><img src="docs/screenshots/expenditure.png" width="230" alt="Expenditure"><br><b>Expenditure</b><br><sub>What you really burn, with its likely range</sub></td>
-    <td align="center"><img src="docs/screenshots/plan.png" width="230" alt="Plan"><br><b>Plan</b><br><sub>Your goal, rate, diet style and weekly check-in</sub></td>
+    <td align="center"><img src="docs/screenshots/plan.png" width="230" alt="Plan"><br><b>Plan</b><br><sub>Your next check-in, your goal and this week's targets</sub></td>
   </tr>
 </table>
 
