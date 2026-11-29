@@ -727,10 +727,10 @@ impl AppState {
     }
 
     /// Records a completed check-in; its targets become the active ones.
+    /// Saves a check-in. The check-in sheet stays open to show that it's done.
     pub fn add_check_in(mut self, check_in: CheckIn) {
         self.persist.read().insert_check_in(&check_in);
         self.check_ins.write().push(check_in);
-        self.check_in_open.set(false);
     }
 
     pub fn is_favorite(&self, id: &str) -> bool {

@@ -108,7 +108,10 @@ pub fn Logger() -> Element {
                             }
                         }
                     }
-                    div { class: "sheet-total", "{total_text}" }
+                    // Keyed by the total, so it flashes when food is added.
+                    for text in std::iter::once(total_text.clone()) {
+                        div { key: "{text}", class: "sheet-total", "{text}" }
+                    }
                 }
                 if confirm_discard() {
                     div { class: "discard-confirm", role: "alert",

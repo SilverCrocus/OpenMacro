@@ -90,8 +90,9 @@ fn NavBar() -> Element {
                 aria_label: if waiting > 0 { "Log food ({waiting} on the plate)" } else { "Log food" },
                 onclick: move |_| state.open_plate((state.selected_date)(), current_hour()),
                 Icon { name: "plus" }
-                if waiting > 0 {
-                    span { class: "tab-add-badge", "{waiting}" }
+                // Keyed by the count, so the badge pops each time it changes.
+                for count in (waiting > 0).then_some(waiting) {
+                    span { key: "{count}", class: "tab-add-badge", "{count}" }
                 }
             }
             Link { to: Route::Plan {}, class: "tab", active_class: "active",
