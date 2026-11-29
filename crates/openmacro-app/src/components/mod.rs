@@ -22,8 +22,8 @@ mod update;
 pub use dashboard::Dashboard;
 pub use food_log::FoodLog;
 pub use insight::Insight;
-pub use more::More;
-pub use plan::Plan;
+pub use more::{More, MoreSection};
+pub use plan::{Plan, PlanSection};
 pub use update::check_for_update;
 
 use dioxus::prelude::*;
@@ -31,6 +31,7 @@ use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 use openmacro_core::targets::MacroTargets;
 
 use crate::Route;
+use crate::back::use_back_handler;
 use crate::state::{AppState, current_hour};
 use checkin::CheckInSheet;
 use logger::Logger;
@@ -75,13 +76,20 @@ pub fn Shell() -> Element {
 fn NavBar() -> Element {
     let state = use_context::<AppState>();
     let waiting = state.plate.read().items.len();
+    // A tab stays marked on the pages it leads to, such as Plan's goal page.
+    let route = use_route::<Route>();
+    let tab = move |on: bool| if on { "tab active" } else { "tab" };
+    let on_dashboard = matches!(route, Route::Dashboard {} | Route::Insight { .. });
+    let on_log = matches!(route, Route::FoodLog {});
+    let on_plan = matches!(route, Route::Plan {} | Route::PlanSection { .. });
+    let on_more = matches!(route, Route::More {} | Route::MoreSection { .. });
     rsx! {
         nav { class: "tabbar",
-            Link { to: Route::Dashboard {}, class: "tab", active_class: "active",
+            Link { to: Route::Dashboard {}, class: tab(on_dashboard),
                 Icon { name: "dashboard" }
                 span { "Dashboard" }
             }
-            Link { to: Route::FoodLog {}, class: "tab", active_class: "active",
+            Link { to: Route::FoodLog {}, class: tab(on_log),
                 Icon { name: "log" }
                 span { "Log" }
             }
@@ -95,14 +103,53 @@ fn NavBar() -> Element {
                     span { key: "{count}", class: "tab-add-badge", "{count}" }
                 }
             }
-            Link { to: Route::Plan {}, class: "tab", active_class: "active",
+            Link { to: Route::Plan {}, class: tab(on_plan),
                 Icon { name: "plan" }
                 span { "Plan" }
             }
-            Link { to: Route::More {}, class: "tab", active_class: "active",
+            Link { to: Route::More {}, class: tab(on_more),
                 Icon { name: "more" }
                 span { "More" }
             }
+        }
+    }
+}
+
+/// The title of a page that opens from another, with a way back to it. The
+/// system Back button returns there too.
+#[component]
+pub fn SubPageHeader(title: String, back: Route) -> Element {
+    let nav = navigator();
+    let parent = back.clone();
+    use_back_handler(move |_| {
+        nav.push(parent.clone());
+    });
+    rsx! {
+        header { class: "page-header insight-header",
+            Link { to: back, class: "icon-btn", aria_label: "Back",
+                Icon { name: "left" }
+            }
+            h1 { "{title}" }
+        }
+    }
+}
+
+/// A row in a grouped list that opens another page: a tinted symbol, a
+/// name, its current value and a chevron.
+#[component]
+pub fn ListRow(
+    to: Route,
+    icon: &'static str,
+    #[props(default)] tone: &'static str,
+    label: String,
+    #[props(default)] value: String,
+) -> Element {
+    rsx! {
+        Link { to, class: "list-row tone-{tone}",
+            span { class: "tile-icon", Icon { name: icon } }
+            span { class: "list-label", "{label}" }
+            span { class: "list-value", "{value}" }
+            span { class: "list-chevron", Icon { name: "right" } }
         }
     }
 }
@@ -213,6 +260,36 @@ pub fn Icon(name: &'static str) -> Element {
         },
         "bolt" => rsx! {
             path { d: "M13 3L5 14h6l-1 7 8-11h-6z" }
+        },
+        "user" => rsx! {
+            circle { cx: "12", cy: "8", r: "4" }
+            path { d: "M4.5 21a7.5 7.5 0 0 1 15 0" }
+        },
+        "palette" => rsx! {
+            path { d: "M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.5-1.9-.3-1 .4-2.1 1.5-2.1H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z" }
+            circle { cx: "7.5", cy: "11", r: "1" }
+            circle { cx: "10.5", cy: "7", r: "1" }
+            circle { cx: "15", cy: "8", r: "1" }
+        },
+        "database" => rsx! {
+            ellipse { cx: "12", cy: "6", rx: "7", ry: "3" }
+            path { d: "M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" }
+        },
+        "heart" => rsx! {
+            path { d: "M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z" }
+        },
+        "cloud" => rsx! {
+            path { d: "M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1-.5 8.5H7z" }
+            path { d: "M12 16v-5M9.5 13.5 12 11l2.5 2.5" }
+        },
+        "info" => rsx! {
+            circle { cx: "12", cy: "12", r: "9" }
+            path { d: "M12 11v5M12 8h.01" }
+        },
+        "sliders" => rsx! {
+            path { d: "M4 7h10M18 7h2M4 17h4M12 17h8" }
+            circle { cx: "16", cy: "7", r: "2" }
+            circle { cx: "10", cy: "17", r: "2" }
         },
         "book" => rsx! {
             path { d: "M5 5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5z" }

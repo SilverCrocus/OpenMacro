@@ -11,9 +11,10 @@ use openmacro_core::targets::{
     WeeklyDistribution,
 };
 
-use super::{fmt0, fmt1};
+use super::{Icon, ListRow, Ring, SubPageHeader, fmt0, fmt1};
+use crate::Route;
 use crate::prefs;
-use crate::state::{AppState, CoachSnapshot};
+use crate::state::{AppState, CoachSnapshot, today};
 use openmacro_core::trend::TrendSmoothing;
 
 const WEEKDAYS: [(Weekday, &str); 7] = [
@@ -26,15 +27,24 @@ const WEEKDAYS: [(Weekday, &str); 7] = [
     (Weekday::Sun, "S"),
 ];
 
-#[component]
-pub fn Plan() -> Element {
-    let mut state = use_context::<AppState>();
-    let coach = use_context::<Memo<CoachSnapshot>>();
-    let coach = coach.read();
-    let goal = (state.goal)();
-    let program = state.program.read().clone();
+fn page(section: &str) -> Route {
+    Route::PlanSection {
+        section: section.to_string(),
+    }
+}
 
-    let expenditure = coach.expenditure_kcal();
+/// Where the goal stands: today's trend weight, the weekly rate and the
+/// calories a day it means, and roughly how long until the goal.
+struct GoalNumbers {
+    weight: f64,
+    rate: f64,
+    weekly_kg: f64,
+    daily_delta: f64,
+    eta: String,
+}
+
+fn goal_numbers(state: &AppState, coach: &CoachSnapshot) -> GoalNumbers {
+    let goal = (state.goal)();
     let weight = coach
         .trend_kg()
         .unwrap_or(state.profile.read().stats.weight_kg);
@@ -48,58 +58,225 @@ pub fn Plan() -> Element {
     } else {
         format!("{:.0} weeks", (to_go / weekly_kg).abs().ceil())
     };
-    let unit = prefs::weight_symbol();
-    let energy_unit = prefs::energy_symbol();
-    let rate_text = format!(
-        "{:+.2}% / week ({:+.2} {unit})",
+    GoalNumbers {
+        weight,
         rate,
-        prefs::weight_value(weekly_kg)
-    );
-    let high_days = match &program.distribution {
-        WeeklyDistribution::Even => Vec::new(),
-        WeeklyDistribution::Shift { high_days } => high_days.clone(),
-    };
-    let shifting = !high_days.is_empty();
-    let week = coach.week;
+        weekly_kg,
+        daily_delta,
+        eta,
+    }
+}
+
+fn diet_label(diet: DietType) -> &'static str {
+    match diet {
+        DietType::Balanced => "Balanced",
+        DietType::LowFat => "Low-fat",
+        DietType::LowCarb => "Low-carb",
+        DietType::Keto => "Keto",
+    }
+}
+
+/// The plan at a glance: the next check-in, the goal, this week's targets,
+/// and a row for each part of the plan.
+#[component]
+pub fn Plan() -> Element {
+    let mut state = use_context::<AppState>();
+    let coach = use_context::<Memo<CoachSnapshot>>();
+    let coach = coach.read();
+    let goal = (state.goal)();
+    let program = state.program.read().clone();
     let manual = state.manual_targets.read().is_some();
-    // Switching to manual starts from the current targets' daily average.
-    let coach_week_average = {
-        let avg = |f: fn(&MacroTargets) -> f64| (week.iter().map(f).sum::<f64>() / 7.0).round();
-        MacroTargets {
-            kcal: avg(|t| t.kcal),
-            protein_g: avg(|t| t.protein_g),
-            fat_g: avg(|t| t.fat_g),
-            carbs_g: avg(|t| t.carbs_g),
-        }
+    let fixed = state.coach_settings.read().fixed_expenditure_kcal;
+    let numbers = goal_numbers(&state, &coach);
+
+    let due_date = super::checkin::due(&state, &coach);
+    let days = (due_date - today()).num_days();
+    let due = days <= 0;
+    let countdown = if due {
+        1.0
+    } else {
+        (7 - days).max(0) as f64 / 7.0
     };
-    let bar_max = week.iter().map(|d| d.kcal).fold(1.0, f64::max);
-    let status = match coach.expenditure_status() {
-        EstimateStatus::Initial => "from your profile; it will adapt once you log for a few days",
-        EstimateStatus::Holding => "holding: log food and weigh in to resume updates",
-        EstimateStatus::Updated => "from your logged intake and weight trend",
-    };
-    let check_in_day = (state.check_in_day)();
-    // Targets come from the last check-in's expenditure; say so, and show
-    // what a check-in today would change.
-    let locked = coach
+    let last_check_in = coach
         .last_check_in
         .as_ref()
-        .map(|c| (c.expenditure_kcal, c.date.format("%-d %B").to_string()));
-    let fixed = state.coach_settings.read().fixed_expenditure_kcal;
-    let basis_kcal =
-        fixed.unwrap_or_else(|| locked.as_ref().map_or(expenditure, |(kcal, _)| *kcal));
-    let live_change = coach.live_target.kcal - coach.average_target.kcal;
-    let floor_note = if coach.average_target.limited_by_floor {
-        " Your goal rate would go below your calorie floor, so the target is held at the floor; consider a slower rate."
+        .map(|c| format!("Last check-in {}", c.date.format("%-d %b")));
+    let unit = prefs::weight_symbol();
+    let goal_line = format!(
+        "{} → {} {unit}",
+        prefs::weight(numbers.weight, 1),
+        prefs::weight(goal.goal_weight_kg, 1)
+    );
+    let eta_line = if goal.is_maintain() {
+        "Holding your weight".to_string()
+    } else if numbers.eta == "—" {
+        "Set a rate towards your goal".to_string()
     } else {
-        ""
+        format!("About {}", numbers.eta)
     };
+    let goal_value = if goal.is_maintain() {
+        "Maintain".to_string()
+    } else {
+        format!(
+            "{} {:.2}%/wk",
+            if goal.rate_pct_per_week < 0.0 {
+                "Lose"
+            } else {
+                "Gain"
+            },
+            goal.rate_pct_per_week.abs()
+        )
+    };
+    let program_value = if manual {
+        "Manual".to_string()
+    } else {
+        format!("Coached · {}", diet_label(program.diet))
+    };
+    let estimates_value = if fixed.is_some() { "Fixed" } else { "Adaptive" };
 
     rsx! {
         header { class: "page-header",
             h1 { "Plan" }
         }
-        super::checkin::CheckInCard { only_when_due: false }
+        section { class: if due { "card plan-summary due" } else { "card plan-summary" },
+            div { class: "summary-ring",
+                Ring { fraction: countdown, size: 96 }
+                div { class: "summary-ring-label",
+                    if due {
+                        span { class: "summary-ring-num", "Now" }
+                    } else {
+                        span { class: "summary-ring-num", "{days}" }
+                        span { class: "muted", if days == 1 { "day" } else { "days" } }
+                    }
+                }
+            }
+            div { class: "summary-text",
+                span { class: "muted small",
+                    if due {
+                        "Your weekly check-in"
+                    } else {
+                        "Next check-in"
+                    }
+                }
+                span { class: "summary-title",
+                    if due {
+                        "Ready now"
+                    } else {
+                        {due_date.format("%A %-d %b").to_string()}
+                    }
+                }
+                span { class: "summary-goal", "{goal_line}" }
+                span { class: "muted small", "{eta_line}" }
+            }
+        }
+        div { class: "action-chips",
+            button {
+                class: if due { "action-chip primary" } else { "action-chip" },
+                onclick: move |_| state.check_in_open.set(true),
+                Icon { name: "calendar-check" }
+                if due {
+                    "Check in"
+                } else {
+                    "Check in early"
+                }
+            }
+            Link { to: page("goal"), class: "action-chip",
+                Icon { name: "flag" }
+                "Edit goal"
+            }
+            Link { to: page("program"), class: "action-chip",
+                Icon { name: "sliders" }
+                "Program"
+            }
+        }
+        TargetsChart {}
+        div { class: "list-group",
+            ListRow {
+                to: page("goal"),
+                icon: "flag",
+                tone: "trend",
+                label: "Goal",
+                value: goal_value,
+            }
+            ListRow {
+                to: page("program"),
+                icon: "sliders",
+                tone: "accent",
+                label: "Program",
+                value: program_value,
+            }
+            ListRow {
+                to: page("estimates"),
+                icon: "flame",
+                tone: "exp",
+                label: "Estimates",
+                value: estimates_value,
+            }
+            ListRow { to: page("how"), icon: "book", label: "How targets are set" }
+        }
+        if let Some(last) = last_check_in {
+            p { class: "muted small list-footnote", "{last}" }
+        }
+    }
+}
+
+/// One part of the plan on its own page, opened from its row.
+#[component]
+pub fn PlanSection(section: String) -> Element {
+    let title = match section.as_str() {
+        "goal" => "Goal",
+        "program" => "Program",
+        "estimates" => "Estimates",
+        "how" => "How targets are set",
+        _ => "Plan",
+    };
+    rsx! {
+        SubPageHeader { title, back: Route::Plan {} }
+        div { class: "subpage",
+            match section.as_str() {
+                "goal" => rsx! {
+                    GoalSettings {}
+                    TargetsChart {}
+                },
+                "program" => rsx! {
+                    ProgramSettings {}
+                    TargetsChart {}
+                },
+                "estimates" => rsx! {
+                    EstimateSettings {}
+                },
+                "how" => rsx! {
+                    TargetsExplained {}
+                },
+                _ => rsx! {
+                    p { "Page not found." }
+                },
+            }
+        }
+    }
+}
+
+/// Goal weight, direction and rate.
+#[component]
+fn GoalSettings() -> Element {
+    let mut state = use_context::<AppState>();
+    let coach = use_context::<Memo<CoachSnapshot>>();
+    let goal = (state.goal)();
+    let GoalNumbers {
+        weight,
+        rate,
+        weekly_kg,
+        eta,
+        ..
+    } = goal_numbers(&state, &coach.read());
+    let unit = prefs::weight_symbol();
+    let rate_text = format!(
+        "{:+.2}% / week ({:+.2} {unit})",
+        rate,
+        prefs::weight_value(weekly_kg)
+    );
+
+    rsx! {
         section { class: "card",
             h2 { "Goal" }
             div { class: "stat-row",
@@ -176,6 +353,37 @@ pub fn Plan() -> Element {
                 }
             }
         }
+    }
+}
+
+/// Coached or manual, diet, protein, calorie floor, weekly shifting and
+/// the check-in day.
+#[component]
+fn ProgramSettings() -> Element {
+    let mut state = use_context::<AppState>();
+    let coach = use_context::<Memo<CoachSnapshot>>();
+    let coach = coach.read();
+    let program = state.program.read().clone();
+    let high_days = match &program.distribution {
+        WeeklyDistribution::Even => Vec::new(),
+        WeeklyDistribution::Shift { high_days } => high_days.clone(),
+    };
+    let shifting = !high_days.is_empty();
+    let week = coach.week;
+    let manual = state.manual_targets.read().is_some();
+    // Switching to manual starts from the current targets' daily average.
+    let coach_week_average = {
+        let avg = |f: fn(&MacroTargets) -> f64| (week.iter().map(f).sum::<f64>() / 7.0).round();
+        MacroTargets {
+            kcal: avg(|t| t.kcal),
+            protein_g: avg(|t| t.protein_g),
+            fat_g: avg(|t| t.fat_g),
+            carbs_g: avg(|t| t.carbs_g),
+        }
+    };
+    let check_in_day = (state.check_in_day)();
+
+    rsx! {
         section { class: "card",
             h2 { "Program" }
             Choice { label: "Style",
@@ -306,9 +514,23 @@ pub fn Plan() -> Element {
                 }
             }
         }
-        EstimateSettings {}
+    }
+}
+
+/// Each day's calories, stacked by protein, fat and carbs.
+#[component]
+fn TargetsChart() -> Element {
+    let coach = use_context::<Memo<CoachSnapshot>>();
+    let week = coach.read().week;
+    let bar_max = week.iter().map(|d| d.kcal).fold(1.0, f64::max);
+    let average = week.iter().map(|d| d.kcal).sum::<f64>() / 7.0;
+
+    rsx! {
         section { class: "card",
-            h2 { "This week's targets" }
+            div { class: "card-head",
+                h2 { "This week's targets" }
+                span { class: "card-head-note", "Avg {prefs::energy_text(average)}" }
+            }
             div { class: "plan-bars",
                 for (i , (_ , letter)) in WEEKDAYS.iter().enumerate() {
                     div { key: "{i}", class: "plan-col",
@@ -324,6 +546,50 @@ pub fn Plan() -> Element {
                 }
             }
         }
+    }
+}
+
+/// How this week's targets were worked out, step by step.
+#[component]
+fn TargetsExplained() -> Element {
+    let state = use_context::<AppState>();
+    let coach = use_context::<Memo<CoachSnapshot>>();
+    let coach = coach.read();
+    let program = state.program.read().clone();
+    let GoalNumbers {
+        rate,
+        weekly_kg,
+        daily_delta,
+        ..
+    } = goal_numbers(&state, &coach);
+    let expenditure = coach.expenditure_kcal();
+    let unit = prefs::weight_symbol();
+    let energy_unit = prefs::energy_symbol();
+    let shifting = matches!(&program.distribution, WeeklyDistribution::Shift { high_days } if !high_days.is_empty());
+    let week = coach.week;
+    let manual = state.manual_targets.read().is_some();
+    let status = match coach.expenditure_status() {
+        EstimateStatus::Initial => "from your profile; it will adapt once you log for a few days",
+        EstimateStatus::Holding => "holding: log food and weigh in to resume updates",
+        EstimateStatus::Updated => "from your logged intake and weight trend",
+    };
+    // Targets come from the last check-in's expenditure; say so, and show
+    // what a check-in today would change.
+    let locked = coach
+        .last_check_in
+        .as_ref()
+        .map(|c| (c.expenditure_kcal, c.date.format("%-d %B").to_string()));
+    let fixed = state.coach_settings.read().fixed_expenditure_kcal;
+    let basis_kcal =
+        fixed.unwrap_or_else(|| locked.as_ref().map_or(expenditure, |(kcal, _)| *kcal));
+    let live_change = coach.live_target.kcal - coach.average_target.kcal;
+    let floor_note = if coach.average_target.limited_by_floor {
+        " Your goal rate would go below your calorie floor, so the target is held at the floor; consider a slower rate."
+    } else {
+        ""
+    };
+
+    rsx! {
         if manual {
             section { class: "card",
                 h2 { "How these targets were set" }
@@ -338,7 +604,7 @@ pub fn Plan() -> Element {
                     li {
                         strong { "Expenditure: {prefs::energy(basis_kcal)} {energy_unit}/day. " }
                         if fixed.is_some() {
-                            "Fixed in Estimates below. The adaptive estimate is {prefs::energy(expenditure)} {energy_unit}/day, {status}."
+                            "Fixed under Estimates. The adaptive estimate is {prefs::energy(expenditure)} {energy_unit}/day, {status}."
                         } else if let Some((_, date)) = &locked {
                             "Set at your check-in on {date}. The current estimate is {prefs::energy(expenditure)} {energy_unit}/day, {status}."
                         } else {

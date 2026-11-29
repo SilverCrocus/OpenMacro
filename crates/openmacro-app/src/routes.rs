@@ -3,7 +3,7 @@
 
 use dioxus::prelude::*;
 
-use crate::components::{Dashboard, FoodLog, Insight, More, Plan, Shell};
+use crate::components::{Dashboard, FoodLog, Insight, More, MoreSection, Plan, PlanSection, Shell};
 
 #[derive(Debug, Clone, Routable, PartialEq)]
 #[rustfmt::skip]
@@ -15,8 +15,12 @@ pub enum Route {
         FoodLog {},
         #[route("/plan")]
         Plan {},
+        #[route("/plan/:section")]
+        PlanSection { section: String },
         #[route("/more")]
         More {},
+        #[route("/more/:section")]
+        MoreSection { section: String },
         #[route("/insight/:metric")]
         Insight { metric: String },
 }

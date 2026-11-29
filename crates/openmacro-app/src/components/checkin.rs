@@ -15,7 +15,8 @@ use crate::back::use_back_handler;
 use crate::prefs;
 use crate::state::{AppState, CoachSnapshot, day_totals, today};
 
-fn due(state: &AppState, coach: &CoachSnapshot) -> NaiveDate {
+/// When the next check-in is due.
+pub(super) fn due(state: &AppState, coach: &CoachSnapshot) -> NaiveDate {
     let last = coach.last_check_in.as_ref().map(|c| c.date);
     checkin::due_date(today(), (state.check_in_day)(), last)
 }
