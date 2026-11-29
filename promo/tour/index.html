@@ -21,18 +21,18 @@
         width: 1920px;
         height: 1080px;
         overflow: hidden;
-        background: #0b0d11;
-        color: #eef0f4;
+        background: #0a0b0e;
+        color: #f2f4f7;
         font-family: Inter, system-ui, sans-serif;
       }
       #root { position: relative; width: 100%; height: 100%; }
       .clip { position: absolute; inset: 0; }
 
-      /* Background glows */
+      /* Background glows: Bowl Blue from the app icon, and the expenditure orange */
       .glow { position: absolute; border-radius: 50%; filter: blur(90px); }
-      #glow-a { width: 900px; height: 700px; left: 900px; top: 520px; background: rgba(79, 209, 165, 0.22); }
-      #glow-b { width: 700px; height: 500px; left: -150px; top: -200px; background: rgba(92, 201, 138, 0.10); }
-      #glow-c { width: 600px; height: 500px; left: 1500px; top: -250px; background: rgba(240, 138, 93, 0.10); }
+      #glow-a { width: 900px; height: 700px; left: 900px; top: 520px; background: rgba(111, 141, 255, 0.22); }
+      #glow-b { width: 700px; height: 500px; left: -150px; top: -200px; background: rgba(88, 115, 245, 0.10); }
+      #glow-c { width: 600px; height: 500px; left: 1500px; top: -250px; background: rgba(255, 157, 92, 0.10); }
 
       /* Phones */
       .phone {
@@ -43,20 +43,20 @@
         box-shadow: 0 40px 90px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
       }
       .phone img { display: block; width: 360px; border-radius: 42px; }
-      .phone.hero { box-shadow: 0 40px 100px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(79, 209, 165, 0.35) inset, 0 0 70px rgba(79, 209, 165, 0.18); }
+      .phone.hero { box-shadow: 0 40px 100px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(111, 141, 255, 0.35) inset, 0 0 70px rgba(111, 141, 255, 0.18); }
 
       /* Text */
-      .kicker { font-size: 26px; font-weight: 700; letter-spacing: 0.18em; color: #4fd1a5; text-transform: uppercase; }
+      .kicker { font-size: 26px; font-weight: 700; letter-spacing: 0.18em; color: #6f8dff; text-transform: uppercase; }
       .headline { font-size: 84px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.02; margin-top: 18px; }
       .sub { font-size: 34px; line-height: 1.4; color: #b9c0cc; margin-top: 28px; font-weight: 400; }
       .copy { position: absolute; left: 140px; top: 270px; width: 860px; }
       .chips { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 40px; }
       .chip {
         font-size: 28px; font-weight: 600; padding: 14px 26px; border-radius: 999px;
-        background: #181b21; border: 1px solid #2c313b; color: #eef0f4;
+        background: #14161b; border: 1px solid #282c35; color: #f2f4f7;
       }
-      .chip b { color: #4fd1a5; font-weight: 700; }
-      .accent { color: #4fd1a5; }
+      .chip b { color: #6f8dff; font-weight: 700; }
+      .accent { color: #6f8dff; }
 
       /* Scene 1 */
       #s1 .center, #s6 .center {
@@ -71,7 +71,7 @@
       .bubble {
         position: absolute; left: 1210px; top: 760px; width: 560px;
         padding: 22px 28px; border-radius: 26px 26px 6px 26px;
-        background: #4fd1a5; color: #062018; font-size: 30px; font-weight: 600; line-height: 1.3;
+        background: linear-gradient(180deg, #6f8dff, #5873f5); color: #0a1240; font-size: 30px; font-weight: 600; line-height: 1.3;
         box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
       }
       .bubble small { display: block; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; margin-bottom: 6px; }
@@ -86,10 +86,10 @@
       #s6 .name { font-size: 120px; font-weight: 800; letter-spacing: -0.04em; margin-top: 26px; }
       #s6 .url {
         margin-top: 34px; font-size: 44px; font-weight: 600; padding: 18px 40px; border-radius: 999px;
-        background: #181b21; border: 1px solid #2c313b;
+        background: #14161b; border: 1px solid #282c35;
       }
       #s6 .cta { margin-top: 30px; font-size: 36px; color: #b9c0cc; }
-      #s6 .cta b { color: #f2c14e; }
+      #s6 .cta b { color: #ffd23f; }
     </style>
   </head>
   <body>
