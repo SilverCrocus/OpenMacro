@@ -55,6 +55,10 @@ class MainActivity : WryActivity() {
 
     override fun onWebViewCreate(webView: WebView) {
         this.webView = webView
+        // Scroll like a native app, without a scroll bar. The WebView draws
+        // the page's bar itself; main.css hides the ones inside the page.
+        webView.isVerticalScrollBarEnabled = false
+        webView.isHorizontalScrollBarEnabled = false
     }
 
     override fun onResume() {

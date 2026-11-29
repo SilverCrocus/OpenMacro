@@ -121,6 +121,11 @@ html, body {
    off rather than letting the page pan or zoom out. */
 html { overflow-x: hidden; }
 
+/* Scroll like a native app, without scroll bars. On Android the page's
+   own bar is drawn by the WebView and turned off in MainActivity.kt. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
 button, input, select, textarea {
   font: inherit;
   color: inherit;
@@ -732,7 +737,7 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .amount-detail { margin-left: auto; font-size: 13px; color: var(--muted); text-align: right; }
 .amount-detail.error { color: var(--danger); }
 
-.unit-chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; }
+.unit-chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; }
 .unit-chips .chip { flex: none; }
 
 .keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -1085,8 +1090,7 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .summary-title { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
 .summary-goal { margin-top: 6px; color: var(--trend); font-weight: 650; font-variant-numeric: tabular-nums; }
 
-.action-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 0 16px; }
-.action-chips::-webkit-scrollbar { display: none; }
+.action-chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px; }
 .action-chip {
   flex: none;
   display: inline-flex;
