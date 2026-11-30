@@ -54,7 +54,11 @@ pub fn Logger() -> Element {
     let plate = state.plate.read().clone();
     let plate_kcal = plate.totals().get_or_zero(Nutrient::Energy);
     let day_kcal = day_totals(&state.log.read(), plate.date).get_or_zero(Nutrient::Energy);
-    let target_kcal = coach.read().target_for(plate.date).kcal;
+    let targets = coach.read().target_for(plate.date);
+    let target_kcal = targets.kcal;
+    let protein_left = targets.protein_g
+        - day_totals(&state.log.read(), plate.date).get_or_zero(Nutrient::Protein)
+        - plate.totals().get_or_zero(Nutrient::Protein);
     let total_text = format!(
         "{} / {} {}",
         prefs::energy(day_kcal + plate_kcal),
@@ -235,6 +239,7 @@ pub fn Logger() -> Element {
                                     chain: eat_out_chain,
                                     kcal_left: target_kcal - day_kcal - plate_kcal,
                                     kcal_target: target_kcal,
+                                    protein_left,
                                     hour: plate.hour,
                                     on_select: move |food| detail.set(Some(food)),
                                 }

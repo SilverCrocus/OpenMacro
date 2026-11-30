@@ -248,7 +248,8 @@ if (map) map.remove();
 "#;
 
 /// The map, with a pin for each of `pins` and a dot where the user is when
-/// `you` is set. Tapping a pin calls `on_pick` with its id.
+/// `you` is set. Tapping a pin calls `on_pick` with its id. With
+/// `on_locate`, a *Centre on me* button calls it to find the user again.
 #[component]
 pub fn NearMap(
     lat: f64,
@@ -256,6 +257,7 @@ pub fn NearMap(
     you: bool,
     pins: Vec<Pin>,
     on_pick: EventHandler<i64>,
+    #[props(default)] on_locate: Option<EventHandler<()>>,
 ) -> Element {
     let mut problem = use_signal(|| None::<Problem>);
     let eval = use_hook(|| {
@@ -307,13 +309,23 @@ pub fn NearMap(
     rsx! {
         div { class: "near-map-wrap",
             div { id: "near-map", role: "region", aria_label: "Map of places nearby" }
-            button {
-                class: "icon-btn near-map-fit",
-                aria_label: "Show all places on the map",
-                onclick: move |_| {
-                    let _ = eval.send(json!({ "fit": true }));
-                },
-                Icon { name: "locate" }
+            div { class: "near-map-buttons",
+                if let Some(locate) = on_locate {
+                    button {
+                        class: "icon-btn",
+                        aria_label: "Centre on me",
+                        onclick: move |_| locate.call(()),
+                        Icon { name: "locate" }
+                    }
+                }
+                button {
+                    class: "icon-btn",
+                    aria_label: "Show all places on the map",
+                    onclick: move |_| {
+                        let _ = eval.send(json!({ "fit": true }));
+                    },
+                    Icon { name: "fit" }
+                }
             }
         }
         match problem() {

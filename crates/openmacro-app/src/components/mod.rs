@@ -205,6 +205,9 @@ pub fn Icon(name: &'static str) -> Element {
             path { d: "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" }
             line { x1: "13.5", y1: "6.5", x2: "17.5", y2: "10.5" }
         },
+        "fit" => rsx! {
+            path { d: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" }
+        },
         "locate" => rsx! {
             circle { cx: "12", cy: "12", r: "7" }
             circle { cx: "12", cy: "12", r: "2.5" }

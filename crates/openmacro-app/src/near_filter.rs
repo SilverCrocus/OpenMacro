@@ -41,11 +41,23 @@ impl Filter {
     }
 }
 
+/// *Open now* is offered only where at least this share of the places
+/// nearby have known hours. OpenStreetMap has hours for 6–12% of places in
+/// each capital (December 2026), so the chip waits until it's useful there.
+pub const OPEN_NOW_COVERAGE: f64 = 0.25;
+
+/// Whether *Open now* is worth offering, when `known` of `total` places
+/// nearby have hours.
+pub fn open_now_useful(known: usize, total: usize) -> bool {
+    total > 0 && known as f64 >= total as f64 * OPEN_NOW_COVERAGE
+}
+
 /// Share of the best pick's energy from protein for *High protein*.
 pub const HIGH_PROTEIN: f64 = 0.25;
 
-/// Kinds of place that count as bowls and salads.
-const BOWL_KINDS: [&str; 3] = ["Salads", "Poke & bowls", "Healthy"];
+/// Kinds of place that count as bowls and salads. Juice bars don't, though
+/// they're near by in Overture's categories.
+const BOWL_KINDS: [&str; 4] = ["Salads", "Poke & bowls", "Healthy", "Açaí bowls"];
 
 /// What the filters need to know about a place.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -129,6 +141,10 @@ mod tests {
         };
         assert!(passes(&poke, &Facts::default(), &[]));
         assert!(passes(&poke, &Facts::default(), &[Filter::BowlsSalads]));
+        let acai = place("Açaí bowls", None, false);
+        assert!(passes(&acai, &Facts::default(), &[Filter::BowlsSalads]));
+        let juice = place("Juice & smoothies", None, false);
+        assert!(!passes(&juice, &Facts::default(), &[Filter::BowlsSalads]));
         assert!(!passes(&poke, &Facts::default(), &[Filter::Nutrition]));
         assert!(!passes(&poke, &Facts::default(), &[Filter::HighProtein]));
         assert!(
@@ -178,6 +194,14 @@ mod tests {
             status(&place("Café", Some("sunrise-sunset"), false), tuesday(9, 0)),
             None
         );
+    }
+
+    #[test]
+    fn open_now_waits_for_enough_hours() {
+        assert!(!open_now_useful(0, 0));
+        assert!(!open_now_useful(9, 100));
+        assert!(open_now_useful(25, 100));
+        assert!(open_now_useful(3, 3));
     }
 
     #[test]

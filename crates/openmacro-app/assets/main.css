@@ -1234,13 +1234,15 @@ a.button:active { transform: scale(0.97); }
   background: var(--surface-2);
   border: 1px solid var(--border);
 }
-.near-map-fit {
+.near-map-buttons {
   position: absolute;
   top: 10px;
   right: 10px;
-  background: var(--surface);
-  box-shadow: var(--float-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
+.near-map-buttons .icon-btn { background: var(--surface); box-shadow: var(--float-shadow); }
 .map-you {
   width: 16px;
   height: 16px;
@@ -1276,4 +1278,5 @@ a.button:active { transform: scale(0.97); }
 .near-search input { flex: 1; min-width: 0; border: none; background: transparent; padding: 10px 0; }
 .near-search input:focus { outline: none; }
 .near-chips { margin-bottom: 10px; }
+.near-left { margin: -4px 0 10px; }
 .place-hours { margin-top: -8px; }

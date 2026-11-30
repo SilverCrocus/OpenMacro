@@ -86,7 +86,7 @@ const KINDS: &[(&str, &str)] = &[
     ("sandwich_shop", "Sandwiches"),
     ("delicatessen", "Sandwiches"),
     ("smoothie_juice_bar", "Juice & smoothies"),
-    ("acai_bowls", "Juice & smoothies"),
+    ("acai_bowls", "Açaí bowls"),
     ("bubble_tea_shop", "Bubble tea"),
     ("non_alcoholic_beverage_venue", "Drinks"),
     ("dessert_shop", "Desserts"),

@@ -14,12 +14,14 @@
   - **Other places:** grey dots.
   - **You:** a blue dot, when looking from your location.
 - **Taps:** a tap opens the nearest pin within reach of a finger: a chain branch opens its menu, other places their details, as the list does.
-- **Show all:** a button over the map fits every place in the list back into view.
+- **Buttons over the map:** *Show all* fits every place in the list back into view. Looking from your location, *Centre on me* reads it again and looks from there.
+- **Heading:** "For your 1548 kcal and 93 g protein left today", or, past the day's calories, that picks are the lightest.
+- **Rows:** a chain branch's best pick shows its energy and macros ("Fits your day: HotBird, 402 kcal · 38P 12F 30C").
 - **Filter chips:** they combine, and the map shows the same places as the list.
   - *Has nutrition:* branches of chains with menus.
   - *High protein:* the best pick gets at least 25% of its energy from protein.
-  - *Open now:* hours are known and say so. Places with unknown hours are left out.
-  - *Bowls & salads:* salad, poke and health-food places, and chains whose menu has a bowls and salads section.
+  - *Open now:* hours are known and say so. Places with unknown hours are left out. The chip shows only where at least a quarter of the places nearby have known hours, as the plan says to hide it until it's useful. OpenStreetMap has hours for 6–12% of places in each capital (December 2026), so it's hidden there for now; the hours still show on each place.
+  - *Bowls & salads:* salad, poke, açaí and health-food places, and chains whose menu has a bowls and salads section. Juice bars aren't included, though the plan listed them.
   - *Vegetarian:* vegetarian and vegan places, and ones OpenStreetMap tags as having vegetarian food.
 - **Search:** a box above the chips finds places by name or kind, and chain branches by a dish on their menu, which then shows instead of the best pick ("Has HotBird, 698 kcal"). Case, accents and apostrophes don't matter, so "grilld" finds Grill'd and "cafe" finds cafés. A chain's name and a dish can be searched together ("grilld hotbird"). The rules are in `near_filter.rs`.
 - **Opening hours:** each place with known hours says "Open until 9:30 pm", "Closed · opens 7 am tomorrow" or "Open 24 hours", in the list and on its page. They come from OpenStreetMap (see [Opening hours from OpenStreetMap](#opening-hours-from-openstreetmap)); `openmacro-core/src/hours.rs` reads OSM's common forms (day ranges, several times a day, past midnight, "24/7", "off") and shows nothing for the rest. A range past midnight longer than 20 hours ("19:00-16:00") is taken as a typo and shows nothing too.

@@ -32,6 +32,7 @@ pub fn EatOutTab(
     chain: Signal<Option<String>>,
     kcal_left: f64,
     kcal_target: f64,
+    protein_left: f64,
     hour: u32,
     on_select: EventHandler<Food>,
 ) -> Element {
@@ -71,7 +72,7 @@ pub fn EatOutTab(
             }
         }
         if near.open {
-            NearMe { chain, kcal_left, kcal_target, hour }
+            NearMe { chain, kcal_left, kcal_target, protein_left, hour }
         } else {
             p { class: "muted pad",
                 "Pick a chain to see its Australian menu, with suggestions that fit the rest of your day."
@@ -247,7 +248,13 @@ const NEAR_LIMIT: usize = 60;
 /// Places to eat near the user: where to look from first, then the list,
 /// or a place without a menu that was opened from it.
 #[component]
-fn NearMe(chain: Signal<Option<String>>, kcal_left: f64, kcal_target: f64, hour: u32) -> Element {
+fn NearMe(
+    chain: Signal<Option<String>>,
+    kcal_left: f64,
+    kcal_target: f64,
+    protein_left: f64,
+    hour: u32,
+) -> Element {
     let near = NEAR_ME();
     // A chain branch is shown through its chain's menu (`EatOutTab`). The
     // sheet forgets the open menu when it closes, so a branch kept from
@@ -263,7 +270,7 @@ fn NearMe(chain: Signal<Option<String>>, kcal_left: f64, kcal_target: f64, hour:
             ChooseOrigin {}
         },
         Some(origin) => rsx! {
-            PlaceList { origin, chain, kcal_left, kcal_target, hour }
+            PlaceList { origin, chain, kcal_left, kcal_target, protein_left, hour }
         },
     }
 }
@@ -352,6 +359,8 @@ struct BestPick {
     name: String,
     kcal: f64,
     protein_g: f64,
+    /// "38P 12F 30C".
+    macros: String,
     /// It fits what's left; otherwise it's the lightest main.
     fits: bool,
 }
@@ -369,6 +378,14 @@ fn best_pick(chain_id: &str, kcal_left: f64, kcal_target: f64, hour: u32) -> Opt
         },
         kcal: item.kcal() * f64::from(pick.count),
         protein_g: item.protein_g() * f64::from(pick.count),
+        macros: item
+            .food
+            .nutrients_for(Amount::Servings {
+                index: 0,
+                count: f64::from(pick.count),
+            })
+            .map(|n| super::macro_line(&n))
+            .unwrap_or_default(),
         fits: matches!(suggestions, Suggestions::Fits(_)),
     })
 }
@@ -474,9 +491,9 @@ fn row(
         let pick = pick?;
         let kcal = prefs::energy_text(pick.kcal);
         Some(if pick.fits {
-            format!("Fits your day: {}, {kcal}", pick.name)
+            format!("Fits your day: {}, {kcal} · {}", pick.name, pick.macros)
         } else {
-            format!("Lightest: {}, {kcal}", pick.name)
+            format!("Lightest: {}, {kcal} · {}", pick.name, pick.macros)
         })
     });
     Some(Row { near, sub, tip })
@@ -489,8 +506,10 @@ fn PlaceList(
     chain: Signal<Option<String>>,
     kcal_left: f64,
     kcal_target: f64,
+    protein_left: f64,
     hour: u32,
 ) -> Element {
+    let mut locating = use_signal(|| None::<&'static str>);
     let db = use_context::<Resource<Option<PlacesDatabase>>>();
     let (radius, found) = {
         let guard = db.read();
@@ -504,12 +523,28 @@ fn PlaceList(
     let words = near_filter::words(&state.query);
     let now = chrono::Local::now().naive_local();
     let clock_24h = prefs::PREFS().clock_24h;
+    // *Open now* only where enough of the places nearby have hours.
+    let known = found
+        .iter()
+        .filter(|n| near_filter::status(&n.place, now).is_some())
+        .count();
+    let open_now = near_filter::open_now_useful(known, found.len());
+    let filters: Vec<Filter> = state
+        .filters
+        .iter()
+        .copied()
+        .filter(|f| open_now || *f != Filter::OpenNow)
+        .collect();
+    let chips: Vec<Filter> = Filter::ALL
+        .into_iter()
+        .filter(|f| open_now || *f != Filter::OpenNow)
+        .collect();
     let rows: Vec<Row> = found
         .into_iter()
         .filter_map(|n| {
             row(
                 n,
-                &state.filters,
+                &filters,
                 &words,
                 now,
                 clock_24h,
@@ -526,7 +561,33 @@ fn PlaceList(
         .map(|r| pin(&r.near, kcal_left, kcal_target, hour))
         .collect();
     let on_map: Vec<Nearby> = rows.iter().map(|r| r.near.clone()).collect();
-    let narrowed = !state.filters.is_empty() || !words.is_empty();
+    let narrowed = !filters.is_empty() || !words.is_empty();
+    let left = if kcal_left > 0.0 {
+        format!(
+            "For your {} and {:.0} g protein left today",
+            prefs::energy_text(kcal_left),
+            protein_left.max(0.0)
+        )
+    } else {
+        "You've reached today's calories, so picks are the lightest.".to_string()
+    };
+    // From your location, the map's button finds you again.
+    let locate = (origin.label == "you").then_some(EventHandler::new(move |_| {
+        locating.set(Some("Finding you…"));
+        spawn(async move {
+            match places::current_position().await {
+                Ok((lat, lon)) => {
+                    locating.set(None);
+                    NEAR_ME.write().origin = Some(Origin {
+                        lat,
+                        lon,
+                        label: "you".into(),
+                    });
+                }
+                Err(e) => locating.set(Some(e.message())),
+            }
+        });
+    }));
     rsx! {
         div { class: "near-head",
             div { class: "entry-name", "Near {origin.label}" }
@@ -536,6 +597,7 @@ fn PlaceList(
                 "Change"
             }
         }
+        p { class: "muted small near-left", "{left}" }
         label { class: "near-search",
             span { class: "visually-hidden", "Search places or dishes" }
             Icon { name: "search" }
@@ -547,7 +609,7 @@ fn PlaceList(
             }
         }
         div { class: "chip-row near-chips",
-            for filter in Filter::ALL {
+            for filter in chips {
                 {
                     let on = state.filters.contains(&filter);
                     rsx! {
@@ -569,11 +631,15 @@ fn PlaceList(
                 }
             }
         }
+        if let Some(message) = locating() {
+            p { class: "muted small", role: "status", "{message}" }
+        }
         NearMap {
             lat: origin.lat,
             lon: origin.lon,
             you: origin.label == "you",
             pins,
+            on_locate: locate,
             on_pick: move |id: i64| {
                 if let Some(near) = on_map.iter().find(|n| n.place.id == id) {
                     open_place(near, chain);
@@ -588,7 +654,7 @@ fn PlaceList(
                     "No places to eat found within {km} km."
                 }
             }
-            if state.filters.contains(&Filter::OpenNow) {
+            if filters.contains(&Filter::OpenNow) {
                 p { class: "muted small",
                     "Open now only shows places whose opening hours are known."
                 }
@@ -736,7 +802,9 @@ mod tests {
 
             let r = row(grilld.clone(), &[], "").unwrap();
             assert_eq!(r.sub, "Burgers · 420 m");
-            assert!(r.tip.unwrap().starts_with("Fits your day: "));
+            let tip = r.tip.unwrap();
+            assert!(tip.starts_with("Fits your day: "), "{tip}");
+            assert!(tip.contains("P ") && tip.ends_with('C'), "{tip}");
             assert!(
                 row(grilld.clone(), &[Filter::OpenNow], "").is_none(),
                 "hours unknown"
