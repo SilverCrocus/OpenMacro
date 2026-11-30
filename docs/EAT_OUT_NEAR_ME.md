@@ -1,0 +1,274 @@
+# Eat out near me
+
+**Status:** planned (spec written November 2026). Australia only.
+
+A map and list of places to eat near the user, showing what to order at each one to fit the rest of the day. Chains whose nutrition we have open their Eat out menu. Other places get ordering tips for their kind of food, and the user can photograph the menu so AI suggests what to order.
+
+## Goals
+
+- Show places to eat nearby, with the ones whose nutrition we know clearly marked.
+- At each place, suggest what to order for the calories and protein left today.
+- Keep OpenMacro's promises: no account, works without an AI key, and **the user's location never leaves the phone**.
+
+Not in scope: ratings and reviews, ordering or delivery, and places outside Australia.
+
+## Where it lives
+
+The logging sheet's **Eat out** tab gets a *Near me* button above the chain list. It opens a full-screen page, so the map has room. Picking a dish there puts it on the plate, like any other tab.
+
+## Screens
+
+### 1. Location ask (first time only)
+
+- A heading ("Find healthier food near you") and one line on what the page does.
+- A privacy panel: places are found in a file on the phone, so the location is never sent anywhere. Only the map pictures load from the internet.
+- Two buttons: *Use my location* (Android's location prompt follows) and *Choose a suburb instead*.
+
+### 2. Near you: map and list
+
+- **Map** on the top half, with a button to centre on the user's location.
+  - **Places with nutrition** (a chain we have the menu for): an accent-coloured pin labelled with the chain and its best pick's energy, such as "Grill'd · 402".
+  - **Other places:** a small grey pin, labelled when selected.
+  - The user's position is a blue dot.
+- **Search** at the top: places by name, and chain dishes by name ("poke", "HotBird").
+- **Filter chips** over the map (any combination):
+
+  | Chip | Shows |
+  |---|---|
+  | Has nutrition | Places with a chain menu |
+  | High protein | Places whose best pick gets at least 25% of its energy from protein |
+  | Open now | Places whose hours we know and that are open now |
+  | Bowls & salads | Salad, poke, açaí and health-food places, and chains whose menu has a bowls and salads section |
+  | Vegetarian | Vegetarian and vegan places, and places tagged as having vegetarian options |
+
+- **List sheet** under the map, draggable to full height, with a heading that says what's left ("For your 1,548 kcal and 93 g protein left").
+  - Sorted by straight-line distance, nearest first.
+  - A place with nutrition shows its name, kind, distance and opening hours, plus its best pick: the dish with its energy and P/F/C.
+  - A place without nutrition shows the same first line, then "No nutrition published. Snap the menu to get picks."
+- The places shown are those within 2 km, widening to 5 km and then 10 km when fewer than 10 are found.
+
+### 3. A chain branch
+
+- A small map strip, then the chain's name, kind, distance, a rough walking time (straight-line distance at 5 km/h) and opening hours.
+- *Directions* and *Full menu* buttons.
+- *Fits your day*: the same suggestions as the Eat out menu ([ALGORITHMS.md §7](ALGORITHMS.md)), each with its leave-off tip and an add button.
+- The menu's source line ("Nutrition from …, checked …").
+
+### 4. A place without nutrition
+
+- Name, kind, distance and hours, with *Directions* and *Website* (if known).
+- A panel explaining that small places don't have to publish kilojoules, with a *Snap the menu* button. Without an AI key set up, the button becomes *Set up AI to read menus*, which opens AI logging's settings.
+- *Ordering lighter* tips for its kind of food (see [Cuisine tips](#cuisine-tips)).
+
+### 5. Menu read by AI
+
+- The menu photo, how many dishes were read, and the calories and protein left today.
+- *Best for your day*: up to three dishes, each with "about" protein and energy, a tip where one applies, and *Put on plate*.
+- A collapsed row for the rest ("9 heavier dishes").
+- A note that these are estimates from the menu's words, not the restaurant's figures, and that restaurant meals often come out bigger than they sound.
+
+### Without location or a map
+
+- *Choose a suburb* searches suburb names, with each suburb's centre worked out from the places file's addresses. Nothing extra is downloaded.
+- If map tiles can't load (offline, or the tile server is down), the list still works and the map area says so.
+
+## Places data
+
+### Source: Overture Maps Places
+
+[Overture Maps](https://docs.overturemaps.org/guides/places/) publishes about 88 million places worldwide, updated monthly.
+
+- **Licence:** CDLA-Permissive-2.0, with Foursquare-sourced rows under Apache-2.0 and AllThePlaces rows under CC0. There's no OpenStreetMap data in it. Credit "Overture Maps Foundation" with the other sources under **More → Food database**.
+- **Fields used:**
+  - `id`, `names.primary`, `geometry`;
+  - `basic_category` and `taxonomy` (these replaced `categories` in September 2026);
+  - `brand.wikidata` and `brand.names`;
+  - `confidence` and `operating_status`;
+  - `websites`, `phones`, and the suburb and postcode from `addresses`.
+- **No opening hours:** Overture's place schema has no hours field (`operating_status` only says whether a place is open for business). Hours come from OpenStreetMap; see the next section.
+
+**Which places to keep:**
+- in Australia;
+- in the `food_and_drink` part of the taxonomy;
+- not marked closed;
+- above a confidence threshold, to be chosen by checking a few suburbs we know.
+
+Leave out bars, pubs and nightclubs unless they're also tagged as restaurants, as well as liquor stores and grocers. Tune the exact category list from the [taxonomy CSV](https://github.com/OvertureMaps/docs/blob/main/static/taxonomy/2026-09-23.0/taxonomy.csv).
+
+### Opening hours from OpenStreetMap
+
+- **Source:** OSM's `opening_hours` tag, from Geofabrik's Australia extract. That extract has about 45,000 restaurants, cafés and fast-food places.
+- **Matching:** an OSM place is the same as an Overture place when the normalised names match and they're within 75 m.
+- **Licence:** OSM is ODbL, so the places file becomes a derived database under the ODbL, as `foods.db` already is ([FOOD_DATA.md](FOOD_DATA.md)). OSM also adds `diet:vegetarian` and `diet:vegan` tags for the Vegetarian filter.
+- **Unknown hours:** a place without OSM hours shows none, and the *Open now* filter leaves it out.
+
+### Matching branches to chain menus
+
+- **By brand ID:** each chain file in `crates/openmacro-app/data/chains/` gets a `wikidata` field (the chain's Wikidata item, looked up by hand). An Overture place whose `brand.wikidata` matches is a branch of that chain.
+- **By name:** places with no brand ID match on the normalised name ("Grill'd", "Grilld", "Grill'd Burgers").
+- **Spot check:** before each data refresh, compare branch counts per chain with the chain's own store locator.
+
+### Kinds and filters
+
+Each place gets one of our own **kinds**, mapped from its Overture category. The kind is the label on its card (Burgers, Poke & bowls, Sushi, Thai, Café…) and picks its cuisine tips.
+
+- **Bowls & salads:** `salad_bar`, `poke_restaurant`, `health_food_restaurant`, `acai_bowls`, `smoothie_juice_bar`, `live_and_raw_food_restaurant`.
+- **Vegetarian:** `vegetarian_restaurant`, `vegan_restaurant`, or an OSM `diet:vegetarian`/`diet:vegan` of `yes` or `only`.
+
+The app never calls a place "healthy" or "unhealthy". It shows what fits the day.
+
+### Building `places.db`
+
+The build follows the same steps as `foods.db`:
+
+1. **Extract** Australia's food places with DuckDB, straight from Overture's GeoParquet on S3. A script, `scripts/places/extract.sql`, writes `data/raw/places/overture-au.csv`.
+
+   ```sql
+   LOAD spatial; LOAD httpfs; SET s3_region='us-west-2';
+   COPY (SELECT id, names.primary AS name, basic_category, taxonomy, brand, confidence,
+                operating_status, websites, phones, addresses, ST_X(geometry) AS lon, ST_Y(geometry) AS lat
+         FROM read_parquet('s3://overturemaps-us-west-2/release/<release>/theme=places/*/*')
+         WHERE bbox.xmin BETWEEN 112.9 AND 153.7 AND bbox.ymin BETWEEN -43.7 AND -10.6
+           AND addresses[1].country = 'AU' AND taxonomy.hierarchy[1] = 'food_and_drink')
+   TO 'data/raw/places/overture-au.csv';
+   ```
+
+   (Untested. Check the column names against the release's schema.)
+2. **Hours:** read `australia-latest.osm.pbf` from Geofabrik for food places with `opening_hours` or `diet:*` tags.
+3. **Build:** `build-places-db`, a binary in `openmacro-foods` behind the `import` feature like `build-food-db`, joins the two and writes `places.db`:
+   - `place`: `id`, `name`, `lat`, `lon`, `kind`, `chain` (a chain file's id, or null), `suburb`, `postcode`, `website`, `phone`, `hours` (OSM syntax, or null), `vegetarian`.
+   - Indexes on `lat` and `lon`. A query takes the bounding box around the user, then the app works out exact distances.
+   - `suburb`: name, postcode and centre, for *Choose a suburb*.
+   - `meta`: the Overture release, OSM extract date and attribution.
+4. **Ship:** bundle it if it's under about 10 MB. Otherwise download it on first use from the latest GitHub Release, the way the updater downloads APKs. Either way it's the whole of Australia, so getting it says nothing about where the user is. Refresh it with app releases.
+
+## Map
+
+- **Library:** [MapLibre GL JS](https://maplibre.org/), bundled as an app asset rather than loaded from a CDN.
+  - Driven through `document::eval`, as the camera is.
+  - Or try the [`dioxus-maplibre`](https://crates.io/crates/dioxus-maplibre) crate (0.0.9 in November 2026), if it's mature enough.
+- **Tiles:** [OpenFreeMap](https://openfreemap.org/) vector tiles.
+  - Free, with no key or registration and no limits on views. Commercial use is allowed.
+  - There's no service guarantee, so the list must work without the map.
+- **Credit:** show "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" on the map, as OpenFreeMap's quick start does.
+- **Styling:** a dark and a light style matching the app theme, with labels muted so the pins stand out.
+- **Directions:** hand off to the user's maps app with `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lon>`. Android offers Google Maps or whichever app handles it. OpenMacro sends nothing itself.
+
+## Location
+
+- Read once when the page opens, and again from the centre button, with `navigator.geolocation.getCurrentPosition` through `document::eval`.
+  - No background location.
+  - The position is kept in memory only: it isn't saved, synced or put in backups.
+- **Why no Kotlin shim:** wry 0.53.5 (our version, through Dioxus 0.7.10) already handles the WebView's location prompt.
+  - Its `onGeolocationPermissionsShowPrompt` asks Android for location, then allows the page.
+  - Android only lets secure pages ask for location. Dioxus serves the app from an `https` scheme on Android, so that's satisfied.
+- **Manifest:** add both `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`.
+  - wry 0.53.5 asks for both, and only counts it as granted when both are allowed.
+  - With coarse only, location would be refused on Android 8–11 (our minimum is Android 8).
+  - On Android 12+ the user can still choose *Approximate*, which is plenty for this page.
+- **To check on a device:** this is from wry's source and hasn't been tried in the app yet.
+
+## Menus
+
+### Chains with published nutrition
+
+The 13 chains in the Eat out tab already have their menus. Their branches are the "has nutrition" places.
+
+**Who has to publish what.** Kilojoules on menus are law in five states and territories for large chains:
+
+| Where | Who must show kJ |
+|---|---|
+| NSW, VIC, QLD, SA | 20+ outlets in the state, or 50+ nationally |
+| ACT | 7+ in the ACT, or 50+ nationally |
+| WA, TAS, NT | No scheme (national chains label everywhere anyway) |
+
+- Food ministers agreed a national guideline in 2022, but no national law exists yet (November 2026).
+- The law only covers energy. Protein, fat and carbs are voluntary, so only some chains publish them.
+
+**Chains to add next.** These publish full macros (energy, protein, fat, carbs):
+
+| Chain | Source (checked November 2026) |
+|---|---|
+| THISBOWL (formerly Fishbowl) | [Nutrition and allergen guide](https://thisbowl.com/en-au/pages/nutritional-and-allergen-guides) (web table) |
+| Soul Origin | [Nutrition PDF, Nov 2026](https://cdn.shopify.com/s/files/1/0656/0507/5176/files/SO_AUS_kJs_allergens_A4_nov2026.pdf) |
+| Roll'd | [Nutrition PDF, Sep 2026](https://cdn.shopify.com/s/files/1/0979/1117/7508/files/Nitty_Gritty_-_September_2026_-_Sheet1.pdf) |
+| Betty's Burgers | [Nutrition PDF, Nov 2026](https://d39lx4ijfcfzcm.cloudfront.net/web-assets/6a2a2a76c6ba10b19526ac4d96959f6e/bb-nutritional-information-nov26-1.pdf) |
+| Sushi Hub | [Product pages](https://www.sushihub.com.au/our-products/) |
+| Mad Mex | [Nutrition calculator](https://www.madmex.com.au/nutritioncalculator/) (build each item from its parts) |
+| Boost Juice | [Nutrition PDF](https://bucket-boostjuice-production-stack.s3.ap-southeast-2.amazonaws.com/BNIPS26-4_Boost+Allergens+%26+Nutritional+Information_Menu+%26+NIPS_Digital_Portrait.pdf) (drinks, so for search rather than meal suggestions) |
+
+Also refresh Hungry Jack's from its [2 June 2026 guide](https://www.hungryjacks.com.au/Upload/HJ/Media/Media/Whats-New-NutritionalGuideReport_Nutritional-Values-Report-2-June-2026.pdf).
+
+Chains that publish energy only (Sushi Sushi, Chatime, Noodle Box) wait, because menu items need protein, fat and carbs. Each new chain follows [FOOD_DATA.md](FOOD_DATA.md): fixed item ids, its source and date, and the same plausibility checks.
+
+### Cuisine tips
+
+Places without nutrition show three or so tips for ordering lighter, by kind. Examples: poke, sushi, Thai, Indian, Chinese, Vietnamese, Mexican, burgers, pizza, kebabs and Mediterranean, café brunch, and pub meals.
+
+- We write them ourselves, as general advice. Example: "Ask for half rice, half greens", "Have creamy sauces on the side".
+- They're kept in one JSON file in `crates/openmacro-app/data/`.
+- They never claim a number.
+
+### Snap the menu (AI)
+
+The user photographs the menu (up to 3 photos, or a screenshot of the place's online menu). AI then suggests what to order. It uses the provider and key from AI logging, and asks nothing new.
+
+1. **Read:** the model gets the photos and returns each dish as `{name, description, kcal, protein_g, fat_g, carbs_g}`, as restaurant-sized estimates. It isn't told the user's targets, so the estimates don't bend towards them.
+2. **Rank:** done in Rust, not by the model. The same rules as chain suggestions ([ALGORITHMS.md §7](ALGORITHMS.md)): meal-sized, within the meal's budget, most protein per calorie first. Every figure shows as "about", rounded to 10 kcal and 1 g.
+3. **Put on plate:** this runs AI logging's *Describe* with the dish's name, its menu description and the place's kind. The result is the same editable plate as any AI meal, with foods matched to the database. The menu estimate is only for choosing.
+
+**Accuracy is the open risk:**
+- No published study checks AI estimates from restaurant menu text against measured figures.
+- From text, GPT-4 got energy within ±10% for only 35–48% of 222 foods (a JAMA Network Open study, [reported by Healio](https://cm.healio.com/news/primary-care/20240103/ai-shows-potential-in-providing-nutritional-information-researchers-find)).
+- Diners underestimate restaurant meals by 175 kcal on average, more as meals get bigger ([Block et al., BMJ, 2013](https://pubmed.ncbi.nlm.nih.gov/23704170/)).
+- Meals at independent US restaurants averaged 1,327 kcal ([Urban et al., 2013](https://www.pubmed.gov/23700076/)).
+
+**Before shipping, measure it** like [AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md):
+- **Test set:** menu pages of chains whose figures we have, with the numbers hidden.
+- **Measure:** compare the model's estimates with the published figures, for each model we recommend.
+- **Check the picks:** confirm the top three are still good choices.
+
+**Privacy:** the photos go only to the user's AI provider, as with AI logging. The location is never sent.
+
+## Privacy summary
+
+| What | Where it goes |
+|---|---|
+| Location | Nowhere. Read on the phone, used on the phone, not saved. |
+| Places file | Downloaded whole for Australia (or bundled), so it says nothing about the user. |
+| Map tiles | From OpenFreeMap for the area on screen. Like any online map, their server sees which area is being viewed. The list works without the map. |
+| Menu photos | Only to the user's own AI provider, only when they tap *Snap the menu*. |
+
+## Considered and not used
+
+| Option | Why not |
+|---|---|
+| Google Places API (New) | **No menus:** no menu or dish field, only yes/no attributes such as `servesVegetarianFood`. **Google maps only:** its terms forbid showing Places content on a non-Google map ([§3.2.3(e)](https://cloud.google.com/maps-platform/terms)). **No caching:** only `place_id` may be kept, and coordinates for 30 days at most. **Cost:** ratings and hours are Enterprise fields, $35 per 1,000 searches after 1,000 free a month ([pricing](https://developers.google.com/maps/billing-and-pricing/pricing)). **Keys:** Google advises against shipping a web-service key in an app ([key security](https://developers.google.com/maps/api-security-best-practices)), and every search would send the user's location to Google. |
+| Google Business Profile menus | Only the business's owner or manager can read them. |
+| Uber Eats, DoorDash | Menu APIs are for partner restaurants only, and their Australian terms forbid scraping. |
+| Menulog, Deliveroo | Menulog closed in November 2025; Deliveroo left Australia in 2022. |
+| FatSecret Platform | Australian data needs a paid plan, and content must be re-fetched within 24 hours. |
+| Nutritionix | US and UK brands only; plans from US$499 a month. |
+| CalorieKing | Has an Australian licence that includes restaurant chains, but its prices and terms aren't public. Worth asking later. |
+| Foursquare OS Places | New releases need sign-up since October 2025, and there's no brand field for matching chains. |
+| OSM Overpass API (live) | The public servers aren't for app traffic. We use a downloaded OSM extract instead. |
+
+## Phases
+
+1. **Near me list:**
+   - the places file and its build;
+   - location, and *Choose a suburb*;
+   - the list by distance, with chain branches opening their menus;
+   - *Directions*.
+2. **Map:** MapLibre with OpenFreeMap, pins, filter chips and search.
+3. **More menus and tips:** the chains above, the Hungry Jack's refresh, and cuisine tips.
+4. **Snap the menu:** after the accuracy check above.
+
+## Open questions
+
+- **File size:** how big is the Australian food extract, and do we bundle it or download it?
+- **Data quality:** how good is Overture in Australian suburbs (closed places, duplicates)? Which confidence threshold?
+- **Hours coverage:** how many places get hours from OSM? If too few, hide *Open now* until it's useful.
+- **Map wrapper:** `dioxus-maplibre` or our own small JavaScript bridge?
+- **Location on devices:** check it on Android 8–11 and 12+.
+- **Entry points:** besides the Eat out tab, should there be another way in, such as a dashboard tile?
