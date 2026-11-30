@@ -3,7 +3,7 @@
 
 use chrono::{Datelike, NaiveDateTime, Timelike};
 use openmacro_core::hours::{Hours, Status};
-use openmacro_core::places::Place;
+use openmacro_core::places::{Place, without_accents};
 
 /// A filter chip above the map. Chips combine: a place must pass them all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,14 +80,14 @@ pub fn status(place: &Place, now: NaiveDateTime) -> Option<Status> {
     ))
 }
 
-/// The words of a search, lower case, with apostrophes dropped, so
-/// "grilld" finds "Grill'd".
+/// The words of a search, lower case, with apostrophes and accents
+/// dropped, so "grilld" finds "Grill'd" and "cafe" finds "Café".
 pub fn words(query: &str) -> Vec<String> {
     query.split_whitespace().map(simplify).collect()
 }
 
 fn simplify(text: &str) -> String {
-    text.to_lowercase().replace(['\'', '’', '‘', '`', '´'], "")
+    without_accents(&text.to_lowercase()).replace(['\'', '’', '‘', '`', '´'], "")
 }
 
 /// Whether every word is in the text.
@@ -188,5 +188,7 @@ mod tests {
         assert!(!found_in(&w, "Grill'd · Protein Pro"));
         assert!(found_in(&words("mcdonalds"), "McDonald’s"));
         assert!(found_in(&[], "anything"));
+        assert!(found_in(&words("cafe"), "Café"));
+        assert!(found_in(&words("CAFÉ"), "Cafe Vue"));
     }
 }

@@ -30,8 +30,8 @@ pub struct Hours {
 pub enum Status {
     /// Open around the clock.
     AlwaysOpen,
-    /// Open until this many minutes after today's midnight (more than a
-    /// day's worth when it closes after midnight).
+    /// Open until this many minutes after today's midnight: more than a
+    /// day's worth when it closes after midnight, or days later.
     OpenUntil(u16),
     /// Closed; opens again this many days from today, at this minute of
     /// that day.
@@ -87,7 +87,10 @@ impl Hours {
             .filter(|(start, end)| *start <= minute && minute < *end)
             .map(|(_, end)| *end);
         if let Some(until) = carried.chain(today).max() {
-            return Status::OpenUntil(self.through(weekday, until));
+            return match self.through(weekday, minute, until) {
+                Some(until) => Status::OpenUntil(until),
+                None => Status::AlwaysOpen,
+            };
         }
         for ahead in 0..=7u8 {
             let day = (weekday + usize::from(ahead)) % 7;
@@ -106,17 +109,33 @@ impl Hours {
         Status::Closed
     }
 
-    /// When a stretch open until `until` on `weekday` really ends, following
-    /// a range that ends at midnight into the next day's range that starts
-    /// then.
-    fn through(&self, weekday: usize, until: u16) -> u16 {
-        if until == DAY {
-            let next = (weekday + 1) % 7;
-            if let Some((_, end)) = self.days[next].iter().find(|(start, _)| *start == 0) {
-                return DAY + (*end).min(DAY);
+    /// When a stretch open until `until` (minutes from today's midnight,
+    /// on `weekday`) really ends: it runs on through any range that's open
+    /// by then, such as the next day's from midnight ("Mo-Fr 00:00-24:00")
+    /// or one that starts as another ends ("08:00-12:00,12:00-17:00").
+    /// `None` if it's open for the whole week from `now`.
+    fn through(&self, weekday: usize, now: u16, until: u16) -> Option<u16> {
+        let day_len = i32::from(DAY);
+        let on = |offset: i32| &self.days[(weekday as i32 + offset).rem_euclid(7) as usize];
+        let mut until = i32::from(until);
+        loop {
+            if until >= i32::from(now) + 7 * day_len {
+                return None;
+            }
+            let (day, minute) = (until / day_len, until % day_len);
+            let same_day = on(day)
+                .iter()
+                .filter(|(start, end)| i32::from(*start) <= minute && minute < i32::from(*end))
+                .map(|(_, end)| day * day_len + i32::from(*end));
+            let from_before = on(day - 1)
+                .iter()
+                .filter(|(_, end)| minute < i32::from(*end) - day_len)
+                .map(|(_, end)| (day - 1) * day_len + i32::from(*end));
+            match same_day.chain(from_before).max() {
+                Some(end) if end > until => until = end,
+                _ => return u16::try_from(until).ok(),
             }
         }
-        until
     }
 }
 
@@ -130,22 +149,36 @@ impl Status {
     pub fn text(self, weekday: usize, clock_24h: bool) -> String {
         match self {
             Status::AlwaysOpen => "Open 24 hours".into(),
-            Status::OpenUntil(until) => format!("Open until {}", clock(until % DAY, clock_24h)),
+            Status::OpenUntil(until) => {
+                let (days, minute) = (until / DAY, until % DAY);
+                let when = clock(minute, clock_24h);
+                // Tonight, or the small hours after it, reads as a time
+                // alone; later than that names the day.
+                if days == 0 || (days == 1 && minute < 12 * 60) {
+                    format!("Open until {when}")
+                } else {
+                    format!("Open until {} {when}", day_name(weekday, days as usize))
+                }
+            }
             Status::OpensAt { days, minute } => {
                 let when = clock(minute, clock_24h);
+                let day = day_name(weekday, usize::from(days));
                 match days {
                     0 => format!("Closed · opens {when}"),
                     1 => format!("Closed · opens {when} tomorrow"),
-                    _ => {
-                        const NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-                        let day = NAMES[(weekday + usize::from(days)) % 7];
-                        format!("Closed · opens {day} {when}")
-                    }
+                    7 => format!("Closed · opens next {day} {when}"),
+                    _ => format!("Closed · opens {day} {when}"),
                 }
             }
             Status::Closed => "Closed".into(),
         }
     }
+}
+
+/// The short name of the day `ahead` days after `weekday` (0 is Monday).
+fn day_name(weekday: usize, ahead: usize) -> &'static str {
+    const NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    NAMES[(weekday + ahead) % 7]
 }
 
 /// "7 am", "9:30 pm", "12 pm", or "07:00" and "21:30" on a 24-hour clock.
@@ -319,6 +352,41 @@ mod tests {
         // Midnight to midnight on two days runs on.
         let weekend = Hours::parse("Sa-Su 00:00-24:00").unwrap();
         assert_eq!(weekend.status(SAT, at(10, 0)), Status::OpenUntil(at(48, 0)));
+        assert_eq!(
+            weekend.status(SAT, at(10, 0)).text(SAT, false),
+            "Open until Mon 12 am"
+        );
+        let weekdays = Hours::parse("Mo-Fr 00:00-24:00; Sa-Su 08:00-20:00").unwrap();
+        assert_eq!(
+            weekdays.status(MON, at(10, 0)).text(MON, false),
+            "Open until Sat 12 am"
+        );
+        let but_monday = Hours::parse("24/7; Mo off").unwrap();
+        assert_eq!(
+            but_monday.status(1, at(10, 0)).text(1, false),
+            "Open until Mon 12 am"
+        );
+        let run = Hours::parse("Mo 22:00-24:00; Tu 00:00-24:00; We 00:00-03:00").unwrap();
+        assert_eq!(
+            run.status(MON, at(23, 0)).text(MON, false),
+            "Open until Wed 3 am"
+        );
+    }
+
+    #[test]
+    fn touching_ranges_join() {
+        let hours = Hours::parse("Mo-Fr 08:00-12:00,12:00-17:00").unwrap();
+        assert_eq!(hours.status(MON, at(11, 0)), Status::OpenUntil(at(17, 0)));
+        let late = Hours::parse("Mo 20:00-02:00; Tu 02:00-05:00").unwrap();
+        assert_eq!(late.status(1, at(1, 0)), Status::OpenUntil(at(5, 0)));
+        // A night past midnight still reads as a time alone.
+        assert_eq!(
+            Hours::parse("Mo 18:00-09:00")
+                .unwrap()
+                .status(MON, at(20, 0))
+                .text(MON, false),
+            "Open until 9 am"
+        );
     }
 
     #[test]
@@ -362,6 +430,13 @@ mod tests {
         assert_eq!(
             hours.status(SAT, at(15, 0)).text(SAT, false),
             "Closed · opens Mon 7 am"
+        );
+        assert_eq!(
+            Hours::parse("Mo 07:00-15:00")
+                .unwrap()
+                .status(MON, at(16, 0))
+                .text(MON, false),
+            "Closed · opens next Mon 7 am"
         );
         assert_eq!(
             Hours::parse("24/7")

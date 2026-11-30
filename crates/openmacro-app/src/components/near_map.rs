@@ -5,7 +5,8 @@
 //! The map itself lives in the web view. Rust sends it the pins, the place
 //! looked from and the theme, and hears back which pin was tapped. Only the
 //! map pictures come from the internet (tiles.openfreemap.org): the places
-//! and the user's position never leave the phone.
+//! and the user's position aren't sent anywhere, though the tiles loaded
+//! show OpenFreeMap the area on screen.
 
 use dioxus::prelude::*;
 use serde_json::{Value, json};
@@ -163,20 +164,32 @@ const showYou = () => {
     }
 };
 
-// A tap picks the nearest label or dot within reach of a finger.
+// A tap picks the nearest label within reach of a finger, or else the
+// nearest dot. Before the style has loaded there's nothing to pick.
 const pick = (e) => {
+    if (!map.getLayer("place-dots")) return;
     const reach = 16;
     const box = [[e.point.x - reach, e.point.y - reach], [e.point.x + reach, e.point.y + reach]];
     const found = map.queryRenderedFeatures(box, { layers: ["place-labels", "place-dots"] });
     if (!found.length) return;
-    const label = found.find((f) => f.layer.id === "place-labels");
+    const labels = found.filter((f) => f.layer.id === "place-labels");
     const nearest = (fs) => fs.reduce((best, f) => {
         const q = map.project(f.geometry.coordinates);
         const d = (q.x - e.point.x) ** 2 + (q.y - e.point.y) ** 2;
         return !best || d < best.d ? { f, d } : best;
     }, null).f;
-    dioxus.send({ pick: (label || nearest(found)).properties.id });
+    dioxus.send({ pick: nearest(labels.length ? labels : found).properties.id });
 };
+
+// With the System theme, follow the phone's light or dark setting.
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (!map || !last || last.theme !== "system") return;
+    const url = styleUrl(last.theme);
+    if (url !== style) {
+        map.setStyle(url);
+        style = url;
+    }
+});
 
 while (true) {
     const msg = await dioxus.recv();
@@ -202,7 +215,9 @@ while (true) {
         }
         map.touchZoomRotate.disableRotation();
         map.on("style.load", addLayers);
-        map.on("load", () => { loaded = true; });
+        // Loaded: clears a message from an error on the way, such as a
+        // tile that failed before the rest arrived.
+        map.on("load", () => { loaded = true; dioxus.send({ ok: true }); });
         // Errors before the first load mean no style or tiles (offline);
         // a missing tile later isn't worth a message.
         map.on("error", (e) => {
@@ -252,6 +267,9 @@ pub fn NearMap(
         while let Ok(msg) = eval.recv::<Value>().await {
             if let Some(id) = msg["pick"].as_i64() {
                 on_pick.call(id);
+            }
+            if msg["ok"] == json!(true) {
+                problem.set(None);
             }
             match msg["error"].as_str() {
                 Some("unsupported") => problem.set(Some(Problem::Unsupported)),

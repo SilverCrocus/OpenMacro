@@ -21,7 +21,7 @@
   - *Open now:* hours are known and say so. Places with unknown hours are left out.
   - *Bowls & salads:* salad, poke and health-food places, and chains whose menu has a bowls and salads section.
   - *Vegetarian:* vegetarian and vegan places, and ones OpenStreetMap tags as having vegetarian food.
-- **Search:** a box above the chips finds places by name or kind, and chain branches by a dish on their menu, which then shows instead of the best pick ("Has HotBird, 698 kcal"). Case and apostrophes don't matter, so "grilld" finds Grill'd. The rules are in `near_filter.rs`.
+- **Search:** a box above the chips finds places by name or kind, and chain branches by a dish on their menu, which then shows instead of the best pick ("Has HotBird, 698 kcal"). Case, accents and apostrophes don't matter, so "grilld" finds Grill'd and "cafe" finds cafés. A chain's name and a dish can be searched together ("grilld hotbird"). The rules are in `near_filter.rs`.
 - **Opening hours:** each place with known hours says "Open until 9:30 pm", "Closed · opens 7 am tomorrow" or "Open 24 hours", in the list and on its page. They come from OpenStreetMap (see [Opening hours from OpenStreetMap](#opening-hours-from-openstreetmap)); `openmacro-core/src/hours.rs` reads OSM's common forms (day ranges, several times a day, past midnight, "24/7", "off") and shows nothing for the rest.
 - **Tested (filters, search and hours):** in the web preview, on the iOS 27.2 Simulator in Melbourne and on an Android 15 emulator in Brisbane, at 1 am: *Open now* left only the places open then ("Supper Inn · Open until 2:30 am", 24-hour McDonald's), dish search found Grill'd by "hotbird", and closed places showed when they open. On Android, adb's instant typing dropped letters in this search box and in the food search alike; typed a letter at a time, nothing was lost.
 - **Credit:** MapLibre's compact credit ("OpenFreeMap © OpenMapTiles Data from OpenStreetMap"), shown when the map opens, then folded to its (i) button after the first move or 6 seconds.
@@ -49,7 +49,7 @@ A map and list of places to eat near the user, showing what to order at each one
 
 - Show places to eat nearby, with the ones whose nutrition we know clearly marked.
 - At each place, suggest what to order for the calories and protein left today.
-- Keep OpenMacro's promises: no account, works without an AI key, and **the user's location never leaves the phone**.
+- Keep OpenMacro's promises: no account, works without an AI key, and **the user's location isn't sent anywhere** (map tiles still show their server the area on screen; see the [privacy summary](#privacy-summary)).
 
 Not in scope: ratings and reviews, ordering or delivery, and places outside Australia.
 
@@ -139,8 +139,8 @@ Leave out bars, pubs and nightclubs unless they're also tagged as restaurants, a
 ### Opening hours from OpenStreetMap
 
 - **Source:** OSM's `opening_hours` tag, from Geofabrik's Australia extract, read by `scripts/places/extract-osm.py`. Of its restaurants, cafés, fast-food places, pubs and bars, 12,779 have a name and hours or a diet tag (December 2026).
-- **Matching:** an OSM place is the same as an Overture place when one's normalised name is the other's or starts it word by word ("Market Lane" and "Market Lane Coffee"), and they're within 150 m (OSM often maps a building's shape, placed at its centre). Only hours the app can read are kept.
-- **Coverage:** 6,327 of the 116,760 places (5%) have hours, and 1,359 are vegetarian or vegan, or tagged as having vegetarian food.
+- **Matching:** an OSM place is the same as an Overture place when one's normalised name (lower case, without accents or apostrophes) is the other's or starts it word by word ("Market Lane" and "Market Lane Coffee"), and they're within 150 m (OSM often maps a building's shape, placed at its centre). Only hours the app can read are kept.
+- **Coverage:** 6,422 of the 116,756 places (5.5%) have hours, and 1,382 are vegetarian or vegan, or tagged as having vegetarian food.
 - **Licence:** OSM is ODbL, so the places file becomes a derived database under the ODbL, as `foods.db` already is ([FOOD_DATA.md](FOOD_DATA.md)). OSM also adds `diet:vegetarian` and `diet:vegan` tags for the Vegetarian filter.
 - **Unknown hours:** a place without OSM hours shows none, and the *Open now* filter leaves it out.
 

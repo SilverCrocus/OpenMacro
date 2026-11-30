@@ -302,7 +302,7 @@ fn ChooseOrigin() -> Element {
             "See places to eat nearby, and what to order at the chains whose nutrition OpenMacro has."
         }
         p { class: "muted small",
-            "Your location stays on this phone: places are looked up in a file that comes with the app. Only the map's pictures load from the internet."
+            "Your location stays on this phone: places are looked up in a file that comes with the app. Only the map's pictures load from the internet, for the area on screen."
         }
         button { class: "primary wide", disabled: busy(), onclick: locate,
             if busy() {
@@ -443,16 +443,22 @@ fn row(
     if !near_filter::passes(place, &facts, filters) {
         return None;
     }
-    // A search finds a place by its name or kind, or a chain by a dish.
-    let dish = if words.is_empty()
-        || near_filter::found_in(words, &format!("{} {}", place.name, place.kind))
-    {
+    // A search finds a place by its name or kind, or a chain by a dish:
+    // words not in the name or kind ("hotbird" in "grilld hotbird") must
+    // all be in one of its dishes.
+    let named = format!("{} {}", place.name, place.kind);
+    let rest: Vec<String> = words
+        .iter()
+        .filter(|w| !near_filter::found_in(std::slice::from_ref(*w), &named))
+        .cloned()
+        .collect();
+    let dish = if rest.is_empty() {
         None
     } else {
         let item = chain?
             .items
             .iter()
-            .find(|i| near_filter::found_in(words, &i.food.name))?;
+            .find(|i| near_filter::found_in(&rest, &i.food.name))?;
         Some(format!(
             "Has {}, {}",
             item.food.name,
@@ -609,7 +615,7 @@ fn PlaceList(
             }
         }
         p { class: "muted small pad",
-            "Places within {km} km, from Overture Maps; opening hours from OpenStreetMap where known. Your location stays on this phone."
+            "Places within {km} km, from Overture Maps; opening hours from OpenStreetMap where known. Your location isn't sent anywhere; the map loads pictures of the area shown."
         }
     }
 }
@@ -738,6 +744,13 @@ mod tests {
             // A dish on the menu: the row says which.
             let tip = row(grilld.clone(), &[], "hot bird").unwrap().tip.unwrap();
             assert!(tip.starts_with("Has HotBird"), "{tip}");
+            // The chain's name and a dish together.
+            let tip = row(grilld.clone(), &[], "grilld hotbird")
+                .unwrap()
+                .tip
+                .unwrap();
+            assert!(tip.starts_with("Has HotBird"), "{tip}");
+            assert!(row(grilld.clone(), &[], "grilld sushi").is_none());
             assert!(row(grilld, &[Filter::Nutrition], "grilld").is_some());
         });
     }

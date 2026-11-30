@@ -167,12 +167,12 @@ pub fn kind(category: &str, hierarchy: &str) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" "))
 }
 
-/// Lower case, apostrophes dropped, everything else not a letter or digit
+/// Lower case, accents and apostrophes dropped, everything else not a letter or digit
 /// turned into single spaces: "Domino's Pizza - Fitzroy" → "dominos pizza fitzroy".
 pub fn normalise(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     let mut space = false;
-    for c in name.chars() {
+    for c in openmacro_core::places::without_accents(name).chars() {
         if matches!(c, '\'' | '’' | '‘' | '`' | '´') {
             continue;
         }
@@ -503,6 +503,7 @@ mod tests {
         );
         assert_eq!(normalise("  McDonald’s  "), "mcdonalds");
         assert_eq!(normalise("Grill'd"), "grilld");
+        assert_eq!(normalise("Café Vue"), normalise("Cafe Vue"));
     }
 
     #[test]
