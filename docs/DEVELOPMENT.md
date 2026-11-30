@@ -86,6 +86,7 @@ xcrun simctl launch booted dev.openmacro.app
 ```
 
 **Where things live in the code:**
+- **iOS 27:** apps built with the iOS 27 SDK must use UIKit's scene life cycle, which Dioxus 0.7.10's window library (tao 0.34) lacks. Until a Dioxus release fixes it, the workspace patches in a copy of dioxus-desktop that uses tao 0.37 on iOS; see [vendor/README.md](../vendor/README.md). `Dioxus.toml` declares the single scene.
 - **Info.plist entries:** `[ios.plist]` in `crates/openmacro-app/Dioxus.toml` adds file sharing and the export-compliance answer. `[permissions.camera]` sets the camera prompt's text.
 - **Device-specific code:** `cfg(target_os = "ios")`:
   - in `persist.rs`, where data, the food database and the AI key are stored;

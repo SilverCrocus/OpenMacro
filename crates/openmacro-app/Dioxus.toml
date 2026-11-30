@@ -32,6 +32,11 @@ LSSupportsOpeningDocumentsInPlace = true
 # from export paperwork.
 ITSAppUsesNonExemptEncryption = false
 
+# Apps built with the iOS 27 SDK must use the scene life cycle: one scene,
+# which tao attaches the app's window to (see vendor/README.md).
+[ios.plist.UIApplicationSceneManifest]
+UIApplicationSupportsMultipleScenes = false
+
 # Barcode scanning and AI photos use the camera through the web view. Android
 # lists its permissions in its own manifest, so this text is for iOS.
 [permissions.camera]
