@@ -14,7 +14,6 @@ use dioxus::prelude::*;
 use openmacro_ai::menu::{Dish, MAX_PHOTOS, Menu, plate_note};
 use openmacro_core::eat_out::{MenuChoice, Pick, Suggestions, suggest};
 use openmacro_core::places::Place;
-use serde_json::Value;
 
 use super::ai_log::jpeg_bytes;
 use crate::Route;
@@ -23,9 +22,10 @@ use crate::prefs;
 use crate::state::AppState;
 
 /// Asks for a photo of a menu (the system's picker: on iPhone it also
-/// offers the camera) and returns it as a JPEG data URL, at most 1600 pixels on its longer
-/// side so small print stays readable, or null. Like AI logging's picker,
-/// the input lives outside the Dioxus tree.
+/// offers the camera) and returns it as a JPEG data URL, at most 1600
+/// pixels on its longer side so small print stays readable, with a
+/// 240-pixel copy to show, or null. Like AI logging's picker, the input
+/// lives outside the Dioxus tree.
 const PICK_MENU_JS: &str = r#"
 const input = document.createElement("input");
 input.type = "file";
@@ -46,7 +46,13 @@ try {
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.85);
+    // A small copy to show with the dishes once the photo itself is let go.
+    const small = Math.min(1, 240 / Math.max(bitmap.width, bitmap.height));
+    const thumb = document.createElement("canvas");
+    thumb.width = Math.round(bitmap.width * small);
+    thumb.height = Math.round(bitmap.height * small);
+    thumb.getContext("2d").drawImage(bitmap, 0, 0, thumb.width, thumb.height);
+    return { photo: canvas.toDataURL("image/jpeg", 0.85), thumb: thumb.toDataURL("image/jpeg", 0.7) };
 } catch (e) {
     return null;
 }
@@ -75,8 +81,8 @@ struct MenuRead {
     generation: u64,
     /// JPEG data URLs. Let go once the menu is read.
     photos: Vec<String>,
-    /// How many photos were read.
-    photo_count: usize,
+    /// Small copies of the photos, to show.
+    thumbs: Vec<String>,
     phase: Phase,
     /// The dish being put on the plate, by its index in the dishes read.
     adding: Option<usize>,
@@ -95,7 +101,7 @@ impl MenuRead {
             place,
             generation: GENERATION.fetch_add(1, Ordering::Relaxed),
             photos: Vec::new(),
-            photo_count: 0,
+            thumbs: Vec::new(),
             phase: Phase::Photos,
             adding: None,
             added: Vec::new(),
@@ -178,7 +184,6 @@ fn read(place: i64) {
                 Phase::Failed("No dishes found. Try a clearer photo of the menu, closer up.".into())
             }
             Ok(read) => {
-                m.photo_count = m.photos.len();
                 m.photos = Vec::new();
                 Phase::Read(read)
             }
@@ -239,15 +244,26 @@ fn put_on_plate(state: AppState, place: Place, index: usize, dish: Dish) {
 
 /// The Snap the menu panel on a place's page.
 #[component]
-pub(super) fn SnapTheMenu(place: Place, kcal_left: f64, kcal_target: f64) -> Element {
+pub(super) fn SnapTheMenu(
+    place: Place,
+    kcal_left: f64,
+    kcal_target: f64,
+    protein_left: f64,
+) -> Element {
     let state = use_context::<AppState>();
     let id = place.id;
     let pick_photo = move |_| {
         spawn(async move {
-            if let Ok(Value::String(photo)) = document::eval(PICK_MENU_JS).await {
+            let Ok(picked) = document::eval(PICK_MENU_JS).await else {
+                return;
+            };
+            if let (Some(photo), Some(thumb)) = (picked["photo"].as_str(), picked["thumb"].as_str())
+            {
+                let (photo, thumb) = (photo.to_string(), thumb.to_string());
                 update(id, |m| {
                     if m.photos.len() < MAX_PHOTOS {
                         m.photos.push(photo);
+                        m.thumbs.push(thumb);
                     }
                     m.phase = Phase::Photos;
                 });
@@ -284,11 +300,11 @@ pub(super) fn SnapTheMenu(place: Place, kcal_left: f64, kcal_target: f64) -> Ele
             }
         };
     };
-    let count = menu.photos.len();
+    let count = menu.thumbs.len();
     let photos = rsx! {
         div { class: "menu-photos",
-            for (i , photo) in menu.photos.iter().enumerate() {
-                img { key: "{i}", src: "{photo}", alt: "Menu photo {i + 1}" }
+            for (i , thumb) in menu.thumbs.iter().enumerate() {
+                img { key: "{i}", src: "{thumb}", alt: "Menu photo {i + 1}" }
             }
         }
     };
@@ -333,19 +349,20 @@ pub(super) fn SnapTheMenu(place: Place, kcal_left: f64, kcal_target: f64) -> Ele
             }
         },
         Phase::Read(Menu { dishes, cut_short }) => {
-            let count = menu.photo_count;
             let (suggestions, rest) = ranked(&dishes, kcal_left, kcal_target);
             let left = prefs::energy_text(kcal_left.max(0.0));
+            let protein = protein_left.max(0.0);
             let why = super::eat_out::why_text(&suggestions, kcal_left);
             let picks: Vec<Pick> = suggestions.picks().to_vec();
             rsx! {
                 div { class: "menu-snap",
+                    {photos}
                     h3 { class: "section-title", "Best for your day" }
                     p { class: "muted small",
                         {plural(dishes.len(), "dish", "dishes")}
                         " read from "
                         {plural(count, "photo", "photos")}
-                        ", with {left} left today."
+                        ", with {left} and {protein:.0} g protein left today."
                     }
                     if cut_short {
                         p { class: "muted small",
@@ -490,12 +507,12 @@ mod tests {
         let mut dom = VirtualDom::new(|| rsx! {});
         dom.rebuild_in_place();
         dom.in_scope(ScopeId::ROOT, || {
-            update(1, |m| m.photos.push("data:image/jpeg;base64,AAAA".into()));
-            update(1, |m| m.photos.push("data:image/jpeg;base64,BBBB".into()));
-            assert_eq!(MENU.peek().as_ref().unwrap().photos.len(), 2);
+            update(1, |m| m.thumbs.push("data:image/jpeg;base64,AAAA".into()));
+            update(1, |m| m.thumbs.push("data:image/jpeg;base64,BBBB".into()));
+            assert_eq!(MENU.peek().as_ref().unwrap().thumbs.len(), 2);
             update(2, |_| {});
             let menu = MENU.peek().clone().unwrap();
-            assert_eq!((menu.place, menu.photos.len()), (2, 0));
+            assert_eq!((menu.place, menu.thumbs.len()), (2, 0));
             assert_eq!(about_energy(644.0), "about 640 kcal");
             // Starting again gives the menu a new generation, so an answer
             // for the old one is ignored.

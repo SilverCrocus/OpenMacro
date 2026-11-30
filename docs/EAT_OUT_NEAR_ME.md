@@ -6,7 +6,7 @@
 
 ### Phase 4: Snap the menu
 
-- **Where:** on the page of a place without a menu, between the note that it has none and *Ordering lighter*. Without AI set up, the button is *Set up AI to read menus*, which opens More.
+- **Where:** on the page of a place without a menu, between the note that it has none and *Ordering lighter*. Those places' rows in the list say "No nutrition published. Snap the menu to get picks." Without AI set up, the button is *Set up AI to read menus*, which opens More.
 - **Photos:**
   - Up to 3, from the phone's photo picker. On iPhone it also offers the camera; on Android it offers photos already taken.
   - Each is scaled to at most 1,600 pixels on its longer side, so small print stays readable.
@@ -17,13 +17,14 @@
   - Drinks, and add-ons on their own, are left out.
   - Each dish is read on its own, so one without a name or with impossible figures is dropped rather than failing the menu.
   - If the answer hits the model's length limit, the dishes before the cut are kept, with a note that some may be missing.
+- **Results:** small copies of the photos, how many dishes were read, and the calories and protein left today.
 - **Best for your day:** up to three mains, ranked by the same rules as a chain's suggestions. Each shows "about" energy (rounded to 10) and protein, and its description.
   - The rest are under "N more dishes", in menu order.
   - A note says these are estimates from the menu's words, and that restaurant meals often come out bigger than they sound.
 - **Put on plate:** asks AI logging to estimate the dish again from its name, description and the kind of place. Its foods go on the plate to check before logging, as with *Describe*.
 - **Put on plate guards:** an answer that arrives after the plate was logged or discarded, or after *Start again*, is dropped, as in AI logging.
 - **Differences from the plan below:**
-  - The page shows the energy left today but not the protein, and dishes have no tips of their own.
+  - Dishes have no tips of their own.
   - Breakfasts count as meals at any hour, where a chain's breakfast counts only before 11 am: a menu's words don't say when a dish is served.
 - **Tested:** against a stand-in OpenAI-compatible server (the "Other" service), as no real key was used.
   - **iOS 27.2 Simulator:** *Set up AI to read menus* opened More, then a menu photo was chosen from the photo library. It read 6 dishes, picked a chicken poke bowl, salmon don and pork belly bao, and *Put on plate* filled the plate and named it after the dish.

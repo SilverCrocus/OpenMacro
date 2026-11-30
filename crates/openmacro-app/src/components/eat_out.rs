@@ -265,7 +265,7 @@ fn NearMe(
     // menu.
     if let Some(open) = near.place.filter(|n| n.place.chain.is_none()) {
         return rsx! {
-            PlaceDetail { near: open, kcal_left, kcal_target }
+            PlaceDetail { near: open, kcal_left, kcal_target, protein_left }
         };
     }
     match near.origin {
@@ -680,7 +680,7 @@ fn PlaceList(
                         if let Some(tip) = r.tip {
                             div { class: "entry-tip", "{tip}" }
                         } else {
-                            div { class: "entry-origin", "No nutrition published" }
+                            div { class: "entry-origin", "No nutrition published. Snap the menu to get picks." }
                         }
                     }
                 }
@@ -735,7 +735,7 @@ fn PlaceInfo(near: Nearby) -> Element {
 
 /// A place whose menu OpenMacro doesn't have.
 #[component]
-fn PlaceDetail(near: Nearby, kcal_left: f64, kcal_target: f64) -> Element {
+fn PlaceDetail(near: Nearby, kcal_left: f64, kcal_target: f64, protein_left: f64) -> Element {
     let back = move || NEAR_ME.write().place = None;
     use_back_handler(move |_| back());
     rsx! {
@@ -748,7 +748,12 @@ fn PlaceDetail(near: Nearby, kcal_left: f64, kcal_target: f64) -> Element {
         p { class: "muted small",
             "This place doesn't publish its nutrition, so OpenMacro has no menu for it. You can still log what you eat there with Search, Quick Add or AI."
         }
-        SnapTheMenu { place: near.place.clone(), kcal_left, kcal_target }
+        SnapTheMenu {
+            place: near.place.clone(),
+            kcal_left,
+            kcal_target,
+            protein_left,
+        }
         if let Some(tips) = cuisine_tips::for_kind(&near.place.kind) {
             h3 { class: "section-title", "Ordering lighter" }
             ul { class: "order-tips",
