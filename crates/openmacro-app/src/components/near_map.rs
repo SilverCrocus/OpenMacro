@@ -195,6 +195,13 @@ while (true) {
     const msg = await dioxus.recv();
     if (msg.close) break;
     if (msg.fit) { fit(true); continue; }
+    // Centre on the place looked from (the user), at street level or closer.
+    if (msg.centre) {
+        if (map && last) {
+            map.easeTo({ center: [last.lon, last.lat], zoom: Math.max(map.getZoom(), 15), duration: 400 });
+        }
+        continue;
+    }
     last = msg;
     const url = styleUrl(msg.theme);
     if (!map) {
@@ -314,7 +321,12 @@ pub fn NearMap(
                     button {
                         class: "icon-btn",
                         aria_label: "Centre on me",
-                        onclick: move |_| locate.call(()),
+                        onclick: move |_| {
+                            // Centre now, and look again: if the user has
+                            // moved, the list and map follow.
+                            let _ = eval.send(json!({ "centre": true }));
+                            locate.call(());
+                        },
                         Icon { name: "locate" }
                     }
                 }
