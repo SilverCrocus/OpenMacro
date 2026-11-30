@@ -370,7 +370,7 @@ fn AboutApp() -> Element {
             h2 { "About" }
             super::update::UpdateCheck {}
             p { class: "muted small",
-                "An independent, open-source nutrition tracker. Not affiliated with any commercial app."
+                "An independent nutrition tracker, built in the open. Not affiliated with any commercial app."
             }
             a { href: "https://github.com/SilverCrocus/OpenMacro", target: "_blank", "github.com/SilverCrocus/OpenMacro" }
         }

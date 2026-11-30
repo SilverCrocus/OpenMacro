@@ -12,7 +12,7 @@ OpenMacro searches one SQLite file, `foods.db`, built from public datasets by th
 
 The credit text is stored in the database (`meta.attribution`) and shown in the app under **More → Food database**.
 
-**Open Food Facts licence:** under the ODbL, the bundled `foods.db` is a derived database and must be offered under the ODbL too. The app's code stays MIT.
+**Open Food Facts licence:** under the ODbL, the bundled `foods.db` is a derived database and must be offered under the ODbL too. The app's code has its own licence; see [LICENSE](../LICENSE).
 
 ## Fast-food chain menus
 
