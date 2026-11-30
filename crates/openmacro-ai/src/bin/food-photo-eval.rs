@@ -7,7 +7,12 @@
 //! food-photo-eval models [--keys <file>] [--filter <text>]
 //! food-photo-eval run <dir> --model provider:model[@effort]... [--keys <file>] [--jobs 4] [--split tune|holdout] [--limit n]
 //! food-photo-eval report <dir> --foods <foods.db> [--region au|us] [--split tune|holdout] [--limit n] [--price spec=in,out]...
+//! food-photo-eval matching <dir> --foods <foods.db> [--region au|us] [--split tune|holdout] [--limit n]
 //! ```
+//!
+//! `matching` needs no model: it matches each dish's true ingredient names
+//! to the food database and compares the calories with the measured ones,
+//! to show how much error the matching alone adds.
 //!
 //! API keys come from the environment or a file of `KEY=value` lines
 //! (GEMINI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY). Answers are saved
@@ -27,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use openmacro_ai::matching::match_items;
+use openmacro_ai::matching::{closest_food, match_items};
 use openmacro_ai::{Estimate, ModelChoice, Provider, error_message};
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 use openmacro_foods::{FoodDb, region};
@@ -73,8 +78,10 @@ fn main() {
         Some("models") => models(&args[1..]),
         Some("run") => run(&args[1..]),
         Some("report") => report(&args[1..]),
+        Some("matching") => matching(&args[1..]),
         _ => Err(
-            "usage: food-photo-eval fetch|models|run|report (see the source for options)".into(),
+            "usage: food-photo-eval fetch|models|run|report|matching (see the source for options)"
+                .into(),
         ),
     };
     if let Err(message) = outcome {
@@ -297,6 +304,12 @@ fn fetch(args: &[String]) -> Result<()> {
         let _ = std::io::stdout().flush();
     }
     println!();
+    // Each ingredient's measured energy per gram, for `matching`.
+    let ingredients = get_bytes(
+        &agent,
+        &format!("{BUCKET}/metadata/ingredients_metadata.csv"),
+    )?;
+    fs::write(dir.join("ingredients.csv"), ingredients).map_err(|e| e.to_string())?;
     let json = serde_json::to_string_pretty(&sample).map_err(|e| e.to_string())?;
     fs::write(dir.join("dishes.json"), json).map_err(|e| e.to_string())
 }
@@ -652,10 +665,7 @@ fn report(args: &[String]) -> Result<()> {
     let half = option(args, "--split").map_or(String::new(), |s| format!(" ({s} half)"));
     let foods = option(args, "--foods").ok_or("give --foods <foods.db>")?;
     let db = FoodDb::open(Path::new(&foods)).map_err(|e| e.to_string())?;
-    let regions = match option(args, "--region").as_deref() {
-        Some("us") => region::US,
-        _ => region::AU,
-    };
+    let regions = regions(args);
     let prices: HashMap<String, (f64, f64)> = options(args, "--price")
         .iter()
         .filter_map(|p| {
@@ -827,6 +837,165 @@ fn report(args: &[String]) -> Result<()> {
     }
     print!("{out}");
     fs::write(dir.join("report.md"), out).map_err(|e| e.to_string())
+}
+
+/// The food database regions from `--region`: Australia unless `us`.
+fn regions(args: &[String]) -> u8 {
+    match option(args, "--region").as_deref() {
+        Some("us") => region::US,
+        _ => region::AU,
+    }
+}
+
+/// Each Nutrition5k ingredient's measured energy in kcal per gram, by name.
+fn load_per_gram(dir: &Path) -> Result<HashMap<String, f64>> {
+    let path = dir.join("ingredients.csv");
+    let text = fs::read_to_string(&path)
+        .map_err(|e| format!("{}: {e} (run fetch again)", path.display()))?;
+    let mut reader = csv::Reader::from_reader(text.as_bytes());
+    let mut out = HashMap::new();
+    for record in reader.records() {
+        let r = record.map_err(|e| e.to_string())?;
+        if let (Some(name), Some(kcal)) = (r.get(0), r.get(2).and_then(|v| v.trim().parse().ok())) {
+            out.insert(name.trim().to_string(), kcal);
+        }
+    }
+    Ok(out)
+}
+
+/// What one ingredient name added to the matching error.
+#[derive(Default)]
+struct IngredientError {
+    dishes: usize,
+    grams: f64,
+    /// Calories off, summed over the dishes it is in.
+    kcal_off: f64,
+}
+
+/// Matches each dish's true ingredient names to the food database and
+/// scores the calories against the measured ones: the error the matching
+/// alone adds, and the ingredients that add the most.
+fn matching(args: &[String]) -> Result<()> {
+    let dir = positional(args)?;
+    let dishes = select(load_dishes(&dir)?, args)?;
+    let foods = option(args, "--foods").ok_or("give --foods <foods.db>")?;
+    let db = FoodDb::open(Path::new(&foods)).map_err(|e| e.to_string())?;
+    let regions = regions(args);
+    let per_gram = load_per_gram(&dir)?;
+
+    // Each ingredient name's match: the food's name and kcal per gram.
+    let mut found: HashMap<&str, Option<(String, f64)>> = HashMap::new();
+    for dish in &dishes {
+        for (name, _) in &dish.ingredients {
+            found.entry(name).or_insert_with(|| {
+                let (food, _) = closest_food(&db, name, regions)?;
+                let kcal = food.per_100g.get(Nutrient::Energy)? / 100.0;
+                Some((food.name, kcal))
+            });
+        }
+    }
+
+    let mut by_name: BTreeMap<&str, IngredientError> = BTreeMap::new();
+    let (mut predicted, mut truth) = (Vec::new(), Vec::new());
+    for dish in &dishes {
+        let mut total = 0.0;
+        for (name, grams) in &dish.ingredients {
+            let kcal = found[name.as_str()]
+                .as_ref()
+                .map_or(0.0, |(_, per_gram)| per_gram * grams);
+            total += kcal;
+            let e = by_name.entry(name).or_default();
+            e.dishes += 1;
+            e.grams += grams;
+            if let Some(true_per_gram) = per_gram.get(name) {
+                e.kcal_off += (kcal - true_per_gram * grams).abs();
+            }
+        }
+        predicted.push(total);
+        truth.push(dish.kcal);
+    }
+
+    let unmatched = found.values().filter(|f| f.is_none()).count();
+    let dish_error = errors(&predicted, &truth);
+    let total_off: f64 = by_name.values().map(|e| e.kcal_off).sum();
+    let mut out = format!(
+        "{} dishes, {} ingredient names ({unmatched} unmatched).\n\n\
+         True ingredients and weights, matched by name: {:.0} kcal off; median {:.0}%; \
+         bias {:+.0}%; CCC {:.2}.\n\
+         Ingredient by ingredient (no errors cancelling): {:.0} kcal off per dish.\n\n\
+         | Ingredient | Dishes | Grams | Measured kcal/100 g | Matched food | Its kcal/100 g | kcal off, all dishes |\n\
+         |---|---|---|---|---|---|---|\n",
+        dishes.len(),
+        found.len(),
+        dish_error.mae,
+        dish_error.median_pct,
+        dish_error.bias_pct,
+        dish_error.ccc,
+        total_off / dishes.len().max(1) as f64,
+    );
+    let mut worst: Vec<(&&str, &IngredientError)> = by_name.iter().collect();
+    worst.sort_by(|a, b| b.1.kcal_off.total_cmp(&a.1.kcal_off));
+    let mut csv = String::from(
+        "ingredient,dishes,grams,measured kcal/100 g,matched food,its kcal/100 g,kcal off\n",
+    );
+    for (i, (name, e)) in worst.iter().enumerate() {
+        let measured = per_gram
+            .get(**name)
+            .map_or(String::new(), |k| format!("{:.0}", k * 100.0));
+        let (food, kcal) = match &found[**name] {
+            Some((food, k)) => (food.clone(), format!("{:.0}", k * 100.0)),
+            None => ("no match".to_string(), String::new()),
+        };
+        if i < 30 {
+            out.push_str(&format!(
+                "| {name} | {} | {:.0} | {measured} | {food} | {kcal} | {:.0} |\n",
+                e.dishes, e.grams, e.kcal_off
+            ));
+        }
+        csv.push_str(&format!(
+            "\"{name}\",{},{:.0},{measured},\"{}\",{kcal},{:.0}\n",
+            e.dishes,
+            e.grams,
+            food.replace('"', "'"),
+            e.kcal_off
+        ));
+    }
+    // A model's items where the database and the model disagree most.
+    if let Some(spec) = option(args, "--disagree") {
+        let choice = ModelChoice::parse(&spec).ok_or(format!("bad model {spec:?}"))?;
+        let ids: HashSet<&str> = dishes.iter().map(|d| d.id.as_str()).collect();
+        let mut rows: Vec<(f64, String)> = Vec::new();
+        for answer in load_answers(&run_file(&dir, &choice)) {
+            let Ok(estimate) = &answer.result else {
+                continue;
+            };
+            if !ids.contains(answer.dish.as_str()) {
+                continue;
+            }
+            for m in match_items(&db, &estimate.items, regions) {
+                let Some(food) = &m.food else { continue };
+                let db_kcal = m.nutrients().get_or_zero(Nutrient::Energy);
+                rows.push((
+                    (db_kcal - m.item.kcal).abs(),
+                    format!(
+                        "| {} | {:.0} | {:.0} | {} | {:.0} |\n",
+                        m.item.name, m.item.grams, m.item.kcal, food.name, db_kcal
+                    ),
+                ));
+            }
+        }
+        rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+        out.push_str(&format!(
+            "\n{spec}: items where the database and the model disagree most\n\n\
+             | Item | Grams | Model kcal | Matched food | Its kcal |\n|---|---|---|---|---|\n"
+        ));
+        for (_, row) in rows.iter().take(40) {
+            out.push_str(row);
+        }
+    }
+    print!("{out}");
+    fs::write(dir.join("matching.csv"), csv).map_err(|e| e.to_string())?;
+    fs::write(dir.join("matching.md"), out).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
