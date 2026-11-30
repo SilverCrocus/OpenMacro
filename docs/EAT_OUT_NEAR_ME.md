@@ -16,7 +16,7 @@
   - Soul Origin branches named only by where they are ("Oran Park", "Brisbane Airport") are matched by Overture's brand and Soul Origin's website together; either alone also turns up on other businesses. That finds 21 more.
   - Roll'd matches only as a whole word, so rolled ice cream doesn't.
 - **Hungry Jack's refresh:** all 50 items checked against the current guides (the newest printed 10 November 2026), and no figures had changed. The 2 June 2026 guide named below had been replaced by newer ones.
-- **Cuisine tips:** a place without a menu shows *Ordering lighter*, with three tips for its kind of food from `crates/openmacro-app/data/cuisine-tips.json`. There are 15 groups covering 87 kinds, and general tips for the rest. A test checks that no tip gives a number.
+- **Cuisine tips:** a place without a menu shows *Ordering lighter*, with three tips for its kind of food from `crates/openmacro-app/data/cuisine-tips.json`. There are 15 groups covering 88 kinds, and general tips for the rest. A test checks that no tip gives a number.
 - **Tested:** on the iOS 27.2 Simulator in Melbourne, Sushi Hub suggested 8 Grilled Scallop Nigiri and 4 Teriyaki Chicken Avocado Rolls, and a Japanese restaurant showed its *Ordering lighter* tips. On an Android 15 emulator in Brisbane, Boost Juice branches showed "Nutrition published: see the menu" and opened their menu without suggestions.
 
 ### Phase 2: the map

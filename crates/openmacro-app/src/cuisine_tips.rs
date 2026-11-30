@@ -78,6 +78,7 @@ mod tests {
         assert_eq!(for_kind("Sushi").unwrap().food, "Japanese food");
         assert_eq!(for_kind("Poke & bowls").unwrap().food, "bowls and salads");
         assert_eq!(for_kind("Restaurant").unwrap().food, "any meal out");
+        assert_eq!(for_kind("Açaí bowls").unwrap().food, "drinks and treats");
         assert_eq!(for_kind("").unwrap().food, "any meal out");
     }
 }
