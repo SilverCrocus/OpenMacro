@@ -9,13 +9,21 @@ What's done for the iPhone version, and what's left before it can go to the App 
   - It's built with the iOS 27 SDK, which needs the patched dioxus-desktop in `vendor/` until Dioxus releases the fix.
   - The app launches on the iOS 27.2 Simulator.
 - **Tested in the Simulator** (iPhone 18 Pro, iOS 27.2):
-  - food search and logging, and the data still there after the app restarts;
-  - Eat out suggestions;
-  - CSV export and backup, which show up in the Files app;
-  - the barcode camera, using the Simulator's test feed.
+  - **Logging:**
+    - food search, the plate and logging, with the data still there after the app restarts;
+    - Quick Add with the number pad;
+    - the hour picker, as the native iOS menu;
+    - the food log timeline;
+    - barcode lookup by typed code, and the barcode camera (with the Simulator's test feed);
+    - the Library.
+  - **Eat out** suggestions.
+  - **AI:** settings, saving a key into the backup-excluded folder, and a request reaching Gemini (a fake key came back "API key not valid").
+  - **Check-in:** the whole weekly check-in, from weigh-in through review to new targets; then the weight trend chart and the Plan tab.
+  - **Settings:** light theme and kJ.
+  - **Files:** CSV export and backup, which show up in the Files app.
 - **Not tested yet:**
   - choosing a file in Restore (the picker opens, but the Simulator's picker didn't take taps);
-  - a real AI request;
+  - a real AI answer with a real key;
   - a real iPhone.
 - **Icon:** `crates/openmacro-app/ios/AppIcon.png`, drawn by `scripts/make-android-icons.py` with the other icons.
 - **Storage:**
