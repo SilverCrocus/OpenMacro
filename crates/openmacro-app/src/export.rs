@@ -2,8 +2,9 @@
 //!
 //! Three files: every food log entry with its nutrients, every weigh-in, and
 //! one row per day with intake, weight trend, expenditure and targets.
-//! Android saves them to Downloads/OpenMacro, the web preview downloads them,
-//! and desktop builds write them to ~/Downloads/OpenMacro.
+//! Android saves them to Downloads/OpenMacro, iOS to the app's Documents
+//! folder (shown in the Files app), the web preview downloads them, and
+//! desktop builds write them to ~/Downloads/OpenMacro.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -291,8 +292,9 @@ mod platform {
             std::fs::write(dir.join(&file.name), &file.contents)
                 .map_err(|e| format!("Couldn't save {}: {e}", file.name))?;
         }
+        let them = if files.len() == 1 { "it" } else { "them" };
         Ok(format!(
-            "Saved {}. Find them in the Files app, in OpenMacro under On My iPhone.",
+            "Saved {}. Find {them} in the Files app, in OpenMacro under On My iPhone.",
             super::count(files.len())
         ))
     }

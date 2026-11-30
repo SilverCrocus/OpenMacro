@@ -8,6 +8,15 @@ What's done for the iPhone version, and what's left before it can go to the App 
   - `dx` builds the app for the iOS Simulator and for iPhones (iOS 15 or later). `scripts/ios-app.sh` adds the app icon and launch screen, which `dx` can't.
   - It's built with the iOS 27 SDK, which needs the patched dioxus-desktop in `vendor/` until Dioxus releases the fix.
   - The app launches on the iOS 27.2 Simulator.
+- **Tested in the Simulator** (iPhone 18 Pro, iOS 27.2):
+  - food search and logging, and the data still there after the app restarts;
+  - Eat out suggestions;
+  - CSV export and backup, which show up in the Files app;
+  - the barcode camera, using the Simulator's test feed.
+- **Not tested yet:**
+  - choosing a file in Restore (the picker opens, but the Simulator's picker didn't take taps);
+  - a real AI request;
+  - a real iPhone.
 - **Icon:** `crates/openmacro-app/ios/AppIcon.png`, drawn by `scripts/make-android-icons.py` with the other icons.
 - **Storage:**
   - **Your data:** the database is in Application Support, which iCloud and computer backups include.
@@ -52,3 +61,4 @@ What's done for the iPhone version, and what's left before it can go to the App 
   - **iCloud rule:** Guideline 5.1.3 says apps may not store personal health information in iCloud. If App Review counts iCloud *backups* of the database, exclude it from backups and rely on the app's own backup file.
 - **The paid AI subscription:** must use Apple's in-app purchase (Guideline 3.1.1). See the plan in [the roadmap](ROADMAP.md).
 - **Native sharing:** a share sheet for exports, as well as the Files app.
+- **Keyboard bar:** the keyboard shows the web view's form bar (previous, next, done) above it, as in Safari. Hiding it needs a change in the web view.
