@@ -23,6 +23,7 @@ data/raw/
 data/nutrition5k/
 data/*.db
 crates/openmacro-app/assets/foods.db
+crates/openmacro-app/assets/places.db
 
 # HyperFrames working files for the promo video
 promo/tour/.hyperframes/
