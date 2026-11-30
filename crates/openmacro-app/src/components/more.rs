@@ -74,7 +74,8 @@ pub fn More() -> Element {
                 value: ai,
             }
         }
-        if cfg!(not(target_arch = "wasm32")) {
+        // Apple Health isn't connected yet, so iOS has no Connections.
+        if cfg!(not(any(target_arch = "wasm32", target_os = "ios"))) {
             h3 { class: "list-heading", "Connections" }
             div { class: "list-group",
                 ListRow {

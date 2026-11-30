@@ -10,7 +10,7 @@ How to build, test and release OpenMacro. For how to contribute, see [CONTRIBUTI
 | [`openmacro-store`](../crates/openmacro-store) | SQLite storage on the device, with schema migrations and whole-database snapshots for backups. |
 | [`openmacro-foods`](../crates/openmacro-foods) | The food database: 58k foods from USDA, the Australian AFCD and Open Food Facts, with full-text search. See [FOOD_DATA.md](FOOD_DATA.md). |
 | [`openmacro-ai`](../crates/openmacro-ai) | AI logging: builds each provider's request, reads its reply, and matches foods to the database. Also holds the `food-photo-eval` tool ([AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md)). |
-| [`openmacro-app`](../crates/openmacro-app) | The [Dioxus](https://dioxuslabs.com) app: Android and a web preview. |
+| [`openmacro-app`](../crates/openmacro-app) | The [Dioxus](https://dioxuslabs.com) app: Android, iOS and a web preview. |
 
 Design notes: [ARCHITECTURE.md](ARCHITECTURE.md), [ALGORITHMS.md](ALGORITHMS.md) and [FEATURES.md](FEATURES.md).
 
@@ -27,11 +27,14 @@ dx serve --package openmacro-app --platform web
 
 The web preview runs in your browser and keeps data in memory only. It's the quickest way to work on the UI: open **More > Replace with demo data** for a filled-in account.
 
-CI runs the same checks, plus a check of the web (wasm) build:
+CI runs the same checks, plus checks of the web (wasm) and iOS builds:
 
 ```bash
 cargo check -p openmacro-app --target wasm32-unknown-unknown
+cargo clippy -p openmacro-app --target aarch64-apple-ios-sim --no-default-features --features mobile -- -D warnings
 ```
+
+The iOS check needs a Mac with Xcode (see [iOS](#ios)).
 
 ## Android
 
@@ -50,7 +53,49 @@ scripts/android-apk.sh aarch64-linux-android
 It builds with `dx` in release mode with the bundled food database, so build `foods.db` first (see [FOOD_DATA.md](FOOD_DATA.md)). It then swaps in the OpenMacro launcher icon, which `dx` can't set itself, and prints the APK's path. Install the APK with `adb install -r <apk>`. Use `x86_64-linux-android` for the emulator.
 
 - **Manifest and activity:** `crates/openmacro-app/android/` holds the Android manifest and `MainActivity.kt`, which replace the ones `dx` generates. `MainActivity.kt` has the Health Connect bridge and the app's HTTP bridge for AI logging.
-- **Icon:** `scripts/make-android-icons.py` draws it (the calorie ring in the three macro colours) and is its source: change the colours or sizes at the top of the script, then run `python3 scripts/make-android-icons.py` (needs Pillow). It writes the Android launcher icons, including the themed-icon layer for Android 13+, the app's favicon, and the rounded icon in `docs/images/` and `promo/tour/assets/`. `docs/images/social-preview.png` has the icon in it too and is updated by hand.
+- **Icon:** `scripts/make-android-icons.py` draws it (the calorie ring in the three macro colours) and is its source: change the colours or sizes at the top of the script, then run `python3 scripts/make-android-icons.py` (needs Pillow). It writes the Android launcher icons, including the themed-icon layer for Android 13+, the iOS icon, the app's favicon, and the rounded icon in `docs/images/` and `promo/tour/assets/`. `docs/images/social-preview.png` has the icon in it too and is updated by hand.
+
+## iOS
+
+**Setup:**
+1. On a Mac, install Xcode. Open it once to accept its licence and install the iOS platform (the Simulator).
+2. Add the Rust targets:
+
+   ```bash
+   rustup target add aarch64-apple-ios-sim aarch64-apple-ios
+   ```
+
+The build uses `/Applications/Xcode.app` even if `xcode-select` points at the Command Line Tools; set `DEVELOPER_DIR` to use another Xcode.
+
+**Build:**
+
+```bash
+scripts/ios-app.sh sim             # the iOS Simulator (Apple silicon)
+scripts/ios-app.sh device --release  # an iPhone
+```
+
+The script builds with `dx` and prints the app's path. It bundles the food database when `crates/openmacro-app/assets/foods.db` exists (see [FOOD_DATA.md](FOOD_DATA.md)). Then it fills in what `dx` can't:
+- the icon and the launch screen's colour, compiled from `crates/openmacro-app/ios/Assets.xcassets` with Xcode's `actool`;
+- in `Info.plist`: a plain launch screen in the app's background colour, iPhone only, portrait only, and iOS 15 or later (the web view's camera needs 14.3).
+
+**Run it in the Simulator:**
+
+```bash
+xcrun simctl install booted <app path>
+xcrun simctl launch booted dev.openmacro.app
+```
+
+**Where things live in the code:**
+- **Info.plist entries:** `[ios.plist]` in `crates/openmacro-app/Dioxus.toml` adds file sharing and the export-compliance answer. `[permissions.camera]` sets the camera prompt's text.
+- **Device-specific code:** `cfg(target_os = "ios")`:
+  - in `persist.rs`, where data, the food database and the AI key are stored;
+  - in `export.rs`, where exports and backups are saved (the app's Documents folder, which the Files app shows).
+- **AI requests:** sent by the web view's `fetch`, as in the web preview. The services must allow cross-site calls, as Gemini, OpenRouter, OpenAI and Anthropic do.
+- **Health Connect:** hidden on iOS.
+
+**App Store:** signing a device build and getting it to the App Store isn't scripted yet. For that and the rest of the release checklist, see [APP_STORE.md](APP_STORE.md).
+
+**Icon:** `scripts/make-android-icons.py` draws the iOS icon too.
 
 ## Releasing
 

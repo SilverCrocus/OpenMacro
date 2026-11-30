@@ -3710,6 +3710,8 @@ dependencies = [
  "dioxus",
  "jni 0.21.1",
  "ndk-context",
+ "objc2",
+ "objc2-foundation",
  "openmacro-ai",
  "openmacro-core",
  "openmacro-foods",
