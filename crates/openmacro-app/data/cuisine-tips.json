@@ -6,7 +6,8 @@
         "Poke & bowls",
         "Salads",
         "Healthy",
-        "Polynesian"
+        "Polynesian",
+        "Hawaiian"
       ],
       "food": "bowls and salads",
       "tips": [
@@ -134,8 +135,7 @@
         "Comfort food",
         "Southern American",
         "Cajun",
-        "Soul Food",
-        "Hawaiian"
+        "Soul Food"
       ],
       "food": "burgers and fast food",
       "tips": [

@@ -206,7 +206,7 @@
     },
     {
       "id": "crispy-chicken",
-      "name": "Crispy Chicken",
+      "name": "Crispy Chicken Burger",
       "category": "Burgers",
       "serving": "1 burger",
       "grams": 225,
@@ -220,7 +220,7 @@
     },
     {
       "id": "crispy-chicken-supreme",
-      "name": "Crispy Chicken Supreme",
+      "name": "Crispy Chicken Supreme Burger",
       "category": "Burgers",
       "serving": "1 burger",
       "grams": 280,
@@ -234,7 +234,7 @@
     },
     {
       "id": "grilled-chicken",
-      "name": "Grilled Chicken",
+      "name": "Grilled Chicken Burger",
       "category": "Burgers",
       "serving": "1 burger",
       "grams": 200,
@@ -248,7 +248,7 @@
     },
     {
       "id": "grilled-chicken-supreme",
-      "name": "Grilled Chicken Supreme",
+      "name": "Grilled Chicken Supreme Burger",
       "category": "Burgers",
       "serving": "1 burger",
       "grams": 290,
@@ -262,7 +262,7 @@
     },
     {
       "id": "grilled-chicken-bare",
-      "name": "Grilled Chicken Bare",
+      "name": "Grilled Chicken Bare Burger",
       "category": "Burgers",
       "serving": "1 burger",
       "grams": 175,
@@ -332,7 +332,7 @@
     },
     {
       "id": "spicy-chicken",
-      "name": "Spicy Chicken",
+      "name": "Spicy Chicken Burger",
       "category": "Burgers",
       "serving": "1 burger",
       "grams": 290,
@@ -346,7 +346,7 @@
     },
     {
       "id": "spicy-grilled-chicken",
-      "name": "Spicy Grilled Chicken",
+      "name": "Spicy Grilled Chicken Burger",
       "category": "Burgers",
       "serving": "1 burger",
       "grams": 290,

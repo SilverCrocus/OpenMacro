@@ -411,21 +411,6 @@
       "sodium_mg": 80
     },
     {
-      "id": "crab-crackers",
-      "name": "Crab Crackers",
-      "category": "Sides",
-      "serving": "10 pieces",
-      "grams": 30,
-      "kj": 609,
-      "protein_g": 0.4,
-      "fat_g": 6.7,
-      "sat_fat_g": 0.2,
-      "carbs_g": 20.7,
-      "sugars_g": 0,
-      "fibre_g": 3.9,
-      "sodium_mg": 286
-    },
-    {
       "id": "crispy-prawns",
       "name": "Crispy Prawns",
       "category": "Sides",

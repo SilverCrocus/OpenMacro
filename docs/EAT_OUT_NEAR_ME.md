@@ -6,12 +6,15 @@
 
 ### Phase 3: more menus and cuisine tips
 
-- **Six more chains:** THISBOWL (42 items), Soul Origin (164), Roll'd (52), Betty's Burgers (45), Sushi Hub (102) and Boost Juice (203), each from the chain's own guide (see [FOOD_DATA.md](FOOD_DATA.md)). That makes 19.
+- **Six more chains:** THISBOWL (42 items), Soul Origin (164), Roll'd (51), Betty's Burgers (45), Sushi Hub (102) and Boost Juice (203), each from the chain's own guide (see [FOOD_DATA.md](FOOD_DATA.md)). That makes 19.
   - **Mad Mex** isn't included: its calculator's preset meals leave out the filling, and several of its ingredients fail the energy check, so only its sides could be trusted.
   - **New sections:** Sandwiches, Sushi and Soups, all counted as meals.
   - **Sushi:** hand rolls and nigiri are sold one at a time, so a suggestion is several of them ("8 × Grilled Scallop Nigiri"), as pizza is by the slice.
   - **Boost Juice:** drinks and snacks only, so it gets no suggestions; its branches say "Nutrition published: see the menu".
-- **Branches:** 828 more places link to a menu, 8,481 in all. THISBOWL also matches its old name, Fishbowl, which most listings still use; Roll'd matches only as a whole word, so rolled ice cream doesn't.
+- **Branches:** 846 more places link to a menu, 8,499 in all.
+  - THISBOWL also matches its old name, Fishbowl, which most listings still use, except for places Overture files as fish and chips, seafood or Mediterranean: other businesses called Fishbowl.
+  - Soul Origin branches named only by where they are ("Oran Park", "Brisbane Airport") are matched by Overture's brand and Soul Origin's website together; either alone also turns up on other businesses. That finds 21 more.
+  - Roll'd matches only as a whole word, so rolled ice cream doesn't.
 - **Hungry Jack's refresh:** all 50 items checked against the current guides (the newest printed 10 November 2026), and no figures had changed. The 2 June 2026 guide named below had been replaced by newer ones.
 - **Cuisine tips:** a place without a menu shows *Ordering lighter*, with three tips for its kind of food from `crates/openmacro-app/data/cuisine-tips.json`. There are 15 groups covering 87 kinds, and general tips for the rest. A test checks that no tip gives a number.
 - **Tested:** on the iOS 27.2 Simulator in Melbourne, Sushi Hub suggested 8 Grilled Scallop Nigiri and 4 Teriyaki Chicken Avocado Rolls, and a Japanese restaurant showed its *Ordering lighter* tips. On an Android 15 emulator in Brisbane, Boost Juice branches showed "Nutrition published: see the menu" and opened their menu without suggestions.
@@ -46,13 +49,13 @@
 
 - **Where:** the logging sheet's Eat out tab has *Chains* and *Near me* at the top, rather than a separate full-screen page; the page gets its own space when the map comes.
 - **Location ask:** *Use my location* or *Or choose a suburb*, with the privacy line: places are looked up on the phone, and only the map's pictures load from the internet.
-- **The list:** places nearest first, out to 2, 5 or 10 km. Each shows its kind and distance. A branch of one of the 13 chains with menus shows its best pick for the day ("Fits your day: HotBird, 1680 kJ"); other places say "No nutrition published". A *Has nutrition* chip shows only the chain branches.
+- **The list:** places nearest first, out to 2, 5 or 10 km. Each shows its kind and distance. A branch of one of the chains with menus (13 then, 19 now) shows its best pick for the day ("Fits your day: HotBird, 1680 kJ"); other places say "No nutrition published". A *Has nutrition* chip shows only the chain branches.
 - **A chain branch** opens that chain's menu as usual, with the branch's distance, walking time, *Directions* and *Website* above it. *Directions* opens Apple Maps on iPhone and Google Maps elsewhere.
 - **Other places** show the same details and how to log a meal there. Cuisine tips came with phase 3.
 - **Location:** iOS reads it with Core Location (`places.rs`), because the web view's location asks twice on iOS, the second time in the name of "index.html". Android and the web preview read it through the web view. It's never saved or sent anywhere.
   - **Android fallback:** the web view first asks for a low-accuracy position (network location), then for GPS if that gives nothing in 8 seconds. If neither comes, the page says so and offers a suburb.
   - **Tested:** on the iOS 27.2 Simulator (approximate and precise) and an Android 15 emulator with precise location. With approximate only, the emulator gave no position, because emulators have no network location; real phones with Google Play services do, but that's untested.
-- **Data:** `places.db` as described below, built from Overture's 2026-11-18.0 release: 116,760 places, 7,653 of them branches of the 13 chains, in 13.5 MB (about 7.5 MB compressed in the app). Builds without it, and the web preview, search 21 sample places around Melbourne Central.
+- **Data:** `places.db` as described below, built from Overture's 2026-11-18.0 release: 116,760 places, 7,653 of them branches of the 13 chains, in 13.5 MB (about 7.5 MB compressed in the app). Builds without it, and the web preview, search sample places around Melbourne Central (21 then, 25 now).
 - **Differences from the plan below:**
   - **Chain matching:** by the place's own name only. Overture's brand field is missing from most Australian branches and sometimes names another business (a pizza restaurant showed as Pizza Hut).
   - **Filters:** only *Has nutrition* at first; the rest, search and opening hours came with phase 2.
