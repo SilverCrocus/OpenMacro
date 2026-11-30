@@ -12,8 +12,9 @@
 #   sim     the iOS Simulator on an Apple silicon Mac (the default)
 #   device  an iPhone; sign the app afterwards (see docs/APP_STORE.md)
 # Needs Xcode, from /Applications/Xcode.app unless DEVELOPER_DIR is set.
-# Bundles the food database when crates/openmacro-app/assets/foods.db exists
-# (see docs/FOOD_DATA.md). Prints the app's path.
+# Bundles the food and places databases when crates/openmacro-app/assets/
+# foods.db and places.db exist (see docs/FOOD_DATA.md and
+# docs/EAT_OUT_NEAR_ME.md). Prints the app's path.
 set -euo pipefail
 
 kind="${1:-sim}"
@@ -35,9 +36,11 @@ min_ios=15.0
 export IPHONEOS_DEPLOYMENT_TARGET="$min_ios"
 
 features=()
-if [ -f "$root/crates/openmacro-app/assets/foods.db" ]; then
-    features=(--features bundled-foods)
-fi
+for db in foods places; do
+    if [ -f "$root/crates/openmacro-app/assets/$db.db" ]; then
+        features+=(--features "bundled-$db")
+    fi
+done
 
 (cd "$root" && dx build --platform ios --package openmacro-app --target "$target" \
     ${release[@]+"${release[@]}"} ${features[@]+"${features[@]}"} >&2)

@@ -31,6 +31,9 @@ LSSupportsOpeningDocumentsInPlace = true
 # The app only uses the encryption built into iOS (HTTPS), which is exempt
 # from export paperwork.
 ITSAppUsesNonExemptEncryption = false
+# Eat out near me reads the location through the web view, which needs this
+# for iOS to ask.
+NSLocationWhenInUseUsageDescription = "OpenMacro uses your location to find places to eat near you. It stays on this iPhone."
 
 # Apps built with the iOS 27 SDK must use the scene life cycle: one scene,
 # which tao attaches the app's window to (see vendor/README.md).

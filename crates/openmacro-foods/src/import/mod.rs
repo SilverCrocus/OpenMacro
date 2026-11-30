@@ -2,6 +2,7 @@
 
 pub mod afcd;
 pub mod off;
+pub mod places;
 pub mod usda;
 
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};

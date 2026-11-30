@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Barcode scanning uses the camera through the web view. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Eat out near me reads the location through the web view. The web
+         view asks for both, so both are declared; Android 12+ still lets the
+         user pick an approximate location. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Installing app updates downloaded from GitHub Releases. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

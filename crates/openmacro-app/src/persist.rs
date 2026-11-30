@@ -19,7 +19,12 @@ use crate::state::Data;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::Persistence;
 #[cfg(all(not(target_arch = "wasm32"), feature = "bundled-foods"))]
-pub use native::{data_dir, no_backup_dir};
+pub use native::data_dir;
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(feature = "bundled-foods", feature = "bundled-places")
+))]
+pub use native::no_backup_dir;
 #[cfg(target_arch = "wasm32")]
 pub use web::Persistence;
 
@@ -413,7 +418,10 @@ mod native {
 
     /// A private folder that Android's automatic backup skips, for large
     /// files the app can recreate (the bundled food database).
-    #[cfg(all(target_os = "android", feature = "bundled-foods"))]
+    #[cfg(all(
+        target_os = "android",
+        any(feature = "bundled-foods", feature = "bundled-places")
+    ))]
     pub fn no_backup_dir() -> Option<PathBuf> {
         context_dir("getNoBackupFilesDir")
     }
@@ -421,14 +429,17 @@ mod native {
     /// On iOS, the app's Caches folder, which backups skip. iOS may empty it
     /// when the phone runs low on space; the database is then copied again
     /// the next time the app opens.
-    #[cfg(all(target_os = "ios", feature = "bundled-foods"))]
+    #[cfg(all(
+        target_os = "ios",
+        any(feature = "bundled-foods", feature = "bundled-places")
+    ))]
     pub fn no_backup_dir() -> Option<PathBuf> {
         home().map(|home| home.join("Library/Caches/openmacro"))
     }
 
     #[cfg(all(
         not(any(target_os = "android", target_os = "ios")),
-        feature = "bundled-foods"
+        any(feature = "bundled-foods", feature = "bundled-places")
     ))]
     pub fn no_backup_dir() -> Option<PathBuf> {
         data_dir()

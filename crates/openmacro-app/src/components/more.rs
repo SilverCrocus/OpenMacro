@@ -289,6 +289,11 @@ fn FoodDatabase() -> Element {
         (food_search::food_count(db), food_search::attribution(db))
     };
     let region = (state.region)();
+    let places_db = use_context::<Resource<Option<crate::places::PlacesDatabase>>>();
+    let places_credit = {
+        let guard = places_db.read();
+        crate::places::attribution(guard.as_ref().and_then(Option::as_ref))
+    };
 
     rsx! {
         section { class: "card",
@@ -312,6 +317,12 @@ fn FoodDatabase() -> Element {
             } else {
                 p { class: "muted small",
                     "Using built-in sample foods. Builds with the bundled database include USDA FoodData Central, the Australian Food Composition Database (FSANZ) and Open Food Facts."
+                }
+            }
+            p { class: "muted small",
+                match places_credit {
+                    Some(credit) => rsx! { "Places to eat near you: {credit}." },
+                    None => rsx! { "Places to eat near you: a sample from Overture Maps Foundation, overturemaps.org." },
                 }
             }
         }

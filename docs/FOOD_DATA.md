@@ -44,6 +44,20 @@ The **Eat out** tab (and search) has the menus of Australian fast-food chains. T
 - **Suggestions:** meal-sized orders that fit the calories left today, with the most protein per calorie first. See ALGORITHMS.md §7.
 - **Updating:** menus change. To refresh a chain, update its items from the chain's current guide, keeping each item's `id`, and update `source.published` and `source.accessed`.
 
+## Places to eat (`places.db`)
+
+Eat out near me searches a second SQLite file, `places.db`: Australia's places to eat from [Overture Maps](https://docs.overturemaps.org/guides/places/) (CDLA-Permissive-2.0; credit "Overture Maps Foundation"). It's built in two steps, and isn't committed to git either:
+
+```bash
+pip install duckdb
+python3 scripts/places/extract-overture.py 2026-11-18.0
+cargo run --release -p openmacro-foods --features import --bin build-places-db -- \
+    data/raw/places/overture-au.csv data/places.db --release 2026-11-18.0
+cp data/places.db crates/openmacro-app/assets/places.db
+```
+
+The extract reads only Australia's part of Overture's files from their public bucket and takes about a minute. Then build the app with `--features bundled-places` (the Android and iOS scripts add it when the file is there). What's kept, how places get their kind and how chain branches are matched are in [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md) and `crates/openmacro-foods/src/import/places.rs`.
+
 ## Building `foods.db`
 
 1. Download the datasets into `data/raw/`:

@@ -1,9 +1,12 @@
 //! The logging sheet's Eat out tab: fast-food chains, each one's menu, and
-//! what to order there to fit the rest of the day.
+//! what to order there to fit the rest of the day. *Near me* lists the
+//! places to eat around the user, with chain branches opening their menu
+//! (see docs/EAT_OUT_NEAR_ME.md).
 
 use dioxus::prelude::*;
 use openmacro_core::eat_out::{Pick, Suggestions, suggest};
 use openmacro_core::food::{Amount, Food};
+use openmacro_core::places::{Nearby, distance_text, walk_minutes};
 
 use super::Icon;
 use super::logger::{ResultSection, amount_summary};
@@ -11,6 +14,7 @@ use crate::back::use_back_handler;
 use crate::eat_out::{self, Chain, MenuItem, Part};
 use crate::food_search::{EAT_OUT_SOURCE, FoundFood};
 use crate::foods::plate_item;
+use crate::places::{self, NEAR_ME, Origin, PlacesDatabase};
 use crate::prefs;
 use crate::state::AppState;
 
@@ -28,18 +32,43 @@ pub fn EatOutTab(
     on_select: EventHandler<Food>,
 ) -> Element {
     let mut chain = chain;
-    match chain().as_deref().and_then(eat_out::chain) {
-        Some(open) => rsx! {
+    let near = NEAR_ME();
+    // A chain's menu, from the chain list or a branch near you.
+    if let Some(open) = chain().as_deref().and_then(eat_out::chain) {
+        let place = near
+            .place
+            .filter(|n| n.place.chain.as_deref() == Some(open.id.as_str()));
+        return rsx! {
             Menu {
                 id: open.id.clone(),
                 kcal_left,
                 kcal_target,
                 hour,
-                on_back: move |_| chain.set(None),
+                place,
+                on_back: move |_| {
+                    chain.set(None);
+                    NEAR_ME.write().place = None;
+                },
                 on_select,
             }
-        },
-        None => rsx! {
+        };
+    }
+    rsx! {
+        div { class: "segmented even eat-out-mode",
+            button {
+                class: if !near.open { "active" },
+                onclick: move |_| NEAR_ME.write().open = false,
+                "Chains"
+            }
+            button {
+                class: if near.open { "active" },
+                onclick: move |_| NEAR_ME.write().open = true,
+                "Near me"
+            }
+        }
+        if near.open {
+            NearMe { chain, kcal_left, kcal_target, hour }
+        } else {
             p { class: "muted pad",
                 "Pick a chain to see its Australian menu, with suggestions that fit the rest of your day."
             }
@@ -48,14 +77,18 @@ pub fn EatOutTab(
                     li { key: "{c.id}", class: "result",
                         button {
                             class: "result-main",
-                            onclick: move |_| chain.set(Some(c.id.clone())),
+                            onclick: move |_| {
+                                // Not opened from a branch, so no branch header.
+                                NEAR_ME.write().place = None;
+                                chain.set(Some(c.id.clone()));
+                            },
                             div { class: "entry-name", "{c.name}" }
                             div { class: "entry-sub", "{c.items.len()} items" }
                         }
                     }
                 }
             }
-        },
+        }
     }
 }
 
@@ -88,16 +121,19 @@ fn found(item: &MenuItem) -> FoundFood {
     }
 }
 
+/// A chain's menu. `place` is the branch it was opened from, if any.
 #[component]
 fn Menu(
     id: String,
     kcal_left: f64,
     kcal_target: f64,
     hour: u32,
+    place: Option<Nearby>,
     on_back: EventHandler<()>,
     on_select: EventHandler<Food>,
 ) -> Element {
-    // Back goes to the chain list rather than closing the sheet.
+    // Back goes to the chain list (or the places near you) rather than
+    // closing the sheet.
     use_back_handler(move |_| on_back.call(()));
     let Some(chain) = eat_out::chain(&id) else {
         return rsx! {};
@@ -123,9 +159,16 @@ fn Menu(
     rsx! {
         button { class: "link-btn", onclick: move |_| on_back.call(()),
             Icon { name: "left" }
-            "All chains"
+            if place.is_some() {
+                "Places nearby"
+            } else {
+                "All chains"
+            }
         }
         h2 { class: "detail-title", "{chain.name}" }
+        if let Some(near) = place {
+            PlaceInfo { near }
+        }
         if !picks.is_empty() {
             Suggested { key: "suggested-{chain.id}", chain: chain.id.clone(), picks, on_select }
             p { class: "muted small", "{why}" }
@@ -190,6 +233,277 @@ fn Suggested(chain: String, picks: Vec<Pick>, on_select: EventHandler<Food>) -> 
                     }
                 }
             }
+        }
+    }
+}
+
+/// Most places shown in the Near me list.
+const NEAR_LIMIT: usize = 60;
+
+/// Places to eat near the user: where to look from first, then the list,
+/// or a place without a menu that was opened from it.
+#[component]
+fn NearMe(chain: Signal<Option<String>>, kcal_left: f64, kcal_target: f64, hour: u32) -> Element {
+    let near = NEAR_ME();
+    // A chain branch is shown through its chain's menu (`EatOutTab`). The
+    // sheet forgets the open menu when it closes, so a branch kept from
+    // before falls back to the list rather than showing as a place with no
+    // menu.
+    if let Some(open) = near.place.filter(|n| n.place.chain.is_none()) {
+        return rsx! {
+            PlaceDetail { near: open }
+        };
+    }
+    match near.origin {
+        None => rsx! {
+            ChooseOrigin {}
+        },
+        Some(origin) => rsx! {
+            PlaceList { origin, chain, kcal_left, kcal_target, hour }
+        },
+    }
+}
+
+/// Asks where to look from: the device's location, or a suburb.
+#[component]
+fn ChooseOrigin() -> Element {
+    let db = use_context::<Resource<Option<PlacesDatabase>>>();
+    let mut busy = use_signal(|| false);
+    let mut problem = use_signal(|| None::<&'static str>);
+    let mut query = use_signal(String::new);
+    let found = {
+        let guard = db.read();
+        places::suburbs(guard.as_ref().and_then(Option::as_ref), &query(), 6)
+    };
+    let locate = move |_| {
+        busy.set(true);
+        problem.set(None);
+        spawn(async move {
+            match places::current_position().await {
+                Ok((lat, lon)) => {
+                    NEAR_ME.write().origin = Some(Origin {
+                        lat,
+                        lon,
+                        label: "you".into(),
+                    });
+                }
+                Err(e) => problem.set(Some(e.message())),
+            }
+            busy.set(false);
+        });
+    };
+    rsx! {
+        h3 { class: "section-title", "Find food near you" }
+        p { class: "muted small",
+            "See places to eat nearby, and what to order at the chains whose nutrition OpenMacro has."
+        }
+        p { class: "muted small",
+            "Your location stays on this phone. Places are looked up in a file that comes with the app, so it's never sent anywhere."
+        }
+        button { class: "primary wide", disabled: busy(), onclick: locate,
+            if busy() {
+                "Finding where you are…"
+            } else {
+                "Use my location"
+            }
+        }
+        if let Some(problem) = problem() {
+            p { class: "muted small", "{problem}" }
+        }
+        label { class: "field near-suburb",
+            span { "Or choose a suburb" }
+            input {
+                r#type: "search",
+                placeholder: "Suburb",
+                value: query(),
+                oninput: move |e| query.set(e.value()),
+            }
+        }
+        ul { class: "results",
+            for suburb in found {
+                li { key: "{suburb.label()}", class: "result",
+                    button {
+                        class: "result-main",
+                        onclick: {
+                            let suburb = suburb.clone();
+                            move |_| {
+                                NEAR_ME.write().origin = Some(Origin {
+                                    lat: suburb.lat,
+                                    lon: suburb.lon,
+                                    label: suburb.label(),
+                                });
+                            }
+                        },
+                        div { class: "entry-name", "{suburb.name}" }
+                        div { class: "entry-sub", {[suburb.state.clone(), suburb.postcode.clone()].into_iter().flatten().collect::<Vec<_>>().join(" ")} }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What to order at a chain for the rest of the day: "Fits your day:
+/// HotBird, 402 kcal", or its lightest main when nothing fits.
+fn best_fit(chain_id: &str, kcal_left: f64, kcal_target: f64, hour: u32) -> Option<String> {
+    let chain = eat_out::chain(chain_id)?;
+    let suggestions = suggest(&chain.choices(hour), kcal_left, kcal_target, 1);
+    let pick = suggestions.picks().first()?;
+    let item = chain.items.get(pick.index)?;
+    let kcal = prefs::energy_text(item.kcal() * f64::from(pick.count));
+    let name = if pick.count > 1 {
+        format!("{} × {}", pick.count, item.food.name)
+    } else {
+        item.food.name.clone()
+    };
+    Some(match suggestions {
+        Suggestions::Fits(_) => format!("Fits your day: {name}, {kcal}"),
+        Suggestions::Lightest(_) => format!("Lightest: {name}, {kcal}"),
+    })
+}
+
+/// The places near `origin`, nearest first.
+#[component]
+fn PlaceList(
+    origin: Origin,
+    chain: Signal<Option<String>>,
+    kcal_left: f64,
+    kcal_target: f64,
+    hour: u32,
+) -> Element {
+    let mut chain = chain;
+    let db = use_context::<Resource<Option<PlacesDatabase>>>();
+    let (radius, found) = {
+        let guard = db.read();
+        places::nearby(
+            guard.as_ref().and_then(Option::as_ref),
+            origin.lat,
+            origin.lon,
+        )
+    };
+    let only = NEAR_ME().only_nutrition;
+    let shown: Vec<Nearby> = found
+        .into_iter()
+        .filter(|n| !only || n.place.chain.is_some())
+        .take(NEAR_LIMIT)
+        .collect();
+    let km = radius / 1000.0;
+    rsx! {
+        div { class: "near-head",
+            div { class: "entry-name", "Near {origin.label}" }
+            button {
+                class: "link-btn",
+                onclick: move |_| NEAR_ME.write().origin = None,
+                "Change"
+            }
+        }
+        div { class: "chip-row",
+            button {
+                class: if only { "chip active" } else { "chip" },
+                aria_pressed: "{only}",
+                onclick: move |_| {
+                    let mut near = NEAR_ME.write();
+                    near.only_nutrition = !near.only_nutrition;
+                },
+                "Has nutrition"
+            }
+        }
+        if shown.is_empty() {
+            p { class: "muted pad",
+                if only {
+                    "No chains with nutrition within {km} km."
+                } else {
+                    "No places to eat found within {km} km."
+                }
+            }
+        }
+        ul { class: "results",
+            for near in shown {
+                {
+                    let tip = near
+                        .place
+                        .chain
+                        .as_deref()
+                        .and_then(|c| best_fit(c, kcal_left, kcal_target, hour));
+                    let sub = format!("{} · {}", near.place.kind, distance_text(near.metres));
+                    rsx! {
+                        li { key: "{near.place.id}", class: "result",
+                            button {
+                                class: "result-main",
+                                onclick: {
+                                    let near = near.clone();
+                                    move |_| {
+                                        let id = near.place.chain.clone();
+                                        NEAR_ME.write().place = Some(near.clone());
+                                        if id.is_some() {
+                                            chain.set(id);
+                                        }
+                                    }
+                                },
+                                div { class: "entry-name", "{near.place.name}" }
+                                div { class: "entry-sub", "{sub}" }
+                                if let Some(tip) = tip {
+                                    div { class: "entry-tip", "{tip}" }
+                                } else {
+                                    div { class: "entry-origin", "No nutrition published" }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        p { class: "muted small pad",
+            "Places within {km} km, from Overture Maps. Your location stays on this phone."
+        }
+    }
+}
+
+/// Where a place is, and buttons for directions and its website.
+#[component]
+fn PlaceInfo(near: Nearby) -> Element {
+    let place = &near.place;
+    let mut line = vec![
+        place.kind.clone(),
+        format!(
+            "{}, about {} min walk",
+            distance_text(near.metres),
+            walk_minutes(near.metres)
+        ),
+    ];
+    if let Some(suburb) = &place.suburb {
+        line.push(suburb.clone());
+    }
+    rsx! {
+        p { class: "place-meta", {line.join(" · ")} }
+        div { class: "button-row place-actions",
+            a {
+                class: "button",
+                href: places::directions_url(place),
+                target: "_blank",
+                "Directions"
+            }
+            if let Some(site) = place.website.clone() {
+                a { class: "button", href: "{site}", target: "_blank", "Website" }
+            }
+        }
+    }
+}
+
+/// A place whose menu OpenMacro doesn't have.
+#[component]
+fn PlaceDetail(near: Nearby) -> Element {
+    let back = move || NEAR_ME.write().place = None;
+    use_back_handler(move |_| back());
+    rsx! {
+        button { class: "link-btn", onclick: move |_| back(),
+            Icon { name: "left" }
+            "Places nearby"
+        }
+        h2 { class: "detail-title", "{near.place.name}" }
+        PlaceInfo { near: near.clone() }
+        p { class: "muted small",
+            "This place doesn't publish its nutrition, so OpenMacro has no menu for it. You can still log what you eat there with Search, Quick Add or AI."
         }
     }
 }
