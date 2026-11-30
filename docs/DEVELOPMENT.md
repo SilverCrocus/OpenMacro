@@ -91,7 +91,9 @@ xcrun simctl launch booted dev.openmacro.app
 - **Device-specific code:** `cfg(target_os = "ios")`:
   - in `persist.rs`, where data, the food database and the AI key are stored;
   - in `export.rs`, where exports and backups are saved (the app's Documents folder, which the Files app shows).
-- **AI requests:** sent by the web view's `fetch`, as in the web preview. The services must allow cross-site calls, as Gemini, OpenRouter, OpenAI and Anthropic do.
+- **AI requests:** sent by the web view's `fetch`, as in the web preview. The services must allow cross-site calls from the app's `dioxus://index.html` origin.
+  - **Checked:** Gemini, OpenRouter, OpenAI and Anthropic all allow them (checked in November 2026).
+  - **Untested:** services on plain `http` (Ollama on a computer, say), which iOS's App Transport Security may block.
 - **Health Connect:** hidden on iOS.
 
 **App Store:** signing a device build and getting it to the App Store isn't scripted yet. For that and the rest of the release checklist, see [APP_STORE.md](APP_STORE.md).

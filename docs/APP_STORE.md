@@ -4,7 +4,10 @@ What's done for the iPhone version, and what's left before it can go to the App 
 
 ## Done in the app
 
-- **Build:** `dx` builds the app for the iOS Simulator and for iPhones (iOS 15 or later). `scripts/ios-app.sh` adds the app icon, which `dx` can't.
+- **Build:**
+  - `dx` builds the app for the iOS Simulator and for iPhones (iOS 15 or later). `scripts/ios-app.sh` adds the app icon and launch screen, which `dx` can't.
+  - It's built with the iOS 27 SDK, which needs the patched dioxus-desktop in `vendor/` until Dioxus releases the fix.
+  - The app launches on the iOS 27.2 Simulator.
 - **Icon:** `crates/openmacro-app/ios/AppIcon.png`, drawn by `scripts/make-android-icons.py` with the other icons.
 - **Storage:**
   - **Your data:** the database is in Application Support, which iCloud and computer backups include.
