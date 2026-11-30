@@ -390,13 +390,23 @@ pub fn request(
     photo: Option<Photo>,
     note: Option<&str>,
 ) -> Request {
+    request_with_text(choice, api_key, photo, &prompt(photo.is_some(), note))
+}
+
+/// The request asking `choice`'s model about a photo with the given
+/// prompt text, such as a prompt being tried out in the eval.
+pub fn request_with_text(
+    choice: &ModelChoice,
+    api_key: &str,
+    photo: Option<Photo>,
+    text: &str,
+) -> Request {
     let image = photo.map(|p| {
         (
             p.mime,
             base64::engine::general_purpose::STANDARD.encode(p.bytes),
         )
     });
-    let text = prompt(photo.is_some(), note);
     match choice.provider {
         Provider::Gemini => {
             let mut config = if choice.free_form {

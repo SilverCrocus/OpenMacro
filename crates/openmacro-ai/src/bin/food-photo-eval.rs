@@ -5,10 +5,14 @@
 //! ```text
 //! food-photo-eval fetch <dir> [--count 500]
 //! food-photo-eval models [--keys <file>] [--filter <text>]
-//! food-photo-eval run <dir> --model provider:model[@effort]... [--keys <file>] [--jobs 4] [--split tune|holdout] [--limit n]
+//! food-photo-eval run <dir> --model provider:model[@effort]... [--keys <file>] [--jobs 4] [--split tune|holdout] [--limit n] [--prompt <file>]
 //! food-photo-eval report <dir> --foods <foods.db> [--region au|us] [--split tune|holdout] [--limit n] [--price spec=in,out]...
 //! food-photo-eval matching <dir> --foods <foods.db> [--region au|us] [--split tune|holdout] [--limit n]
 //! ```
+//!
+//! `--prompt` tries another prompt for photos in place of the app's: its
+//! answers are saved apart, in a run named after the file, such as
+//! `gemini_gemini-3.1-flash-lite__scale.jsonl` for `scale.txt`.
 //!
 //! `matching` needs no model: it matches each dish's true ingredient names
 //! to the food database and compares the calories with the measured ones,
@@ -441,9 +445,33 @@ fn load_dishes(dir: &Path) -> Result<Vec<Dish>> {
     serde_json::from_str(&text).map_err(|e| e.to_string())
 }
 
-fn run_file(dir: &Path, choice: &ModelChoice) -> PathBuf {
-    let name: String = choice
-        .spec()
+/// A prompt being tried in place of the app's, named after its file.
+struct PromptVariant {
+    name: String,
+    text: String,
+}
+
+fn load_prompt(path: &str) -> Result<PromptVariant> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let name = Path::new(path)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .ok_or(format!("{path}: no file name"))?;
+    Ok(PromptVariant {
+        name,
+        text: text.trim().to_string(),
+    })
+}
+
+/// Where a model's answers are saved: one file per model, and per prompt
+/// variant if one is tried.
+fn run_file(dir: &Path, choice: &ModelChoice, variant: Option<&str>) -> PathBuf {
+    let mut spec = choice.spec();
+    if let Some(v) = variant {
+        spec.push_str("__");
+        spec.push_str(v);
+    }
+    let name: String = spec
         .chars()
         .map(|c| {
             if c.is_alphanumeric() || c == '.' || c == '-' {
@@ -466,12 +494,21 @@ fn load_answers(path: &Path) -> Vec<Answer> {
 
 /// Asks one model about one photo, retrying when rate limited or the
 /// service is busy. Returns the provider's successful reply.
-fn ask(agent: &ureq::Agent, choice: &ModelChoice, key: &str, image: &[u8]) -> Result<Value> {
+fn ask(
+    agent: &ureq::Agent,
+    choice: &ModelChoice,
+    key: &str,
+    image: &[u8],
+    prompt: Option<&str>,
+) -> Result<Value> {
     let photo = openmacro_ai::Photo {
         bytes: image,
         mime: "image/png",
     };
-    let request = openmacro_ai::request(choice, key, Some(photo), None);
+    let request = match prompt {
+        Some(text) => openmacro_ai::request_with_text(choice, key, Some(photo), text),
+        None => openmacro_ai::request(choice, key, Some(photo), None),
+    };
     let mut wait = Duration::from_secs(10);
     for attempt in 1.. {
         let mut builder = agent.post(&request.url);
@@ -521,6 +558,9 @@ fn run(args: &[String]) -> Result<()> {
     if choices.is_empty() {
         return Err("give at least one --model provider:model".into());
     }
+    let variant = option(args, "--prompt")
+        .map(|p| load_prompt(&p))
+        .transpose()?;
     fs::create_dir_all(dir.join("runs")).map_err(|e| e.to_string())?;
     let agent = agent();
 
@@ -528,7 +568,7 @@ fn run(args: &[String]) -> Result<()> {
         let key = keys
             .get(&choice.provider)
             .ok_or(format!("no {} key", choice.provider.key_variable()))?;
-        let path = run_file(&dir, choice);
+        let path = run_file(&dir, choice, variant.as_ref().map(|v| v.name.as_str()));
         let done: HashSet<String> = load_answers(&path)
             .into_iter()
             .filter(|a| a.result.is_ok())
@@ -564,7 +604,13 @@ fn run(args: &[String]) -> Result<()> {
                                 }
                             };
                         let started = Instant::now();
-                        let reply = ask(&agent, choice, key, &image);
+                        let reply = ask(
+                            &agent,
+                            choice,
+                            key,
+                            &image,
+                            variant.as_ref().map(|v| v.text.as_str()),
+                        );
                         let answer = Answer {
                             dish: dish.id.clone(),
                             seconds: started.elapsed().as_secs_f64(),
@@ -810,12 +856,14 @@ fn report(args: &[String]) -> Result<()> {
         let per_photo = if costs.len() == ok.len() {
             Some(mean(&costs))
         } else {
+            // A model's price also covers its prompt variants.
             prices
                 .iter()
-                .filter_map(|(spec, rates)| {
-                    Some((run_file(&dir, &ModelChoice::parse(spec)?), rates))
+                .filter_map(|(priced, rates)| {
+                    let file = run_file(&dir, &ModelChoice::parse(priced)?, None);
+                    Some((file.file_stem()?.to_string_lossy().to_string(), rates))
                 })
-                .find(|(file, _)| file == path)
+                .find(|(base, _)| spec == *base || spec.starts_with(&format!("{base}__")))
                 .map(|(_, (input, output))| (tokens_in * input + tokens_out * output) / 1e6)
         };
         let dollars =
@@ -965,7 +1013,7 @@ fn matching(args: &[String]) -> Result<()> {
         let choice = ModelChoice::parse(&spec).ok_or(format!("bad model {spec:?}"))?;
         let ids: HashSet<&str> = dishes.iter().map(|d| d.id.as_str()).collect();
         let mut rows: Vec<(f64, String)> = Vec::new();
-        for answer in load_answers(&run_file(&dir, &choice)) {
+        for answer in load_answers(&run_file(&dir, &choice, None)) {
             let Ok(estimate) = &answer.result else {
                 continue;
             };
