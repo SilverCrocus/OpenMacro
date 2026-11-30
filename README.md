@@ -100,13 +100,13 @@ Take a photo of your meal and, if you like, add what the camera can't see ("cook
 
 With the default model a photo costs well under a cent. Nothing is sent anywhere unless you log with AI, and your key never leaves your phone or goes into backups.
 
-**We measured which model to recommend.** We tested Gemini and Claude models on [456 photos of weighed meals](docs/AI_PHOTO_EVAL.md):
+**We measured which model to recommend.** We tested Gemini and Claude models on [456 photos of weighed meals](docs/AI_PHOTO_EVAL.md). **Gemini 4 Carbon** was the most accurate; the app starts on Gemini 3.1 Flash Lite because it is quicker and costs a tenth as much:
 
 | Model | Average error | Time per photo | Cost per month (3 photos a day) |
 |---|---|---|---|
-| **Gemini 3.1 Flash Lite** (default) | 87 kcal | 4.4 s | $0.06 |
+| **Gemini 4 Carbon** (most accurate) | 75 kcal | 14.6 s | $0.84 |
 | Gemini 3.8 Flash | 81 kcal | 5.2 s | $0.19 |
-| Gemini 4 Carbon | 75 kcal | 14.6 s | $0.84 |
+| Gemini 3.1 Flash Lite (default) | 87 kcal | 4.4 s | $0.06 |
 | Claude Sonnet 5.5 | 91 kcal | 3.6 s | $0.41 |
 | Claude Haiku 5.5 | 102 kcal | 5.8 s | $0.04 |
 

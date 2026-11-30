@@ -48,9 +48,9 @@ All 456 photos:
 
 | Model | Calories off (model) | Median error | CCC | Calories off (database) | Weight: median error | Time | Per 1,000 photos | Per user per month |
 |---|---|---|---|---|---|---|---|---|
-| Gemini 4 Carbon | 75 kcal | 24% | 0.83 | 77 kcal | 19% | 14.6 s | $9.28 | $0.84 |
+| **Gemini 4 Carbon** | 75 kcal | 24% | 0.83 | 77 kcal | 19% | 14.6 s | $9.28 | $0.84 |
 | Gemini 3.8 Flash, low thinking | 81 kcal | 26% | 0.81 | 104 kcal | 20% | 5.2 s | $2.08 | $0.19 |
-| **Gemini 3.1 Flash Lite** | 87 kcal | 27% | 0.79 | 104 kcal | 21% | 4.4 s | $0.72 | $0.06 |
+| Gemini 3.1 Flash Lite (app default) | 87 kcal | 27% | 0.79 | 104 kcal | 21% | 4.4 s | $0.72 | $0.06 |
 | Claude Sonnet 5.5, low effort | 91 kcal | 28% | 0.77 | 117 kcal | 25% | 3.9 s | $4.23 | $0.38 |
 | Claude Sonnet 5.5 | 91 kcal | 28% | 0.77 | 117 kcal | 26% | 3.6 s | $4.60 | $0.41 |
 | Claude Haiku 5.5 | 102 kcal | 32% | 0.77 | 131 kcal | 36% | 5.8 s | $0.49 | $0.04 |
@@ -151,10 +151,15 @@ mixture.
 
 ## Recommendation
 
-- **Default to Gemini 3.1 Flash Lite.** It is cheap and quick, and only
-  two models were measurably more accurate.
-- **Offer Gemini 3.8 Flash** for a little more accuracy, **and Gemini 4
-  Carbon** for the most, at the cost of a slower answer.
+- **Gemini 4 Carbon is our lead model.** It is the most accurate, and its
+  food names match the database best. Use it where accuracy matters
+  most, such as a paid tier, and as the model to beat in future
+  comparisons.
+- **Keep Gemini 3.1 Flash Lite as the app's default** for now. It answers
+  in a third of the time at a tenth of the price, which suits a free
+  key, and is 12 kcal a photo less accurate.
+- **Offer Gemini 3.8 Flash** as the middle ground: a little more accurate
+  than Flash Lite at three times the price.
 - **With an Anthropic key, Claude Haiku 5.5 is the cheap choice** and
   Claude Sonnet 5.5 the more accurate one.
 - **Send Claude free-form JSON,** and treat an answer of only placeholder
