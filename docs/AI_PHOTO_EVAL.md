@@ -41,7 +41,7 @@ benchmarks, which lag a model generation behind.
     per user per month at three photos a day. Gemini costs are what
     OpenRouter billed; Claude costs are tokens at Anthropic's list price.
 
-The whole comparison cost about $13.
+The whole comparison cost about $16.
 
 ## Results
 
@@ -174,6 +174,33 @@ of 2 answers, ±4) and 4 kcal for Haiku (median of 4, ±4), at two to four
 times the cost. The median of Gemini 4 Carbon, Gemini 3.8 Flash and Flash
 Lite was 4 kcal *less* accurate than Carbon alone.
 
+### A quick answer, then a second opinion
+
+Could the app answer as quickly as Gemini 3.1 Flash Lite and then, in the
+background, replace the answer with Gemini 4 Carbon's? We tried two ways
+of asking Carbon on the tune half:
+
+- **Fresh:** the same prompt and photo, sent at the same time as Flash
+  Lite's request.
+- **Reviewing:** the photo with Flash Lite's answer, asking Carbon to
+  correct it (`eval-prompts/review.txt`, `run --review`). This can only
+  start once Flash Lite has answered.
+
+| Tune half | Flash Lite | Carbon, fresh | Carbon reviewing |
+|---|---|---|---|
+| Calories off | 89 kcal | 77 kcal | 80 kcal |
+| Against Flash Lite, photo by photo | | −11 ± 9 kcal | −9 ± 7 kcal |
+| Plate visibly changes (by over 50 kcal and 15%) | | 36% of photos | 25% |
+| Same number of foods as Flash Lite | | 59% | 65% |
+| Cost per 1,000 photos | $0.72 | $9.30 | $11.00 |
+| Time for one request on its own | 2.8 s (2.2 to 4.2) | 15 s (9 to 39) | 14 s (8 to 20), after Flash Lite's |
+
+Reviewing was about as accurate as asking fresh (+3 ± 5 kcal) and
+changed the plate less often, but it cost more and its answer came
+later. Carbon's advantage is largest for big meals: where Flash Lite
+estimated over 450 kcal (14% of photos, over both halves), Carbon was
+36 ± 29 kcal closer; under 250 kcal, 8 ± 4 kcal closer.
+
 ### Earlier comparison (October 2026)
 
 100 evenly spaced photos from the same test split, every model through
@@ -253,6 +280,11 @@ mixture.
 - **Keep the model a setting,** because new models arrive every few months.
 - **Use a database food for an item when the matcher finds one,** for its
   vitamins and minerals, and the model's own estimate otherwise.
+- **For a second opinion, ask Gemini 4 Carbon fresh, alongside Flash
+  Lite,** and replace Flash Lite's answer with Carbon's rather than
+  averaging them (a median of the two was less accurate than Carbon
+  alone). Asking only for meals Flash Lite puts over 250 kcal would keep
+  about two thirds of the gain for half the cost.
 - **Let the user adjust weights** before logging, and invite them to add
   amounts they know, such as "about 200 g of rice": no prompt change or
   repeated asking improved the models' own weights.

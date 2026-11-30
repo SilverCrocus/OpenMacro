@@ -5,14 +5,17 @@
 //! ```text
 //! food-photo-eval fetch <dir> [--count 500]
 //! food-photo-eval models [--keys <file>] [--filter <text>]
-//! food-photo-eval run <dir> --model provider:model[@effort]... [--keys <file>] [--jobs 4] [--split tune|holdout] [--limit n] [--prompt <file>]
+//! food-photo-eval run <dir> --model provider:model[@effort]... [--keys <file>] [--jobs 4] [--split tune|holdout] [--limit n] [--prompt <file> [--review <run>]]
 //! food-photo-eval report <dir> --foods <foods.db> [--region au|us] [--split tune|holdout] [--limit n] [--price spec=in,out]...
 //! food-photo-eval matching <dir> --foods <foods.db> [--region au|us] [--split tune|holdout] [--limit n]
 //! ```
 //!
 //! `--prompt` tries another prompt for photos in place of the app's: its
 //! answers are saved apart, in a run named after the file, such as
-//! `gemini_gemini-3.1-flash-lite__scale.jsonl` for `scale.txt`.
+//! `gemini_gemini-3.1-flash-lite__scale.jsonl` for `scale.txt`. With
+//! `--review <run>`, the model checks another run's answer instead: each
+//! photo's answer from `runs/<run>.jsonl` replaces `{earlier}` in the
+//! prompt, and only photos that run answered are asked.
 //!
 //! `matching` needs no model: it matches each dish's true ingredient names
 //! to the food database and compares the calories with the measured ones,
@@ -561,6 +564,27 @@ fn run(args: &[String]) -> Result<()> {
     let variant = option(args, "--prompt")
         .map(|p| load_prompt(&p))
         .transpose()?;
+    // Another run's answers, for the model to check.
+    let earlier: Option<HashMap<String, Estimate>> = match option(args, "--review") {
+        None => None,
+        Some(stem) => {
+            if !variant
+                .as_ref()
+                .is_some_and(|v| v.text.contains("{earlier}"))
+            {
+                return Err("--review needs a --prompt with {earlier} in it".into());
+            }
+            let path = dir.join("runs").join(format!("{stem}.jsonl"));
+            let answers: HashMap<String, Estimate> = load_answers(&path)
+                .into_iter()
+                .filter_map(|a| Some((a.dish, a.result.ok()?)))
+                .collect();
+            if answers.is_empty() {
+                return Err(format!("{}: no answers", path.display()));
+            }
+            Some(answers)
+        }
+    };
     fs::create_dir_all(dir.join("runs")).map_err(|e| e.to_string())?;
     let agent = agent();
 
@@ -574,7 +598,11 @@ fn run(args: &[String]) -> Result<()> {
             .filter(|a| a.result.is_ok())
             .map(|a| a.dish)
             .collect();
-        let todo: Vec<&Dish> = dishes.iter().filter(|d| !done.contains(&d.id)).collect();
+        let todo: Vec<&Dish> = dishes
+            .iter()
+            .filter(|d| !done.contains(&d.id))
+            .filter(|d| earlier.as_ref().is_none_or(|e| e.contains_key(&d.id)))
+            .collect();
         println!("{}: {} to ask", choice.spec(), todo.len());
         let queue = Mutex::new(todo.into_iter());
         let file = Mutex::new(
@@ -603,14 +631,17 @@ fn run(args: &[String]) -> Result<()> {
                                     continue;
                                 }
                             };
+                        let text = variant.as_ref().map(|v| match &earlier {
+                            Some(earlier) => {
+                                let e = &earlier[&dish.id];
+                                let answer =
+                                    serde_json::json!({ "meal": e.meal, "items": e.items });
+                                v.text.replace("{earlier}", &answer.to_string())
+                            }
+                            None => v.text.clone(),
+                        });
                         let started = Instant::now();
-                        let reply = ask(
-                            &agent,
-                            choice,
-                            key,
-                            &image,
-                            variant.as_ref().map(|v| v.text.as_str()),
-                        );
+                        let reply = ask(&agent, choice, key, &image, text.as_deref());
                         let answer = Answer {
                             dish: dish.id.clone(),
                             seconds: started.elapsed().as_secs_f64(),
