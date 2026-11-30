@@ -91,6 +91,51 @@ struct Chain {
 struct Answer {
     seconds: f64,
     result: std::result::Result<Vec<Dish>, String>,
+    /// Tokens used over all of the menu's parts.
+    #[serde(default)]
+    input_tokens: u64,
+    #[serde(default)]
+    output_tokens: u64,
+    /// What the requests cost in US dollars, when the provider says
+    /// (OpenRouter does).
+    #[serde(default)]
+    cost_usd: Option<f64>,
+}
+
+/// Tokens and cost of one request.
+#[derive(Debug, Default, Clone, Copy)]
+struct Usage {
+    input: u64,
+    output: u64,
+    cost: Option<f64>,
+}
+
+/// The tokens and cost a provider reports in a reply.
+fn usage(provider: Provider, reply: &Value) -> Usage {
+    let n = |v: &Value| v.as_u64().unwrap_or(0);
+    match provider {
+        Provider::Gemini => {
+            let u = &reply["usageMetadata"];
+            Usage {
+                input: n(&u["promptTokenCount"]),
+                output: n(&u["candidatesTokenCount"]) + n(&u["thoughtsTokenCount"]),
+                cost: None,
+            }
+        }
+        Provider::Anthropic => Usage {
+            input: n(&reply["usage"]["input_tokens"]),
+            output: n(&reply["usage"]["output_tokens"]),
+            cost: None,
+        },
+        Provider::OpenAi | Provider::OpenRouter | Provider::Custom => {
+            let u = &reply["usage"];
+            Usage {
+                input: n(&u["prompt_tokens"]),
+                output: n(&u["completion_tokens"]),
+                cost: u["cost"].as_f64(),
+            }
+        }
+    }
 }
 
 fn main() {
@@ -188,9 +233,13 @@ fn chains(dir: &Path, args: &[String]) -> Result<Vec<Chain>> {
 /// The chain's menu typed out by section, without figures, in parts of at
 /// most [`PER_REQUEST`] dishes.
 fn typed_menu(chain: &Chain) -> Vec<String> {
+    // Even parts, so the last isn't a stray item or two the model may
+    // rightly leave out as an add-on.
+    let parts = chain.items.len().div_ceil(PER_REQUEST).max(1);
+    let size = chain.items.len().div_ceil(parts).max(1);
     chain
         .items
-        .chunks(PER_REQUEST)
+        .chunks(size)
         .map(|part| {
             let mut text = format!("{}\n", chain.name);
             let mut section = "";
@@ -251,7 +300,12 @@ fn answer_path(out: &Path, choice: &ModelChoice, chain: &str) -> PathBuf {
 }
 
 /// Asks a model, retrying when rate limited or the service is busy.
-fn ask(agent: &ureq::Agent, choice: &ModelChoice, key: &str, menu: &str) -> Result<Vec<Dish>> {
+fn ask(
+    agent: &ureq::Agent,
+    choice: &ModelChoice,
+    key: &str,
+    menu: &str,
+) -> Result<(Vec<Dish>, Usage)> {
     let request = menu_request(choice, key, &[], Some(menu));
     let mut wait = Duration::from_secs(10);
     for attempt in 1.. {
@@ -288,10 +342,7 @@ fn ask(agent: &ureq::Agent, choice: &ModelChoice, key: &str, menu: &str) -> Resu
         if menu.cut_short {
             return Err("the answer was cut short".into());
         }
-        if menu.dishes.is_empty() {
-            return Err("no dishes in the answer".into());
-        }
-        return Ok(menu.dishes);
+        return Ok((menu.dishes, usage(choice.provider, &reply)));
     }
     unreachable!()
 }
@@ -339,18 +390,33 @@ fn run(args: &[String]) -> Result<()> {
             let started = Instant::now();
             let mut dishes = Vec::new();
             let mut failed = None;
+            let mut used = Usage::default();
             for part in typed_menu(chain) {
                 match ask(&agent, &choice, &key, &part) {
-                    Ok(found) => dishes.extend(found),
+                    Ok((found, u)) => {
+                        dishes.extend(found);
+                        used.input += u.input;
+                        used.output += u.output;
+                        used.cost = match (used.cost, u.cost) {
+                            (Some(a), Some(b)) => Some(a + b),
+                            (a, b) => a.or(b),
+                        };
+                    }
                     Err(e) => {
                         failed = Some(e);
                         break;
                     }
                 }
             }
+            if failed.is_none() && dishes.is_empty() {
+                failed = Some("no dishes in the answer".into());
+            }
             let answer = Answer {
                 seconds: started.elapsed().as_secs_f64(),
                 result: failed.map_or(Ok(dishes), Err),
+                input_tokens: used.input,
+                output_tokens: used.output,
+                cost_usd: used.cost,
             };
             match &answer.result {
                 Ok(d) => println!("{spec} {}: {} dishes", chain.id, d.len()),
@@ -376,6 +442,12 @@ struct Score {
     picks: usize,
     good_picks: usize,
     failed: usize,
+    /// Menus answered, and the time, tokens and cost of answering them.
+    menus: usize,
+    seconds: f64,
+    input_tokens: u64,
+    output_tokens: u64,
+    cost_usd: f64,
 }
 
 impl Score {
@@ -386,6 +458,11 @@ impl Score {
         self.picks += other.picks;
         self.good_picks += other.good_picks;
         self.failed += other.failed;
+        self.menus += other.menus;
+        self.seconds += other.seconds;
+        self.input_tokens += other.input_tokens;
+        self.output_tokens += other.output_tokens;
+        self.cost_usd += other.cost_usd;
     }
 }
 
@@ -486,11 +563,8 @@ fn report(args: &[String]) -> Result<()> {
         .filter(|p| p.is_dir())
         .collect();
     models.sort();
-    println!("Energy errors are the estimate's, against the chain's published figure.\n");
-    println!(
-        "| Model | Chain | Dishes matched | Energy within 10% | Within 20% | Median energy error | Bias | Median protein error | Good picks |"
-    );
-    println!("|---|---|---|---|---|---|---|---|---|");
+    let mut totals = Vec::new();
+    let mut details = Vec::new();
     for dir in models {
         let model = dir.file_name().unwrap().to_string_lossy().to_string();
         let mut total = Score::default();
@@ -503,21 +577,53 @@ fn report(args: &[String]) -> Result<()> {
             else {
                 continue;
             };
-            let s = match answer.result {
-                Ok(dishes) => score(chain, &dishes),
+            let mut s = match &answer.result {
+                Ok(dishes) => score(chain, dishes),
                 Err(_) => Score {
                     items: chain.items.len(),
                     failed: 1,
                     ..Score::default()
                 },
             };
+            if answer.result.is_ok() {
+                s.menus = 1;
+                s.seconds = answer.seconds;
+                s.input_tokens = answer.input_tokens;
+                s.output_tokens = answer.output_tokens;
+                s.cost_usd = answer.cost_usd.unwrap_or(0.0);
+            }
             rows.insert(chain.id.clone(), row(&s));
             total.add(s);
         }
         for (chain, cells) in rows {
-            println!("| {model} | {chain} | {cells} |");
+            details.push(format!("| {model} | {chain} | {cells} |"));
         }
-        println!("| **{model}** | **all** | {} |", row(&total));
+        totals.push((model, total));
+    }
+    let header = "| Dishes matched | Energy within 10% | Within 20% | Median energy error | Bias | Median protein error | Good picks |";
+    let rule = "|---|---|---|---|---|---|---|";
+    println!("Energy errors are the estimate's, against the chain's published figure.\n");
+    println!("| Model {header} Seconds per menu | Tokens per menu (in/out) | Cost of all menus |");
+    println!("|---{rule}---|---|---|");
+    for (model, t) in &totals {
+        let menus = t.menus.max(1) as f64;
+        let cost = if t.cost_usd > 0.0 {
+            format!("${:.3}", t.cost_usd)
+        } else {
+            "not reported".to_string()
+        };
+        println!(
+            "| {model} | {} | {:.0} | {:.0}/{:.0} | {cost} |",
+            row(t),
+            t.seconds / menus,
+            t.input_tokens as f64 / menus,
+            t.output_tokens as f64 / menus,
+        );
+    }
+    println!("\n| Model | Chain {header}");
+    println!("|---|---{rule}");
+    for line in details {
+        println!("{line}");
     }
     Ok(())
 }

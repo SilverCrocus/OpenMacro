@@ -1,6 +1,6 @@
 # Eat out near me
 
-**Status:** all four phases built in December 2026, on Android and iOS: the list, the map (with filters, search and opening hours), more menus with cuisine tips, and Snap the menu. Snap the menu's accuracy check is built but hasn't been run with a real model yet. Australia only.
+**Status:** all four phases built in December 2026, on Android and iOS: the list, the map (with filters, search and opening hours), more menus with cuisine tips, and Snap the menu. Snap the menu's accuracy was measured on 1 December 2026: about half of dishes within 20% of the published energy (see [Accuracy results](#accuracy-results)). Australia only.
 
 ## What's built
 
@@ -34,14 +34,49 @@
   - It asks as the app does: free-form JSON for providers whose schemas aren't reliable (OpenRouter, Anthropic and other services).
   - It reports the share within 10% and 20%, the median error and bias, and the protein error.
   - It also checks the picks: whether the app's top three from the estimates are still good by the real figures. A good pick is really a meal-sized main, within 10% of the meal's budget, with at least 80% of the protein per calorie of the real third-best pick.
-  - **Not run yet:** it needs an API key. Against a stand-in server that answers with 85% of each published figure, it matched all 909 dishes and reported that −15% bias, 99% within 20% and 50 of 54 good picks.
+  - It also records each model's time, tokens and cost per menu.
+  - Against a stand-in server that answers with 85% of each published figure, it matched all 909 dishes and reported that −15% bias, as a check of the tool itself.
 
     ```bash
     cargo run --release -p openmacro-ai --features eval --bin menu-eval -- \
-        run crates/openmacro-app/data/chains data/menu-eval --model gemini:gemini-3.1-flash-lite
+        run crates/openmacro-app/data/chains data/menu-eval --keys ~/.openmacro-eval/keys.env \
+        --model openrouter:google/gemini-3.1-flash-lite
     cargo run --release -p openmacro-ai --features eval --bin menu-eval -- \
         report crates/openmacro-app/data/chains data/menu-eval
     ```
+
+#### Accuracy results
+
+Run on 1 December 2026 over the 19 chain menus (908 dishes, typed out with their figures hidden), through OpenRouter except Claude, which ran on Anthropic's API.
+
+| Model | Dishes matched | Energy within 10% | Within 20% | Median error | Bias | Good picks | Cost per menu |
+|---|---|---|---|---|---|---|---|
+| Gemini 3.8 Flash, low effort | 817 | 34% | **59%** | 16% | +3% | **35 of 54** | $0.011 |
+| Gemini 3.8 Flash | 738 (2 menus cut short) | 34% | 58% | 17% | +1% | 29 of 48 | $0.025 |
+| Gemini 3.1 Flash Lite, low effort | 819 | 31% | 57% | 17% | +5% | 31 of 54 | $0.005 |
+| Gemini 3.1 Flash Lite | 835 | 31% | 56% | 17% | +6% | 28 of 53 | $0.004 |
+| GPT-6 Luna | 781 | 33% | 57% | 16% | +7% | 29 of 51 | $0.0014 |
+| GPT-6 Luna, low effort | 813 | 31% | 55% | 18% | +10% | 30 of 51 | $0.0011 |
+| Gemma 4 26B | 841 | 25% | 46% | 22% | +16% | 29 of 53 | $0.0009 |
+| Claude Haiku 5.5 | 674 | 26% | 48% | 21% | +14% | 19 of 51 | not reported |
+
+- **Accuracy is modest, as the studies below led us to expect.**
+  - The best models put about half of dishes within 20% of the chain's figure, and a third within 10%.
+  - The median dish is 16–17% off. Protein is about 3–4 g off.
+  - That's close enough to tell a 500 kcal bowl from a 1,000 kcal one, which is what choosing needs, and not close enough to log from. So *Put on plate* estimates the dish again, and every figure says "about".
+- **Picks:** with the best models, about 55–65% of the top three are good picks by the real figures.
+- **Bias is upward:** estimates run 1–16% high, unlike diners, who underestimate. That's the safer direction for someone eating less.
+- **Low thinking effort:**
+  - Without it, Gemini 3.8 Flash spent up to 15,000 tokens thinking about one menu and ran out of room on two.
+  - With it, picks were as good or slightly better for the three models tried, and energy accuracy stayed within two points.
+  - Menu reading now asks for low effort unless the user chose one, on OpenRouter and Gemini 3 models.
+- **Cost:** from typed text, about half a cent a menu or less for Gemini 3.1 Flash Lite and GPT-6 Luna, and about 1¢ for Gemini 3.8 Flash at low effort. Photos add their image tokens on top.
+- **Dishes matched:** below 908 mostly because, as the prompt asks, models list one size or protein of a dish (THISBOWL's Regular and Large bowls become one). Claude Haiku merged the most.
+- **What this doesn't show:**
+  - **Reading photos:** the menus were typed, so reading errors aren't included.
+  - **Descriptions:** the chain menus have names only, where most menus have descriptions too.
+  - **Independent places:** models may half-remember these chains' figures, so they could do worse at independent restaurants.
+- **Recommendation:** keep Gemini 3.1 Flash Lite as the default (it's AI logging's default too, and cheapest of the Geminis). Gemini 3.8 Flash at low effort picks best, for about 1¢ a menu.
 
 ### Phase 3: more menus and cuisine tips
 
@@ -332,7 +367,7 @@ The user photographs the menu (up to 3 photos, or a screenshot of the place's on
 - Diners underestimate restaurant meals by 175 kcal on average, more as meals get bigger ([Block et al., BMJ, 2013](https://pubmed.ncbi.nlm.nih.gov/23704170/)).
 - Meals at independent US restaurants averaged 1,327 kcal ([Urban et al., 2013](https://www.pubmed.gov/23700076/)).
 
-**Before shipping, measure it** like [AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md). `menu-eval` does this (see [Phase 4](#phase-4-snap-the-menu)); it still has to be run with each model we recommend.
+**Before shipping, measure it** like [AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md). `menu-eval` does this; see the [accuracy results](#accuracy-results).
 - **Test set:** menu pages of chains whose figures we have, with the numbers hidden.
 - **Measure:** compare the model's estimates with the published figures, for each model we recommend.
 - **Check the picks:** confirm the top three are still good choices.

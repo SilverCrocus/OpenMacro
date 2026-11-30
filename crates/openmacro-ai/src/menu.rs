@@ -28,6 +28,11 @@ If the photos don't show a menu, reply {"dishes": []}."#;
 /// Most photos of one menu sent together.
 pub const MAX_PHOTOS: usize = 3;
 
+/// The longest answer asked for, in tokens: a whole menu is long, and
+/// models that think spend part of the limit thinking. (Gemini 3.8 Flash ran
+/// out at 8,000 on a 40-dish menu in the accuracy check.)
+pub const MAX_ANSWER_TOKENS: u32 = 16_000;
+
 /// The dishes read from a menu.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Menu {
@@ -109,7 +114,29 @@ pub fn menu_request(
         None => MENU_PROMPT.to_string(),
     };
     let photos = &photos[..photos.len().min(MAX_PHOTOS)];
-    request_for(choice, api_key, photos, &prompt, &menu_schema(), "menu")
+    // Low thinking effort unless one was chosen: in the accuracy check it
+    // was as accurate or more so, and Gemini 3.8 Flash otherwise thought
+    // until it ran out of room. Only where a model that can't think won't
+    // refuse the setting: OpenRouter, and Gemini 3 models.
+    let thinks = match choice.provider {
+        Provider::OpenRouter => true,
+        Provider::Gemini => choice.model.starts_with("gemini-3"),
+        _ => false,
+    };
+    let choice = ModelChoice {
+        effort: choice
+            .effort
+            .clone()
+            .or_else(|| thinks.then(|| "low".to_string())),
+        ..choice.clone()
+    };
+    let mut request = request_for(&choice, api_key, photos, &prompt, &menu_schema(), "menu");
+    for limit in ["max_tokens", "max_completion_tokens"] {
+        if request.body.get(limit).is_some() {
+            request.body[limit] = json!(MAX_ANSWER_TOKENS);
+        }
+    }
+    request
 }
 
 /// The dishes in the model's JSON text, which may be wrapped in a code fence
@@ -486,6 +513,15 @@ mod tests {
         );
         let schema = &request.body["generationConfig"]["responseSchema"];
         assert!(schema["properties"]["dishes"].is_object());
+        // Low thinking effort unless one was chosen.
+        let thinking = &request.body["generationConfig"]["thinkingConfig"];
+        assert_eq!(thinking["thinkingLevel"], "low");
+        let high = ModelChoice::parse("openrouter:google/gemini-3.8-flash@high").unwrap();
+        let body = menu_request(&high, "k", &[photo], None).body;
+        assert_eq!(body["reasoning"]["effort"], "high");
+        let router = ModelChoice::parse("openrouter:google/gemini-3.8-flash").unwrap();
+        let body = menu_request(&router, "k", &[photo], None).body;
+        assert_eq!(body["reasoning"]["effort"], "low");
 
         let typed = menu_request(&choice, "k", &[], Some("Pho, beef, $18"));
         let parts = typed.body["contents"][0]["parts"].as_array().unwrap();
@@ -497,6 +533,11 @@ mod tests {
 
         let openai = ModelChoice::parse("openai:gpt-5-mini").unwrap();
         let request = menu_request(&openai, "k", &[photo], None);
+        assert!(request.body.get("reasoning_effort").is_none());
+        assert_eq!(request.body["max_completion_tokens"], MAX_ANSWER_TOKENS);
+        let claude = ModelChoice::parse("anthropic:claude-haiku-5-5").unwrap();
+        let body = menu_request(&claude, "k", &[photo], None).body;
+        assert_eq!(body["max_tokens"], MAX_ANSWER_TOKENS);
         assert_eq!(
             request.body["response_format"]["json_schema"]["name"],
             "menu"
