@@ -77,7 +77,11 @@ pub fn EatOutTab(
                     li { key: "{c.id}", class: "result",
                         button {
                             class: "result-main",
-                            onclick: move |_| chain.set(Some(c.id.clone())),
+                            onclick: move |_| {
+                                // Not opened from a branch, so no branch header.
+                                NEAR_ME.write().place = None;
+                                chain.set(Some(c.id.clone()));
+                            },
                             div { class: "entry-name", "{c.name}" }
                             div { class: "entry-sub", "{c.items.len()} items" }
                         }
@@ -241,7 +245,11 @@ const NEAR_LIMIT: usize = 60;
 #[component]
 fn NearMe(chain: Signal<Option<String>>, kcal_left: f64, kcal_target: f64, hour: u32) -> Element {
     let near = NEAR_ME();
-    if let Some(open) = near.place {
+    // A chain branch is shown through its chain's menu (`EatOutTab`). The
+    // sheet forgets the open menu when it closes, so a branch kept from
+    // before falls back to the list rather than showing as a place with no
+    // menu.
+    if let Some(open) = near.place.filter(|n| n.place.chain.is_none()) {
         return rsx! {
             PlaceDetail { near: open }
         };
