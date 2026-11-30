@@ -49,7 +49,7 @@ Status of the features in [FEATURES.md](FEATURES.md), in the order we plan to bu
 |---|---|---|
 | 1 | ⏭ **Steps** | Read steps from Health Connect and show them on the dashboard. |
 | 2 | ⏭ **Background sync** | Sync with Health Connect while OpenMacro is closed (needs WorkManager and the background read permission). |
-| 3 | 🚧 **Eat out near me** | Places to eat nearby (Australia), with what to order at each to fit the day. **Phase 1 done:** a list by distance from an on-phone places file (Overture Maps), on Android and iOS, with chain branches opening their menus and directions. **Next:** a map (MapLibre with OpenFreeMap tiles), opening hours from OpenStreetMap, more chain menus and cuisine tips, then reading a menu photo with AI. The location never leaves the phone. See [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md). |
+| 3 | 🚧 **Eat out near me** | Places to eat nearby (Australia), with what to order at each to fit the day. **Done:** a list by distance from an on-phone places file (Overture Maps), with chain branches opening their menus and directions; and a map above it (MapLibre with OpenFreeMap tiles) with labelled pins for chain branches. Both on Android and iOS. **Next:** opening hours from OpenStreetMap, more chain menus and cuisine tips, then reading a menu photo with AI. The location never leaves the phone. See [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md). |
 
 ## Later
 

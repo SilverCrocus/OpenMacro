@@ -1,11 +1,28 @@
 # Eat out near me
 
-**Status:** phase 1 (the list) built in December 2026, on Android and iOS; the map, more menus and Snap the menu are still to do. Australia only.
+**Status:** phases 1 (the list) and 2 (the map) built in December 2026, on Android and iOS; opening hours, more menus and Snap the menu are still to do. Australia only.
 
-## What's built (phase 1)
+## What's built
+
+### Phase 2: the map
+
+- **Where:** above the list, about a third of the screen tall, rather than a full-height map with a sheet over it; the list scrolls beneath it.
+- **Library:** MapLibre GL JS 6.20.0, bundled unchanged in `crates/openmacro-app/assets/maplibre` (BSD-3-Clause; see its README for the source and checksum). `components/near_map.rs` loads it as a module, with its worker set by `setWorkerUrl`. It works in the iOS and Android web views and the web preview.
+- **Tiles:** OpenFreeMap's `dark` style for the dark theme and `positron` for the light theme (*System* follows the phone), with no key. The map follows a theme change.
+- **Pins:** drawn by MapLibre as layers, so labels that would overlap are hidden rather than piled up; the nearest place wins, and zooming in shows the rest.
+  - **Chain branches:** an accent-coloured dot with a pill showing the chain and its best pick's energy ("Grill'd · 698").
+  - **Other places:** grey dots.
+  - **You:** a blue dot, when looking from your location.
+- **Taps:** a tap opens the nearest pin within reach of a finger: a chain branch opens its menu, other places their details, as the list does.
+- **Show all:** a button over the map fits every place in the list back into view.
+- **Credit:** MapLibre's compact credit ("OpenFreeMap © OpenMapTiles Data from OpenStreetMap"), shown when the map opens, then folded to its (i) button after the first move or 6 seconds.
+- **Offline or no WebGL:** a line under the map says so, and the list still works.
+- **Tested:** in the web preview (Melbourne sample places, dark and light), on the iOS 27.2 Simulator in Sydney, and on an Android 15 emulator in Brisbane: pins, label collisions, pinch-zoom, show all, tapping a chain pin into its menu and a dot into a place's details, and the map redrawing after going back.
+
+### Phase 1: the list
 
 - **Where:** the logging sheet's Eat out tab has *Chains* and *Near me* at the top, rather than a separate full-screen page; the page gets its own space when the map comes.
-- **Location ask:** *Use my location* or *Or choose a suburb*, with the privacy line. There's no map, so nothing loads from the internet.
+- **Location ask:** *Use my location* or *Or choose a suburb*, with the privacy line: places are looked up on the phone, and only the map's pictures load from the internet.
 - **The list:** places nearest first, out to 2, 5 or 10 km. Each shows its kind and distance. A branch of one of the 13 chains with menus shows its best pick for the day ("Fits your day: HotBird, 1680 kJ"); other places say "No nutrition published". A *Has nutrition* chip shows only the chain branches.
 - **A chain branch** opens that chain's menu as usual, with the branch's distance, walking time, *Directions* and *Website* above it. *Directions* opens Apple Maps on iPhone and Google Maps elsewhere.
 - **Other places** show the same details and how to log a meal there. Cuisine tips aren't written yet.

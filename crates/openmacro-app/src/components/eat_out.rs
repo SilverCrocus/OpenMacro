@@ -10,6 +10,7 @@ use openmacro_core::places::{Nearby, distance_text, walk_minutes};
 
 use super::Icon;
 use super::logger::{ResultSection, amount_summary};
+use super::near_map::{NearMap, Pin};
 use crate::back::use_back_handler;
 use crate::eat_out::{self, Chain, MenuItem, Part};
 use crate::food_search::{EAT_OUT_SOURCE, FoundFood};
@@ -298,7 +299,7 @@ fn ChooseOrigin() -> Element {
             "See places to eat nearby, and what to order at the chains whose nutrition OpenMacro has."
         }
         p { class: "muted small",
-            "Your location stays on this phone. Places are looked up in a file that comes with the app, so it's never sent anywhere."
+            "Your location stays on this phone: places are looked up in a file that comes with the app. Only the map's pictures load from the internet."
         }
         button { class: "primary wide", disabled: busy(), onclick: locate,
             if busy() {
@@ -343,23 +344,68 @@ fn ChooseOrigin() -> Element {
     }
 }
 
-/// What to order at a chain for the rest of the day: "Fits your day:
-/// HotBird, 402 kcal", or its lightest main when nothing fits.
-fn best_fit(chain_id: &str, kcal_left: f64, kcal_target: f64, hour: u32) -> Option<String> {
+/// The order a chain's menu suggests for the rest of the day.
+struct BestPick {
+    name: String,
+    kcal: f64,
+    /// It fits what's left; otherwise it's the lightest main.
+    fits: bool,
+}
+
+fn best_pick(chain_id: &str, kcal_left: f64, kcal_target: f64, hour: u32) -> Option<BestPick> {
     let chain = eat_out::chain(chain_id)?;
     let suggestions = suggest(&chain.choices(hour), kcal_left, kcal_target, 1);
     let pick = suggestions.picks().first()?;
     let item = chain.items.get(pick.index)?;
-    let kcal = prefs::energy_text(item.kcal() * f64::from(pick.count));
-    let name = if pick.count > 1 {
-        format!("{} × {}", pick.count, item.food.name)
-    } else {
-        item.food.name.clone()
-    };
-    Some(match suggestions {
-        Suggestions::Fits(_) => format!("Fits your day: {name}, {kcal}"),
-        Suggestions::Lightest(_) => format!("Lightest: {name}, {kcal}"),
+    Some(BestPick {
+        name: if pick.count > 1 {
+            format!("{} × {}", pick.count, item.food.name)
+        } else {
+            item.food.name.clone()
+        },
+        kcal: item.kcal() * f64::from(pick.count),
+        fits: matches!(suggestions, Suggestions::Fits(_)),
     })
+}
+
+/// "Fits your day: HotBird, 402 kcal", or the lightest main when nothing fits.
+fn best_fit(chain_id: &str, kcal_left: f64, kcal_target: f64, hour: u32) -> Option<String> {
+    let pick = best_pick(chain_id, kcal_left, kcal_target, hour)?;
+    let kcal = prefs::energy_text(pick.kcal);
+    Some(if pick.fits {
+        format!("Fits your day: {}, {kcal}", pick.name)
+    } else {
+        format!("Lightest: {}, {kcal}", pick.name)
+    })
+}
+
+/// A place's pin on the map: chain branches show the chain and their best
+/// pick's energy, "Grill'd · 402".
+fn pin(near: &Nearby, kcal_left: f64, kcal_target: f64, hour: u32) -> Pin {
+    let label = near.place.chain.as_deref().and_then(|id| {
+        let chain = eat_out::chain(id)?;
+        Some(match best_pick(id, kcal_left, kcal_target, hour) {
+            Some(pick) => format!("{} · {}", chain.name, prefs::energy(pick.kcal)),
+            None => chain.name.clone(),
+        })
+    });
+    Pin {
+        id: near.place.id,
+        name: near.place.name.clone(),
+        lat: near.place.lat,
+        lon: near.place.lon,
+        label,
+    }
+}
+
+/// Opens a place from the list or the map: a chain branch opens its chain's
+/// menu, other places their details.
+fn open_place(near: &Nearby, mut chain: Signal<Option<String>>) {
+    let id = near.place.chain.clone();
+    NEAR_ME.write().place = Some(near.clone());
+    if id.is_some() {
+        chain.set(id);
+    }
 }
 
 /// The places near `origin`, nearest first.
@@ -371,7 +417,6 @@ fn PlaceList(
     kcal_target: f64,
     hour: u32,
 ) -> Element {
-    let mut chain = chain;
     let db = use_context::<Resource<Option<PlacesDatabase>>>();
     let (radius, found) = {
         let guard = db.read();
@@ -388,6 +433,11 @@ fn PlaceList(
         .take(NEAR_LIMIT)
         .collect();
     let km = radius / 1000.0;
+    let pins: Vec<Pin> = shown
+        .iter()
+        .map(|n| pin(n, kcal_left, kcal_target, hour))
+        .collect();
+    let on_map = shown.clone();
     rsx! {
         div { class: "near-head",
             div { class: "entry-name", "Near {origin.label}" }
@@ -407,6 +457,17 @@ fn PlaceList(
                 },
                 "Has nutrition"
             }
+        }
+        NearMap {
+            lat: origin.lat,
+            lon: origin.lon,
+            you: origin.label == "you",
+            pins,
+            on_pick: move |id: i64| {
+                if let Some(near) = on_map.iter().find(|n| n.place.id == id) {
+                    open_place(near, chain);
+                }
+            },
         }
         if shown.is_empty() {
             p { class: "muted pad",
@@ -432,13 +493,7 @@ fn PlaceList(
                                 class: "result-main",
                                 onclick: {
                                     let near = near.clone();
-                                    move |_| {
-                                        let id = near.place.chain.clone();
-                                        NEAR_ME.write().place = Some(near.clone());
-                                        if id.is_some() {
-                                            chain.set(id);
-                                        }
-                                    }
+                                    move |_| open_place(&near, chain)
                                 },
                                 div { class: "entry-name", "{near.place.name}" }
                                 div { class: "entry-sub", "{sub}" }
