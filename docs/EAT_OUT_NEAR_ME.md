@@ -1,8 +1,41 @@
 # Eat out near me
 
-**Status:** phases 1 (the list), 2 (the map, filters, search and opening hours) and 3 (more menus and cuisine tips) built in December 2026, on Android and iOS; Snap the menu is still to do. Australia only.
+**Status:** all four phases built in December 2026, on Android and iOS: the list, the map (with filters, search and opening hours), more menus with cuisine tips, and Snap the menu. Snap the menu's accuracy check is built but hasn't been run with a real model yet. Australia only.
 
 ## What's built
+
+### Phase 4: Snap the menu
+
+- **Where:** on the page of a place without a menu, between the note that it has none and *Ordering lighter*. Without AI set up, the button is *Set up AI to read menus*, which opens More.
+- **Photos:**
+  - Up to 3, from the camera or the library; the phone offers both.
+  - Each is scaled to at most 1,600 pixels on its longer side, so small print stays readable.
+  - They're sent only when the user taps *Read the menu*, and only to their own AI service.
+- **Reading:**
+  - `openmacro-ai`'s `menu` module asks for each dish's name, description and course (main, side, starter, dessert or drink).
+  - It also asks for each dish's estimated energy and macros for a restaurant serve. The model isn't told the user's targets.
+  - Dishes without a name, or with impossible figures, are dropped.
+- **Best for your day:** up to three mains, ranked by the same rules as a chain's suggestions. Each shows "about" energy (rounded to 10) and protein, and its description.
+  - The rest are under "N more dishes", in menu order.
+  - A note says these are estimates from the menu's words, and that restaurant meals often come out bigger than they sound.
+- **Put on plate:** asks AI logging to estimate the dish again from its name, description and the kind of place. Its foods go on the plate to check before logging, as with *Describe*.
+- **Differences from the plan below:** the page shows the energy left today but not the protein, and dishes have no tips of their own.
+- **Tested:** against a stand-in OpenAI-compatible server (the "Other" service), as no real key was used.
+  - **iOS 27.2 Simulator:** *Set up AI to read menus* opened More, then a menu photo was chosen from the photo library. It read 6 dishes, picked a chicken poke bowl, salmon don and pork belly bao, and *Put on plate* filled the plate and named it after the dish.
+  - **Android 15 emulator:** the same through Android's photo picker and the app's own HTTP requests, including "3 more dishes".
+  - **Web preview:** an unreachable service gave "Couldn't reach the AI service", with *Try again*.
+- **Accuracy check:** `menu-eval` (in `openmacro-ai`, with the `eval` feature) measures this:
+  - It types out each of the 19 chain menus without its figures, asks a model to estimate every dish, and compares the estimates with the chains' figures.
+  - It reports the share within 10% and 20%, the median error and bias, and the protein error.
+  - It also checks the picks: whether the app's top three from the estimates are still good by the real figures. A good pick is within 10% of the meal's budget and has at least 80% of the protein per calorie of the real third-best pick.
+  - **Not run yet:** it needs an API key. Against a stand-in server that answers with 85% of each published figure, it reported that −15% bias, 99% within 20% and 38 of 39 good picks.
+
+    ```bash
+    cargo run --release -p openmacro-ai --features eval --bin menu-eval -- \
+        run crates/openmacro-app/data/chains data/menu-eval --model gemini:gemini-3.1-flash-lite
+    cargo run --release -p openmacro-ai --features eval --bin menu-eval -- \
+        report crates/openmacro-app/data/chains data/menu-eval
+    ```
 
 ### Phase 3: more menus and cuisine tips
 
@@ -293,7 +326,7 @@ The user photographs the menu (up to 3 photos, or a screenshot of the place's on
 - Diners underestimate restaurant meals by 175 kcal on average, more as meals get bigger ([Block et al., BMJ, 2013](https://pubmed.ncbi.nlm.nih.gov/23704170/)).
 - Meals at independent US restaurants averaged 1,327 kcal ([Urban et al., 2013](https://www.pubmed.gov/23700076/)).
 
-**Before shipping, measure it** like [AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md):
+**Before shipping, measure it** like [AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md). `menu-eval` does this (see [Phase 4](#phase-4-snap-the-menu)); it still has to be run with each model we recommend.
 - **Test set:** menu pages of chains whose figures we have, with the numbers hidden.
 - **Measure:** compare the model's estimates with the published figures, for each model we recommend.
 - **Check the picks:** confirm the top three are still good choices.

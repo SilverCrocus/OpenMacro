@@ -13,6 +13,7 @@ mod health;
 mod insight;
 mod library;
 mod logger;
+mod menu_snap;
 mod more;
 mod near_map;
 mod plan;

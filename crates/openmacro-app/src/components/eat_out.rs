@@ -12,6 +12,7 @@ use openmacro_core::places::{Nearby, distance_text, walk_minutes};
 
 use super::Icon;
 use super::logger::{ResultSection, amount_summary};
+use super::menu_snap::SnapTheMenu;
 use super::near_map::{NearMap, Pin};
 use crate::back::use_back_handler;
 use crate::cuisine_tips;
@@ -145,22 +146,7 @@ fn Menu(
         return rsx! {};
     };
     let suggestions = suggest(&chain.choices(hour), kcal_left, kcal_target, SUGGESTED);
-    let left = prefs::energy_text(kcal_left.max(0.0));
-    let why = match &suggestions {
-        Suggestions::Fits(_) => {
-            format!(
-                "Meal-sized picks that fit the {left} you have left today, with the most protein for their calories."
-            )
-        }
-        Suggestions::Lightest(_) if kcal_left > 0.0 => {
-            format!(
-                "Nothing here is meal-sized for the {left} you have left today, so these are the lightest."
-            )
-        }
-        Suggestions::Lightest(_) => {
-            "You've reached today's target, so these are the lightest.".to_string()
-        }
-    };
+    let why = why_text(&suggestions, kcal_left);
     let picks = suggestions.picks().to_vec();
     rsx! {
         button { class: "link-btn", onclick: move |_| on_back.call(()),
@@ -191,6 +177,22 @@ fn Menu(
             "Nutrition from "
             a { href: "{chain.source.url}", target: "_blank", {chain.source_line()} }
             ". Recipes change, so treat it as a guide."
+        }
+    }
+}
+
+/// Why these suggestions: they fit, or they're the lightest.
+pub(super) fn why_text(suggestions: &Suggestions, kcal_left: f64) -> String {
+    let left = prefs::energy_text(kcal_left.max(0.0));
+    match suggestions {
+        Suggestions::Fits(_) => format!(
+            "Meal-sized picks that fit the {left} you have left today, with the most protein for their calories."
+        ),
+        Suggestions::Lightest(_) if kcal_left > 0.0 => format!(
+            "Nothing here is meal-sized for the {left} you have left today, so these are the lightest."
+        ),
+        Suggestions::Lightest(_) => {
+            "You've reached today's target, so these are the lightest.".to_string()
         }
     }
 }
@@ -263,7 +265,7 @@ fn NearMe(
     // menu.
     if let Some(open) = near.place.filter(|n| n.place.chain.is_none()) {
         return rsx! {
-            PlaceDetail { near: open }
+            PlaceDetail { near: open, kcal_left, kcal_target }
         };
     }
     match near.origin {
@@ -733,7 +735,7 @@ fn PlaceInfo(near: Nearby) -> Element {
 
 /// A place whose menu OpenMacro doesn't have.
 #[component]
-fn PlaceDetail(near: Nearby) -> Element {
+fn PlaceDetail(near: Nearby, kcal_left: f64, kcal_target: f64) -> Element {
     let back = move || NEAR_ME.write().place = None;
     use_back_handler(move |_| back());
     rsx! {
@@ -746,6 +748,7 @@ fn PlaceDetail(near: Nearby) -> Element {
         p { class: "muted small",
             "This place doesn't publish its nutrition, so OpenMacro has no menu for it. You can still log what you eat there with Search, Quick Add or AI."
         }
+        SnapTheMenu { place: near.place.clone(), kcal_left, kcal_target }
         if let Some(tips) = cuisine_tips::for_kind(&near.place.kind) {
             h3 { class: "section-title", "Ordering lighter" }
             ul { class: "order-tips",
