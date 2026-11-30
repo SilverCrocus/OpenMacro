@@ -45,6 +45,17 @@
   - **Chain matching:** by the place's own name only. Overture's brand field is missing from most Australian branches and sometimes names another business (a pizza restaurant showed as Pizza Hut).
   - **Filters:** only *Has nutrition* at first; the rest, search and opening hours came with phase 2.
 
+### Not built, and why
+
+The plan below asked for these. They were left out when the phases were built (December 2026):
+
+| What | Decision | Why |
+|---|---|---|
+| Grey pins labelled when selected | Later, maybe | A tap on a grey pin opens the place, so a label first would only add a tap. If it's wanted, show grey pins' names once the map is zoomed right in. |
+| A map strip on a chain branch's page | Dropped | The user arrives from the map, and *Directions* is on the page. A second map would also mean a second WebGL map running on a phone. |
+| Matching branches by Wikidata brand ID | Dropped | Overture's brand field is missing from most Australian branches and sometimes names another business: it made a pizza place a Pizza Hut. Matching by the place's own name, with two targeted rules, finds the branches. |
+| A dashboard tile | Open question | It's a choice about the app's entry points, not part of this feature. See [Open questions](#open-questions). |
+
 A map and list of places to eat near the user, showing what to order at each one to fit the rest of the day. Chains whose nutrition we have open their Eat out menu. Other places get ordering tips for their kind of food, and the user can photograph the menu so AI suggests what to order.
 
 ## Goals
@@ -310,9 +321,9 @@ The user photographs the menu (up to 3 photos, or a screenshot of the place's on
 
 ## Open questions
 
-- **File size:** how big is the Australian food extract, and do we bundle it or download it?
-- **Data quality:** how good is Overture in Australian suburbs (closed places, duplicates)? Which confidence threshold?
-- **Hours coverage:** how many places get hours from OSM? If too few, hide *Open now* until it's useful.
-- **Map wrapper:** `dioxus-maplibre` or our own small JavaScript bridge?
-- **Location on devices:** check it on Android 8–11 and 12+.
-- **Entry points:** besides the Eat out tab, should there be another way in, such as a dashboard tile?
+- **File size:** answered. `places.db` is 14 MB (about 8 MB compressed), and it's bundled. That's over the 10 MB guide above, so downloading it on first use is still an option if the app gets too big.
+- **Data quality:** partly answered. The build keeps places with confidence of 0.5 or more and merges same-named places within 75 m (150 m for chain branches). How many closed or missing places remain hasn't been measured, for example against chains' own store locators.
+- **Hours coverage:** answered. OSM gives hours for about 5.5% of places (6–12% in the capitals), so *Open now* stays hidden until a quarter of the places nearby have hours.
+- **Map wrapper:** answered. Our own JavaScript bridge over `document::eval` (`components/near_map.rs`).
+- **Location on devices:** still open. It's tested on the iOS Simulator and an Android 15 emulator, not on real phones, nor on Android 8–11.
+- **Entry points:** still open. Besides the Eat out tab, should there be another way in, such as a dashboard tile?
