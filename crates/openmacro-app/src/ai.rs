@@ -6,7 +6,7 @@
 //! they chose, with their own key. The key is kept out of backups.
 
 use dioxus::prelude::*;
-use openmacro_ai::menu::Dish;
+use openmacro_ai::menu::Menu;
 use openmacro_ai::{Estimate, Item, ModelChoice, Photo, Provider, Request};
 use openmacro_core::food::{Amount, Food, FoodSource, Serving};
 use openmacro_core::nutrients::NutrientProfile;
@@ -118,7 +118,7 @@ pub async fn estimate(photo: Option<Vec<u8>>, note: String) -> Result<Estimate, 
 
 /// Asks the chosen model to read a menu from JPEG photos (the first
 /// [`MAX_PHOTOS`](openmacro_ai::menu::MAX_PHOTOS) are sent).
-pub async fn read_menu(photos: Vec<Vec<u8>>) -> Result<Vec<Dish>, String> {
+pub async fn read_menu(photos: Vec<Vec<u8>>) -> Result<Menu, String> {
     let (choice, key) = chosen();
     let photos: Vec<Photo> = photos
         .iter()

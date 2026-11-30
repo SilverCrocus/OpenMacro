@@ -8,27 +8,33 @@
 
 - **Where:** on the page of a place without a menu, between the note that it has none and *Ordering lighter*. Without AI set up, the button is *Set up AI to read menus*, which opens More.
 - **Photos:**
-  - Up to 3, from the camera or the library; the phone offers both.
+  - Up to 3, from the phone's photo picker. On iPhone it also offers the camera; on Android it offers photos already taken.
   - Each is scaled to at most 1,600 pixels on its longer side, so small print stays readable.
   - They're sent only when the user taps *Read the menu*, and only to their own AI service.
 - **Reading:**
   - `openmacro-ai`'s `menu` module asks for each dish's name, description and course (main, side, starter, dessert or drink).
   - It also asks for each dish's estimated energy and macros for a restaurant serve. The model isn't told the user's targets.
-  - Dishes without a name, or with impossible figures, are dropped.
+  - Drinks, and add-ons on their own, are left out.
+  - Each dish is read on its own, so one without a name or with impossible figures is dropped rather than failing the menu.
+  - If the answer hits the model's length limit, the dishes before the cut are kept, with a note that some may be missing.
 - **Best for your day:** up to three mains, ranked by the same rules as a chain's suggestions. Each shows "about" energy (rounded to 10) and protein, and its description.
   - The rest are under "N more dishes", in menu order.
   - A note says these are estimates from the menu's words, and that restaurant meals often come out bigger than they sound.
 - **Put on plate:** asks AI logging to estimate the dish again from its name, description and the kind of place. Its foods go on the plate to check before logging, as with *Describe*.
-- **Differences from the plan below:** the page shows the energy left today but not the protein, and dishes have no tips of their own.
+- **Put on plate guards:** an answer that arrives after the plate was logged or discarded, or after *Start again*, is dropped, as in AI logging.
+- **Differences from the plan below:**
+  - The page shows the energy left today but not the protein, and dishes have no tips of their own.
+  - Breakfasts count as meals at any hour, where a chain's breakfast counts only before 11 am: a menu's words don't say when a dish is served.
 - **Tested:** against a stand-in OpenAI-compatible server (the "Other" service), as no real key was used.
   - **iOS 27.2 Simulator:** *Set up AI to read menus* opened More, then a menu photo was chosen from the photo library. It read 6 dishes, picked a chicken poke bowl, salmon don and pork belly bao, and *Put on plate* filled the plate and named it after the dish.
   - **Android 15 emulator:** the same through Android's photo picker and the app's own HTTP requests, including "3 more dishes".
   - **Web preview:** an unreachable service gave "Couldn't reach the AI service", with *Try again*.
 - **Accuracy check:** `menu-eval` (in `openmacro-ai`, with the `eval` feature) measures this:
-  - It types out each of the 19 chain menus without its figures, asks a model to estimate every dish, and compares the estimates with the chains' figures.
+  - It types out each of the 19 chain menus without its figures, asks a model to estimate every dish, and compares the estimates with the chains' figures. Drinks, sauces and items under 20 kcal are left out, as the prompt asks the model to leave them out.
+  - It asks as the app does: free-form JSON for providers whose schemas aren't reliable (OpenRouter, Anthropic and other services).
   - It reports the share within 10% and 20%, the median error and bias, and the protein error.
-  - It also checks the picks: whether the app's top three from the estimates are still good by the real figures. A good pick is within 10% of the meal's budget and has at least 80% of the protein per calorie of the real third-best pick.
-  - **Not run yet:** it needs an API key. Against a stand-in server that answers with 85% of each published figure, it reported that −15% bias, 99% within 20% and 38 of 39 good picks.
+  - It also checks the picks: whether the app's top three from the estimates are still good by the real figures. A good pick is really a meal-sized main, within 10% of the meal's budget, with at least 80% of the protein per calorie of the real third-best pick.
+  - **Not run yet:** it needs an API key. Against a stand-in server that answers with 85% of each published figure, it matched all 909 dishes and reported that −15% bias, 99% within 20% and 50 of 54 good picks.
 
     ```bash
     cargo run --release -p openmacro-ai --features eval --bin menu-eval -- \
@@ -340,7 +346,7 @@ The user photographs the menu (up to 3 photos, or a screenshot of the place's on
 | Location | Nowhere. Read on the phone, used on the phone, not saved. |
 | Places file | Downloaded whole for Australia (or bundled), so it says nothing about the user. |
 | Map tiles | From OpenFreeMap for the area on screen. Like any online map, their server sees which area is being viewed. The list works without the map. |
-| Menu photos | Only to the user's own AI provider, only when they tap *Snap the menu*. |
+| Menu photos | Only to the user's own AI provider, only when they tap *Read the menu*. |
 
 ## Considered and not used
 

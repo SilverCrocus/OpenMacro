@@ -7,9 +7,11 @@
 //! estimated again from its description by AI logging, so the menu's
 //! figures are only for choosing.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
-use openmacro_ai::menu::{Dish, MAX_PHOTOS, plate_note};
+use openmacro_ai::menu::{Dish, MAX_PHOTOS, Menu, plate_note};
 use openmacro_core::eat_out::{MenuChoice, Pick, Suggestions, suggest};
 use openmacro_core::places::Place;
 use serde_json::Value;
@@ -20,8 +22,8 @@ use crate::ai;
 use crate::prefs;
 use crate::state::AppState;
 
-/// Asks for a photo of a menu (the phone offers the camera or the library)
-/// and returns it as a JPEG data URL, at most 1600 pixels on its longer
+/// Asks for a photo of a menu (the system's picker: on iPhone it also
+/// offers the camera) and returns it as a JPEG data URL, at most 1600 pixels on its longer
 /// side so small print stays readable, or null. Like AI logging's picker,
 /// the input lives outside the Dioxus tree.
 const PICK_MENU_JS: &str = r#"
@@ -58,7 +60,7 @@ enum Phase {
     /// Choosing photos.
     Photos,
     Reading,
-    Read(Vec<Dish>),
+    Read(Menu),
     Failed(String),
 }
 
@@ -68,8 +70,13 @@ enum Phase {
 struct MenuRead {
     /// The [`Place::id`] it's for.
     place: i64,
-    /// JPEG data URLs.
+    /// Which menu this is. Each new one, or *Start again*, gets a new
+    /// number, so an answer that arrives for an earlier one is ignored.
+    generation: u64,
+    /// JPEG data URLs. Let go once the menu is read.
     photos: Vec<String>,
+    /// How many photos were read.
+    photo_count: usize,
     phase: Phase,
     /// The dish being put on the plate, by its index in the dishes read.
     adding: Option<usize>,
@@ -79,11 +86,16 @@ struct MenuRead {
     add_error: Option<String>,
 }
 
+/// The next [`MenuRead::generation`].
+static GENERATION: AtomicU64 = AtomicU64::new(1);
+
 impl MenuRead {
     fn new(place: i64) -> Self {
         MenuRead {
             place,
+            generation: GENERATION.fetch_add(1, Ordering::Relaxed),
             photos: Vec::new(),
+            photo_count: 0,
             phase: Phase::Photos,
             adding: None,
             added: Vec::new(),
@@ -104,6 +116,11 @@ fn update(place: i64, change: impl FnOnce(&mut MenuRead)) {
     if let Some(m) = menu.as_mut() {
         change(m);
     }
+}
+
+/// "1 dish", "3 dishes".
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
 }
 
 /// "about 640 kcal": the user's energy unit, rounded to 10.
@@ -135,7 +152,7 @@ fn ranked(dishes: &[Dish], kcal_left: f64, kcal_target: f64) -> (Suggestions, Ve
 
 /// Reads the photos chosen for `place`.
 fn read(place: i64) {
-    let photos = {
+    let (generation, photos) = {
         let mut menu = MENU.write();
         let Some(m) = menu.as_mut().filter(|m| m.place == place) else {
             return;
@@ -144,7 +161,7 @@ fn read(place: i64) {
             return;
         }
         m.phase = Phase::Reading;
-        m.photos.clone()
+        (m.generation, m.photos.clone())
     };
     // Not tied to the page: going back to the list while waiting still
     // shows the answer on return.
@@ -152,14 +169,19 @@ fn read(place: i64) {
         let bytes = photos.iter().filter_map(|p| jpeg_bytes(p)).collect();
         let result = ai::read_menu(bytes).await;
         let mut menu = MENU.write();
-        let Some(m) = menu.as_mut().filter(|m| m.place == place) else {
+        // Started again, or another place's menu since: not this answer's.
+        let Some(m) = menu.as_mut().filter(|m| m.generation == generation) else {
             return;
         };
         m.phase = match result {
-            Ok(dishes) if dishes.is_empty() => {
+            Ok(read) if read.dishes.is_empty() => {
                 Phase::Failed("No dishes found. Try a clearer photo of the menu, closer up.".into())
             }
-            Ok(dishes) => Phase::Read(dishes),
+            Ok(read) => {
+                m.photo_count = m.photos.len();
+                m.photos = Vec::new();
+                Phase::Read(read)
+            }
             Err(message) => Phase::Failed(message),
         };
     });
@@ -168,36 +190,49 @@ fn read(place: i64) {
 /// Asks AI logging to estimate `dish` from its description, and puts its
 /// foods on the plate.
 fn put_on_plate(state: AppState, place: Place, index: usize, dish: Dish) {
-    if MENU.peek().as_ref().is_some_and(|m| m.adding.is_some()) {
-        return;
-    }
-    update(place.id, |m| {
-        m.adding = Some(index);
-        m.add_error = None;
-    });
-    spawn_forever(async move {
-        let result = ai::estimate(None, plate_note(&dish, &place.kind)).await;
+    let generation = {
         let mut menu = MENU.write();
-        let Some(m) = menu.as_mut().filter(|m| m.place == place.id) else {
+        let Some(m) = menu
+            .as_mut()
+            .filter(|m| m.place == place.id && m.adding.is_none())
+        else {
             return;
         };
-        m.adding = None;
+        m.adding = Some(index);
+        m.add_error = None;
+        m.generation
+    };
+    // As in AI logging: once this plate is logged or discarded, the answer
+    // is for a meal that's finished, so it isn't added to the next one.
+    let plate_number = state.plate.peek().number;
+    spawn_forever(async move {
+        let result = ai::estimate(None, plate_note(&dish, &place.kind)).await;
+        let (mut added, mut error) = (false, None);
         match result {
             Ok(estimate) if !estimate.items.is_empty() => {
-                let items = ai::plate_items(&estimate.items);
                 let mut plate = state.plate;
                 let mut plate = plate.write();
-                plate.items.extend(items);
-                plate.meal.get_or_insert_with(|| dish.name.clone());
-                m.added.push(index);
+                if plate.number == plate_number {
+                    plate.items.extend(ai::plate_items(&estimate.items));
+                    plate.meal.get_or_insert_with(|| dish.name.clone());
+                    added = true;
+                }
             }
             Ok(_) => {
-                m.add_error = Some(format!(
+                error = Some(format!(
                     "AI found no foods in {}. Try Search or Quick Add.",
                     dish.name
                 ))
             }
-            Err(message) => m.add_error = Some(message),
+            Err(message) => error = Some(message),
+        }
+        let mut menu = MENU.write();
+        if let Some(m) = menu.as_mut().filter(|m| m.generation == generation) {
+            m.adding = None;
+            m.add_error = error;
+            if added {
+                m.added.push(index);
+            }
         }
     });
 }
@@ -241,7 +276,7 @@ pub(super) fn SnapTheMenu(place: Place, kcal_left: f64, kcal_target: f64) -> Ele
         };
     }
     let menu = MENU.read().clone().filter(|m| m.place == id);
-    let Some(menu) = menu.filter(|m| !m.photos.is_empty()) else {
+    let Some(menu) = menu.filter(|m| m.phase != Phase::Photos || !m.photos.is_empty()) else {
         return rsx! {
             div { class: "menu-snap",
                 {intro}
@@ -283,21 +318,22 @@ pub(super) fn SnapTheMenu(place: Place, kcal_left: f64, kcal_target: f64) -> Ele
             div { class: "menu-snap",
                 h3 { class: "section-title", "Snap the menu" }
                 {photos}
-                p { class: "muted", "Reading the menu…" }
+                p { class: "muted", role: "status", aria_live: "polite", "Reading the menu…" }
             }
         },
         Phase::Failed(message) => rsx! {
             div { class: "menu-snap",
                 h3 { class: "section-title", "Snap the menu" }
                 {photos}
-                p { class: "error", "{message}" }
+                p { class: "error", role: "alert", "{message}" }
                 div { class: "button-row",
                     button { class: "primary", onclick: move |_| read(id), "Try again" }
                     button { class: "link-btn", onclick: start_over, "Start again" }
                 }
             }
         },
-        Phase::Read(dishes) => {
+        Phase::Read(Menu { dishes, cut_short }) => {
+            let count = menu.photo_count;
             let (suggestions, rest) = ranked(&dishes, kcal_left, kcal_target);
             let left = prefs::energy_text(kcal_left.max(0.0));
             let why = super::eat_out::why_text(&suggestions, kcal_left);
@@ -306,11 +342,15 @@ pub(super) fn SnapTheMenu(place: Place, kcal_left: f64, kcal_target: f64) -> Ele
                 div { class: "menu-snap",
                     h3 { class: "section-title", "Best for your day" }
                     p { class: "muted small",
-                        "{dishes.len()} dishes read from {count} photo"
-                        if count > 1 {
-                            "s"
-                        }
+                        {plural(dishes.len(), "dish", "dishes")}
+                        " read from "
+                        {plural(count, "photo", "photos")}
                         ", with {left} left today."
+                    }
+                    if cut_short {
+                        p { class: "muted small",
+                            "The answer was cut short, so dishes further down the menu may be missing. Try a photo of that part on its own."
+                        }
                     }
                     if picks.is_empty() {
                         p { class: "muted small",
@@ -332,11 +372,11 @@ pub(super) fn SnapTheMenu(place: Place, kcal_left: f64, kcal_target: f64) -> Ele
                         p { class: "muted small", "{why}" }
                     }
                     if let Some(error) = &menu.add_error {
-                        p { class: "error", "{error}" }
+                        p { class: "error", role: "alert", "{error}" }
                     }
                     if !rest.is_empty() {
                         details { class: "menu-rest",
-                            summary { "{rest.len()} more dishes" }
+                            summary { {plural(rest.len(), "more dish", "more dishes")} }
                             ul { class: "results",
                                 for i in rest {
                                     DishRow {
@@ -354,7 +394,12 @@ pub(super) fn SnapTheMenu(place: Place, kcal_left: f64, kcal_target: f64) -> Ele
                     p { class: "muted small",
                         "These are AI estimates from the menu's words, not the restaurant's figures, and restaurant meals often come out bigger than they sound. Put on plate estimates the dish again, so you can check it before logging."
                     }
-                    button { class: "link-btn", onclick: start_over, "Snap another menu" }
+                    button {
+                        class: "link-btn",
+                        disabled: menu.adding.is_some(),
+                        onclick: start_over,
+                        "Snap another menu"
+                    }
                 }
             }
         }
@@ -370,14 +415,14 @@ fn DishRow(place: Place, index: usize, dish: Dish, adding: Option<usize>, added:
         about_energy(dish.kcal),
         dish.protein_g
     );
-    let label = if adding == Some(index) {
-        "Adding…"
-    } else if added {
-        "On plate"
-    } else {
-        "Put on plate"
-    };
     let name = dish.name.clone();
+    let (label, spoken) = if adding == Some(index) {
+        ("Adding…", format!("Adding {name} to the plate"))
+    } else if added {
+        ("On plate", format!("{name} is on the plate"))
+    } else {
+        ("Put on plate", format!("Put {name} on the plate"))
+    };
     rsx! {
         li { class: "result menu-dish",
             div { class: "result-main",
@@ -390,7 +435,7 @@ fn DishRow(place: Place, index: usize, dish: Dish, adding: Option<usize>, added:
             button {
                 class: "chip",
                 disabled: adding.is_some() || added,
-                aria_label: "Put {name} on the plate",
+                aria_label: "{spoken}",
                 onclick: move |_| put_on_plate(state, place.clone(), index, dish.clone()),
                 "{label}"
             }
@@ -452,6 +497,13 @@ mod tests {
             let menu = MENU.peek().clone().unwrap();
             assert_eq!((menu.place, menu.photos.len()), (2, 0));
             assert_eq!(about_energy(644.0), "about 640 kcal");
+            // Starting again gives the menu a new generation, so an answer
+            // for the old one is ignored.
+            let old = MENU.peek().as_ref().unwrap().generation;
+            update(2, |m| *m = MenuRead::new(2));
+            assert_ne!(MENU.peek().as_ref().unwrap().generation, old);
+            assert_eq!(plural(1, "dish", "dishes"), "1 dish");
+            assert_eq!(plural(4, "more dish", "more dishes"), "4 more dishes");
         });
     }
 }

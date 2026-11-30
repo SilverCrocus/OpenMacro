@@ -13,13 +13,13 @@ use serde_json::{Value, json};
 use crate::{ModelChoice, Photo, Provider, Request, error_message, reply_text, request_for};
 
 /// What the model is asked about the menu photos.
-pub const MENU_PROMPT: &str = r#"These photos show a restaurant or café menu. List each dish and drink on it.
+pub const MENU_PROMPT: &str = r#"These photos show a restaurant or café menu. List each dish on it.
 
 - Give each dish's name as printed, and its description if the menu has one (else an empty string).
 - Give its course: "main" for a meal in itself (including breakfasts, bowls, burgers, pasta, curries and large salads), "side", "starter", "dessert" or "drink".
 - Estimate its energy (kcal), protein, fat and carbohydrate (grams) for one serve as a typical restaurant serves it, including its usual sauces, dressings and sides as described. Restaurant serves are often bigger than home serves.
 - Where the menu gives sizes or choices of protein, list the regular size with its first protein.
-- Leave out add-ons and extras on their own.
+- Leave out drinks, and add-ons and extras on their own.
 
 Reply with only JSON in this form:
 {"dishes": [{"name": "Classic salmon poke", "description": "salmon, rice, edamame, avocado, spicy mayo", "course": "main", "kcal": 640, "protein_g": 34, "fat_g": 22, "carbs_g": 74}]}
@@ -27,6 +27,15 @@ If the photos don't show a menu, reply {"dishes": []}."#;
 
 /// Most photos of one menu sent together.
 pub const MAX_PHOTOS: usize = 3;
+
+/// The dishes read from a menu.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Menu {
+    pub dishes: Vec<Dish>,
+    /// The answer hit the model's length limit, so dishes further down the
+    /// menu may be missing. The dishes before the cut are kept.
+    pub cut_short: bool,
+}
 
 /// A dish read from a menu, with the model's estimates for one serve.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -93,7 +102,9 @@ pub fn menu_request(
     let prompt = match text {
         Some(menu) => format!(
             "{}\n\nThe menu, typed out instead of photographed:\n{menu}",
-            MENU_PROMPT.replacen("These photos show", "This is", 1)
+            MENU_PROMPT
+                .replacen("These photos show", "This is", 1)
+                .replacen("If the photos don't show a menu", "If it isn't a menu", 1)
         ),
         None => MENU_PROMPT.to_string(),
     };
@@ -102,51 +113,148 @@ pub fn menu_request(
 }
 
 /// The dishes in the model's JSON text, which may be wrapped in a code fence
-/// or a sentence. Dishes without a name or sensible figures are dropped.
+/// or a sentence. Each dish is read on its own, so one the model got wrong
+/// (a missing or null figure) is dropped rather than failing the menu, and
+/// the dishes before an answer that was cut off are kept. Dishes without a
+/// name or with impossible figures are dropped.
 pub fn parse_dishes(text: &str) -> Result<Vec<Dish>, String> {
     let start = text.find('{').ok_or("The answer had no JSON in it.")?;
-    let end = text.rfind('}').ok_or("The answer had no JSON in it.")?;
-    #[derive(Deserialize)]
-    struct Reply {
-        dishes: Vec<Dish>,
-    }
-    let reply: Reply = serde_json::from_str(&text[start..=end])
-        .map_err(|e| format!("The answer wasn't in the expected form: {e}"))?;
-    Ok(reply
-        .dishes
+    let objects = dish_objects(&text[start..]).ok_or("The answer wasn't in the expected form.")?;
+    Ok(objects
         .into_iter()
-        .filter(|d| {
-            !d.name.trim().is_empty()
-                && [d.kcal, d.protein_g, d.fat_g, d.carbs_g]
-                    .iter()
-                    .all(|v| v.is_finite() && *v >= 0.0)
-                && d.kcal > 0.0
-                && d.kcal < 5000.0
-        })
-        .map(|mut d| {
-            d.name = d.name.trim().to_string();
-            d.description = d.description.trim().to_string();
-            d
-        })
+        .filter_map(|o| serde_json::from_str::<Value>(o).ok())
+        .filter_map(|v| dish(&v))
         .collect())
 }
 
+/// The text of each complete object in the `dishes` array of `json`, which
+/// may be cut off part-way. `None` if there's no `dishes` array.
+fn dish_objects(json: &str) -> Option<Vec<&str>> {
+    let key = json.find("\"dishes\"")?;
+    let open = key + json[key..].find('[')?;
+    let mut objects = Vec::new();
+    let (mut depth, mut begin) = (0usize, 0usize);
+    let (mut in_string, mut escaped) = (false, false);
+    for (i, c) in json[open + 1..].char_indices() {
+        let i = open + 1 + i;
+        if in_string {
+            match c {
+                _ if escaped => escaped = false,
+                '\\' => escaped = true,
+                '"' => in_string = false,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' => in_string = true,
+            '{' => {
+                if depth == 0 {
+                    begin = i;
+                }
+                depth += 1;
+            }
+            '}' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    objects.push(&json[begin..=i]);
+                }
+            }
+            ']' if depth == 0 => break,
+            _ => {}
+        }
+    }
+    Some(objects)
+}
+
+/// A dish from the model's JSON for it, if it has a name and sensible
+/// figures. Numbers written as text are read too.
+fn dish(v: &Value) -> Option<Dish> {
+    let text = |key: &str| v[key].as_str().unwrap_or_default().trim().to_string();
+    let number = |key: &str| {
+        let n = &v[key];
+        n.as_f64()
+            .or_else(|| n.as_str().and_then(|s| s.trim().parse().ok()))
+    };
+    let dish = Dish {
+        name: text("name"),
+        description: text("description"),
+        course: text("course"),
+        kcal: number("kcal")?,
+        protein_g: number("protein_g")?,
+        fat_g: number("fat_g").unwrap_or(0.0),
+        carbs_g: number("carbs_g").unwrap_or(0.0),
+    };
+    let figures = [dish.kcal, dish.protein_g, dish.fat_g, dish.carbs_g];
+    (!dish.name.is_empty()
+        && figures.iter().all(|v| v.is_finite() && *v >= 0.0)
+        && dish.kcal > 0.0
+        && dish.kcal < 5000.0)
+        .then_some(dish)
+}
+
+/// Whether `provider`'s reply stopped at the length limit.
+fn hit_length_limit(provider: Provider, reply: &Value) -> bool {
+    match provider {
+        Provider::Gemini => reply["candidates"][0]["finishReason"] == "MAX_TOKENS",
+        Provider::Anthropic => reply["stop_reason"] == "max_tokens",
+        Provider::OpenAi | Provider::OpenRouter | Provider::Custom => {
+            reply["choices"][0]["finish_reason"] == "length"
+        }
+    }
+}
+
 /// Reads a successful reply from `provider` to a [`menu_request`].
-pub fn parse_menu(provider: Provider, reply: &Value) -> Result<Vec<Dish>, String> {
+pub fn parse_menu(provider: Provider, reply: &Value) -> Result<Menu, String> {
     if let Some(message) = error_message(reply) {
         return Err(message);
     }
-    parse_dishes(&reply_text(provider, reply)?.text)
+    let cut_short = hit_length_limit(provider, reply);
+    let text = reply_text(provider, reply)?.text;
+    match parse_dishes(&text) {
+        Ok(dishes) if cut_short && dishes.is_empty() => Err(TOO_LONG.into()),
+        Ok(dishes) => Ok(Menu { dishes, cut_short }),
+        Err(_) if cut_short => Err(TOO_LONG.into()),
+        Err(e) => Err(e),
+    }
 }
+
+const TOO_LONG: &str =
+    "The menu was too long to read in one go. Try a photo of part of it at a time.";
+
+/// Kinds of place that already name a place, so aren't followed by
+/// "restaurant": "a café", not "a café restaurant".
+const PLACE_KINDS: [&str; 11] = [
+    "restaurant",
+    "café",
+    "cafe",
+    "pub",
+    "bakery",
+    "bistro",
+    "diner",
+    "buffet",
+    "takeaway",
+    "food truck",
+    "food court",
+];
 
 /// What to ask AI logging when a dish is put on the plate: its name and
 /// description, from a kind of place, as a meal description.
 pub fn plate_note(dish: &Dish, place_kind: &str) -> String {
-    let mut note = format!(
-        "{} from a {} restaurant",
-        dish.name,
-        place_kind.to_lowercase()
-    );
+    let kind = place_kind.trim();
+    let place = if kind.is_empty() {
+        "restaurant".to_string()
+    } else if PLACE_KINDS.contains(&kind.to_lowercase().as_str()) {
+        kind.to_lowercase()
+    } else {
+        format!("{kind} restaurant")
+    };
+    let article = if place.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
+        "an"
+    } else {
+        "a"
+    };
+    let mut note = format!("{} from {article} {place}", dish.name);
     if !dish.description.is_empty() {
         note.push_str(&format!(": {}", dish.description));
     }
@@ -166,10 +274,10 @@ pub fn simple_name(name: &str) -> String {
 }
 
 /// For each published name, the dish the model gave for it, if any: one
-/// with the same simple name, or else the one sharing the most words, if
-/// they're at least two thirds of the published name's words and half the
-/// dish's. Each dish is used once.
-/// For the accuracy check, which hides a chain's figures and asks for them.
+/// with the same simple name, or else one sharing enough words (at least two
+/// thirds of the published name's and half the dish's), closest pairs
+/// first. Each dish is used once. For the accuracy check, which hides a
+/// chain's figures and asks for them.
 pub fn match_dishes(names: &[&str], dishes: &[Dish]) -> Vec<Option<usize>> {
     let words =
         |n: &str| -> Vec<String> { simple_name(n).split(' ').map(str::to_string).collect() };
@@ -184,21 +292,26 @@ pub fn match_dishes(names: &[&str], dishes: &[Dish]) -> Vec<Option<usize>> {
             Some(i)
         })
         .collect();
-    for (k, name) in names.iter().enumerate() {
-        if found[k].is_some() {
-            continue;
-        }
+    // The rest: every close enough pair, best first.
+    let mut pairs = Vec::new();
+    for (k, name) in names
+        .iter()
+        .enumerate()
+        .filter(|(k, _)| found[*k].is_none())
+    {
         let ours = words(name);
-        let best = (0..dishes.len())
-            .filter(|&i| !used[i])
-            .map(|i| {
-                let theirs = words(&dishes[i].name);
-                let shared = ours.iter().filter(|w| theirs.contains(w)).count() as f64;
-                (i, shared / ours.len() as f64, shared / theirs.len() as f64)
-            })
-            .filter(|&(_, of_ours, of_theirs)| of_ours >= 2.0 / 3.0 && of_theirs >= 0.5)
-            .max_by(|a, b| (a.1 + a.2).total_cmp(&(b.1 + b.2)));
-        if let Some((i, _, _)) = best {
+        for i in (0..dishes.len()).filter(|&i| !used[i]) {
+            let theirs = words(&dishes[i].name);
+            let shared = ours.iter().filter(|w| theirs.contains(w)).count() as f64;
+            let (of_ours, of_theirs) = (shared / ours.len() as f64, shared / theirs.len() as f64);
+            if of_ours >= 2.0 / 3.0 && of_theirs >= 0.5 {
+                pairs.push((of_ours + of_theirs, k, i));
+            }
+        }
+    }
+    pairs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (_, k, i) in pairs {
+        if found[k].is_none() && !used[i] {
             used[i] = true;
             found[k] = Some(i);
         }
@@ -266,6 +379,15 @@ mod tests {
             &dishes,
         );
         assert_eq!(found, [Some(1), Some(0), Some(2), Some(3), None]);
+        // The closest pairs are matched first, whatever the order.
+        let dishes = [
+            dish("Spicy chicken burger deluxe"),
+            dish("Chicken burger with cheese"),
+        ];
+        assert_eq!(
+            match_dishes(&["Chicken burger", "Spicy chicken burger"], &dishes),
+            [Some(1), Some(0)]
+        );
         assert_eq!(
             simple_name("  Grill'd  Chicken-Wrap "),
             "grilld chicken wrap"
@@ -302,16 +424,47 @@ mod tests {
           {"name": "Miso soup", "description": "", "course": "side", "kcal": 40, "protein_g": 3, "fat_g": 1, "carbs_g": 5},
           {"name": "", "course": "main", "kcal": 500, "protein_g": 20},
           {"name": "Broken", "course": "main", "kcal": -1, "protein_g": 20},
-          {"name": "Huge", "course": "main", "kcal": 99999, "protein_g": 20}
+          {"name": "Huge", "course": "main", "kcal": 99999, "protein_g": 20},
+          {"name": "No protein", "description": null, "course": "main", "kcal": 400, "protein_g": null},
+          {"name": "Text figures", "description": null, "course": "main", "kcal": "450", "protein_g": "30"}
         ]}
         ```"#;
         let dishes = parse_dishes(text).unwrap();
-        assert_eq!(dishes.len(), 2);
+        assert_eq!(dishes.len(), 3);
+        assert_eq!(dishes[2].name, "Text figures");
+        assert_eq!(
+            (dishes[2].kcal, dishes[2].description.as_str()),
+            (450.0, "")
+        );
         assert_eq!(dishes[0].name, "Tuna & edamame bowl");
         assert!(dishes[0].is_main());
         assert!(!dishes[1].is_main());
         assert!(parse_dishes("no json").is_err());
         assert_eq!(parse_dishes(r#"{"dishes": []}"#).unwrap(), vec![]);
+        assert!(parse_dishes(r#"{"menu": []}"#).is_err());
+    }
+
+    #[test]
+    fn an_answer_cut_off_keeps_the_dishes_before_the_cut() {
+        let text = r#"{"dishes": [{"name": "Pho {large}", "course": "main", "kcal": 600, "protein_g": 35},
+            {"name": "Banh mi", "course": "main", "kcal": 55"#;
+        let dishes = parse_dishes(text).unwrap();
+        assert_eq!(dishes.len(), 1);
+        assert_eq!(dishes[0].name, "Pho {large}");
+
+        let reply = |finish: &str, content: &str| json!({"choices": [{"message": {"content": content}, "finish_reason": finish}]});
+        let menu = parse_menu(Provider::OpenAi, &reply("length", text)).unwrap();
+        assert!(menu.cut_short);
+        assert_eq!(menu.dishes.len(), 1);
+        let cut_early = reply("length", r#"{"dishes": [{"name": "Ph"#);
+        assert_eq!(
+            parse_menu(Provider::OpenAi, &cut_early),
+            Err(TOO_LONG.into())
+        );
+        let whole = parse_menu(Provider::OpenAi, &reply("stop", r#"{"dishes": []}"#)).unwrap();
+        assert_eq!(whole, Menu::default());
+        let gemini = json!({"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": "MAX_TOKENS"}]});
+        assert!(parse_menu(Provider::Gemini, &gemini).unwrap().cut_short);
     }
 
     #[test]
@@ -339,6 +492,7 @@ mod tests {
         assert_eq!(parts.len(), 1);
         let prompt = parts[0]["text"].as_str().unwrap();
         assert!(prompt.starts_with("This is"));
+        assert!(prompt.contains("If it isn't a menu"));
         assert!(prompt.ends_with("Pho, beef, $18"));
 
         let openai = ModelChoice::parse("openai:gpt-5-mini").unwrap();
@@ -362,7 +516,23 @@ mod tests {
         };
         assert_eq!(
             plate_note(&dish, "Poke & bowls"),
-            "Classic salmon poke from a poke & bowls restaurant: salmon, rice, avocado. A typical restaurant serve."
+            "Classic salmon poke from a Poke & bowls restaurant: salmon, rice, avocado. A typical restaurant serve."
         );
+        let plain = Dish {
+            description: String::new(),
+            ..dish
+        };
+        let starts =
+            |kind: &str| plate_note(&plain, kind).replace(". A typical restaurant serve.", "");
+        assert_eq!(starts("Café"), "Classic salmon poke from a café");
+        assert_eq!(
+            starts("Restaurant"),
+            "Classic salmon poke from a restaurant"
+        );
+        assert_eq!(
+            starts("Indian"),
+            "Classic salmon poke from an Indian restaurant"
+        );
+        assert_eq!(starts(""), "Classic salmon poke from a restaurant");
     }
 }

@@ -25,7 +25,9 @@ use std::time::{Duration, Instant};
 
 use openmacro_ai::menu::{Dish, match_dishes, menu_line, menu_request, parse_menu};
 use openmacro_ai::{ModelChoice, Provider, error_message};
-use openmacro_core::eat_out::{MenuChoice, suggest};
+use openmacro_core::eat_out::{
+    MEAL_SHARE, MIN_MEAL_DAY_SHARE, MIN_MEAL_SHARE, MenuChoice, suggest,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -49,13 +51,21 @@ const MAINS: [&str; 10] = [
 /// Most dishes typed out in one request, so long menus aren't cut short.
 const PER_REQUEST: usize = 40;
 
+/// Sections left out of the typed menus: the prompt asks the model to leave
+/// out drinks and add-ons such as sauces.
+const LEFT_OUT: [&str; 2] = ["Drinks", "Sauces"];
+
+/// Items under this many kcal are left out too: a few calories off is a
+/// huge share of almost nothing.
+const MIN_KCAL: f64 = 20.0;
+
 /// The day the picks are checked for: a 2,000 kcal target with all of it
 /// left, so the meal's budget is 800 kcal.
 const DAY_KCAL: f64 = 2_000.0;
 
-/// A pick still counts as good if its real figures are within this much of
-/// the meal's budget, and its real protein per calorie is at least this
-/// share of the real third-best pick's.
+/// A pick still counts as good if it's really a meal-sized main, within
+/// this much of the meal's budget, with at least this share of the real
+/// third-best pick's protein per calorie.
 const BUDGET_SLACK: f64 = 1.1;
 const DENSITY_SHARE: f64 = 0.8;
 
@@ -161,6 +171,7 @@ fn chains(dir: &Path, args: &[String]) -> Result<Vec<Chain>> {
                     protein_g: i["protein_g"].as_f64()?,
                 })
             })
+            .filter(|i: &Item| !LEFT_OUT.contains(&i.category.as_str()) && i.kcal >= MIN_KCAL)
             .collect();
         found.push(Chain {
             id,
@@ -224,16 +235,17 @@ fn keys(args: &[String]) -> Result<HashMap<Provider, String>> {
 
 /// Where a model's answer about a chain is saved.
 fn answer_path(out: &Path, choice: &ModelChoice, chain: &str) -> PathBuf {
-    let model: String = choice
+    // Distinct characters for each separator, so two specs can't share a
+    // folder: "openrouter:a/b@low+freeform" → "openrouter_a~b-at-low-plus-freeform".
+    let model = choice
         .spec()
+        .replace(':', "_")
+        .replace('/', "~")
+        .replace('@', "-at-")
+        .replace('+', "-plus-");
+    let model: String = model
         .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == '.' || c == '-' {
-                c
-            } else {
-                '_'
-            }
-        })
+        .filter(|c| c.is_alphanumeric() || "._~-".contains(*c))
         .collect();
     out.join(model).join(format!("{chain}.json"))
 }
@@ -251,24 +263,35 @@ fn ask(agent: &ureq::Agent, choice: &ModelChoice, key: &str, menu: &str) -> Resu
             .send_json(&request.body)
             .map_err(|e| e.to_string())?;
         let status = response.status().as_u16();
-        let reply: Value = response
-            .body_mut()
-            .with_config()
-            .limit(16 * 1024 * 1024)
-            .read_json()
-            .map_err(|e| format!("HTTP {status}: {e}"))?;
+        // Busy services often answer with a page rather than JSON, so the
+        // status is checked first.
         if matches!(status, 429 | 500 | 502 | 503 | 504 | 529) && attempt < 6 {
             std::thread::sleep(wait);
             wait *= 2;
             continue;
         }
+        let body = response
+            .body_mut()
+            .with_config()
+            .limit(16 * 1024 * 1024)
+            .read_to_string()
+            .map_err(|e| format!("HTTP {status}: {e}"))?;
+        let reply: Value =
+            serde_json::from_str(&body).map_err(|e| format!("HTTP {status}: {e}"))?;
         if status != 200 {
             return Err(format!(
                 "HTTP {status}: {}",
                 error_message(&reply).unwrap_or_else(|| reply.to_string())
             ));
         }
-        return parse_menu(choice.provider, &reply);
+        let menu = parse_menu(choice.provider, &reply)?;
+        if menu.cut_short {
+            return Err("the answer was cut short".into());
+        }
+        if menu.dishes.is_empty() {
+            return Err("no dishes in the answer".into());
+        }
+        return Ok(menu.dishes);
     }
     unreachable!()
 }
@@ -291,6 +314,9 @@ fn run(args: &[String]) -> Result<()> {
     for spec in models {
         let mut choice =
             ModelChoice::parse(&spec).ok_or_else(|| format!("can't read the model {spec}"))?;
+        // As the app asks: free-form where the provider's schemas aren't
+        // reliable (see ModelChoice::new).
+        choice.free_form |= !choice.provider.enforces_schema();
         if choice.provider == Provider::Custom {
             choice.base_url = Some(base_url.clone().ok_or("a custom: model needs --base-url")?);
         }
@@ -433,13 +459,19 @@ fn check_picks(matched: &[(&Item, &Dish)]) -> (usize, usize) {
     let Some(third) = best.picks().last().map(|p| density(&real[p.index])) else {
         return (0, 0);
     };
-    let budget = DAY_KCAL * openmacro_core::eat_out::MEAL_SHARE * BUDGET_SLACK;
+    // The meal's budget and the least a meal is, as `suggest` works them out
+    // with all of the day left.
+    let meal = DAY_KCAL * MEAL_SHARE;
+    let least = (meal * MIN_MEAL_SHARE).min(DAY_KCAL * MIN_MEAL_DAY_SHARE);
     let good = ours
         .picks()
         .iter()
         .filter(|p| {
             let c = &real[p.index];
-            c.kcal <= budget && density(c) >= third * DENSITY_SHARE
+            c.main
+                && c.kcal >= least
+                && c.kcal <= meal * BUDGET_SLACK
+                && density(c) >= third * DENSITY_SHARE
         })
         .count();
     (good, ours.picks().len())
