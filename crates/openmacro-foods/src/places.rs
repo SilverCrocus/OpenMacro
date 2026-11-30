@@ -24,7 +24,9 @@ CREATE TABLE place (
     kind    TEXT NOT NULL,
     chain   TEXT,
     suburb  TEXT,
-    website TEXT
+    website TEXT,
+    hours   TEXT,
+    vegetarian INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE suburb (
     name     TEXT NOT NULL,
@@ -75,8 +77,8 @@ impl PlacesDb {
         // Degrees of longitude shrink towards the poles.
         let dlon = dlat / lat.to_radians().cos().abs().max(0.01);
         let mut stmt = self.conn.prepare_cached(
-            "SELECT id, name, lat, lon, kind, chain, suburb, website FROM place
-             WHERE lat BETWEEN ?1 AND ?2 AND lon BETWEEN ?3 AND ?4",
+            "SELECT id, name, lat, lon, kind, chain, suburb, website, hours, vegetarian
+             FROM place WHERE lat BETWEEN ?1 AND ?2 AND lon BETWEEN ?3 AND ?4",
         )?;
         let candidates: Vec<Place> = stmt
             .query_map(
@@ -149,6 +151,8 @@ fn place(r: &Row) -> Result<Place> {
         chain: r.get(5)?,
         suburb: r.get(6)?,
         website: r.get(7)?,
+        hours: r.get(8)?,
+        vegetarian: r.get::<_, i64>(9)? != 0,
     })
 }
 
@@ -192,11 +196,19 @@ impl PlacesDbWriter {
         let p = &record.place;
         self.conn
             .prepare_cached(
-                "INSERT INTO place (name, lat, lon, kind, chain, suburb, website)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO place (name, lat, lon, kind, chain, suburb, website, hours, vegetarian)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )?
             .execute(params![
-                p.name, p.lat, p.lon, p.kind, p.chain, p.suburb, p.website
+                p.name,
+                p.lat,
+                p.lon,
+                p.kind,
+                p.chain,
+                p.suburb,
+                p.website,
+                p.hours,
+                i64::from(p.vegetarian)
             ])?;
         if p.suburb.is_some() {
             self.conn
@@ -261,6 +273,8 @@ mod tests {
                 chain: chain.map(Into::into),
                 suburb: Some(suburb.into()),
                 website: None,
+                hours: Some("Mo-Fr 07:00-15:00".into()),
+                vegetarian: chain.is_none(),
             },
             state: Some("VIC".into()),
             postcode: Some("3000".into()),
@@ -289,6 +303,9 @@ mod tests {
         let names: Vec<&str> = found.iter().map(|n| n.place.name.as_str()).collect();
         assert_eq!(names, ["Near", "Mid", "Far"]);
         assert_eq!(found[0].place.chain.as_deref(), Some("grilld"));
+        assert_eq!(found[0].place.hours.as_deref(), Some("Mo-Fr 07:00-15:00"));
+        assert!(!found[0].place.vegetarian);
+        assert!(found[1].place.vegetarian);
         assert!(found[0].place.id > 0);
         assert!((found[0].metres - 1_112.0).abs() < 20.0);
         assert_eq!(db.within(-37.80, 144.96, 2_000.0).unwrap().len(), 1);

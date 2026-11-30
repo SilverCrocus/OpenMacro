@@ -3,9 +3,11 @@
 //! places to eat around the user, with chain branches opening their menu
 //! (see docs/EAT_OUT_NEAR_ME.md).
 
+use chrono::Datelike;
 use dioxus::prelude::*;
 use openmacro_core::eat_out::{Pick, Suggestions, suggest};
 use openmacro_core::food::{Amount, Food};
+use openmacro_core::hours::Status;
 use openmacro_core::places::{Nearby, distance_text, walk_minutes};
 
 use super::Icon;
@@ -15,6 +17,7 @@ use crate::back::use_back_handler;
 use crate::eat_out::{self, Chain, MenuItem, Part};
 use crate::food_search::{EAT_OUT_SOURCE, FoundFood};
 use crate::foods::plate_item;
+use crate::near_filter::{self, Facts, Filter};
 use crate::places::{self, NEAR_ME, Origin, PlacesDatabase};
 use crate::prefs;
 use crate::state::AppState;
@@ -348,6 +351,7 @@ fn ChooseOrigin() -> Element {
 struct BestPick {
     name: String,
     kcal: f64,
+    protein_g: f64,
     /// It fits what's left; otherwise it's the lightest main.
     fits: bool,
 }
@@ -364,18 +368,8 @@ fn best_pick(chain_id: &str, kcal_left: f64, kcal_target: f64, hour: u32) -> Opt
             item.food.name.clone()
         },
         kcal: item.kcal() * f64::from(pick.count),
+        protein_g: item.protein_g() * f64::from(pick.count),
         fits: matches!(suggestions, Suggestions::Fits(_)),
-    })
-}
-
-/// "Fits your day: HotBird, 402 kcal", or the lightest main when nothing fits.
-fn best_fit(chain_id: &str, kcal_left: f64, kcal_target: f64, hour: u32) -> Option<String> {
-    let pick = best_pick(chain_id, kcal_left, kcal_target, hour)?;
-    let kcal = prefs::energy_text(pick.kcal);
-    Some(if pick.fits {
-        format!("Fits your day: {}, {kcal}", pick.name)
-    } else {
-        format!("Lightest: {}, {kcal}", pick.name)
     })
 }
 
@@ -408,6 +402,80 @@ fn open_place(near: &Nearby, mut chain: Signal<Option<String>>) {
     }
 }
 
+/// A place in the list, with what it shows under its name.
+#[derive(Clone, PartialEq)]
+struct Row {
+    near: Nearby,
+    /// "Burgers · 450 m · Open until 10 pm".
+    sub: String,
+    /// What to order, or the dish a search found.
+    tip: Option<String>,
+}
+
+/// Whether a place passes the chips and the search, and what its row says.
+#[allow(clippy::too_many_arguments)]
+fn row(
+    near: Nearby,
+    filters: &[Filter],
+    words: &[String],
+    now: chrono::NaiveDateTime,
+    clock_24h: bool,
+    kcal_left: f64,
+    kcal_target: f64,
+    hour: u32,
+) -> Option<Row> {
+    let place = &near.place;
+    let chain = place.chain.as_deref().and_then(eat_out::chain);
+    let pick = place
+        .chain
+        .as_deref()
+        .and_then(|id| best_pick(id, kcal_left, kcal_target, hour));
+    let status = near_filter::status(place, now);
+    let facts = Facts {
+        nutrition: chain.is_some(),
+        protein_share: pick
+            .as_ref()
+            .filter(|p| p.kcal > 0.0)
+            .map(|p| p.protein_g * 4.0 / p.kcal),
+        chain_bowls: chain.is_some_and(|c| c.items.iter().any(|i| i.category == "Bowls & salads")),
+        open: status.map(Status::is_open),
+    };
+    if !near_filter::passes(place, &facts, filters) {
+        return None;
+    }
+    // A search finds a place by its name or kind, or a chain by a dish.
+    let dish = if words.is_empty()
+        || near_filter::found_in(words, &format!("{} {}", place.name, place.kind))
+    {
+        None
+    } else {
+        let item = chain?
+            .items
+            .iter()
+            .find(|i| near_filter::found_in(words, &i.food.name))?;
+        Some(format!(
+            "Has {}, {}",
+            item.food.name,
+            prefs::energy_text(item.kcal())
+        ))
+    };
+    let mut sub = format!("{} · {}", place.kind, distance_text(near.metres));
+    if let Some(status) = status {
+        let weekday = now.weekday().num_days_from_monday() as usize;
+        sub.push_str(&format!(" · {}", status.text(weekday, clock_24h)));
+    }
+    let tip = dish.or_else(|| {
+        let pick = pick?;
+        let kcal = prefs::energy_text(pick.kcal);
+        Some(if pick.fits {
+            format!("Fits your day: {}, {kcal}", pick.name)
+        } else {
+            format!("Lightest: {}, {kcal}", pick.name)
+        })
+    });
+    Some(Row { near, sub, tip })
+}
+
 /// The places near `origin`, nearest first.
 #[component]
 fn PlaceList(
@@ -426,18 +494,33 @@ fn PlaceList(
             origin.lon,
         )
     };
-    let only = NEAR_ME().only_nutrition;
-    let shown: Vec<Nearby> = found
+    let state = NEAR_ME();
+    let words = near_filter::words(&state.query);
+    let now = chrono::Local::now().naive_local();
+    let clock_24h = prefs::PREFS().clock_24h;
+    let rows: Vec<Row> = found
         .into_iter()
-        .filter(|n| !only || n.place.chain.is_some())
+        .filter_map(|n| {
+            row(
+                n,
+                &state.filters,
+                &words,
+                now,
+                clock_24h,
+                kcal_left,
+                kcal_target,
+                hour,
+            )
+        })
         .take(NEAR_LIMIT)
         .collect();
     let km = radius / 1000.0;
-    let pins: Vec<Pin> = shown
+    let pins: Vec<Pin> = rows
         .iter()
-        .map(|n| pin(n, kcal_left, kcal_target, hour))
+        .map(|r| pin(&r.near, kcal_left, kcal_target, hour))
         .collect();
-    let on_map = shown.clone();
+    let on_map: Vec<Nearby> = rows.iter().map(|r| r.near.clone()).collect();
+    let narrowed = !state.filters.is_empty() || !words.is_empty();
     rsx! {
         div { class: "near-head",
             div { class: "entry-name", "Near {origin.label}" }
@@ -447,15 +530,37 @@ fn PlaceList(
                 "Change"
             }
         }
-        div { class: "chip-row",
-            button {
-                class: if only { "chip active" } else { "chip" },
-                aria_pressed: "{only}",
-                onclick: move |_| {
-                    let mut near = NEAR_ME.write();
-                    near.only_nutrition = !near.only_nutrition;
-                },
-                "Has nutrition"
+        label { class: "near-search",
+            span { class: "visually-hidden", "Search places or dishes" }
+            Icon { name: "search" }
+            input {
+                r#type: "search",
+                placeholder: "Search places or dishes",
+                value: "{state.query}",
+                oninput: move |e| NEAR_ME.write().query = e.value(),
+            }
+        }
+        div { class: "chip-row near-chips",
+            for filter in Filter::ALL {
+                {
+                    let on = state.filters.contains(&filter);
+                    rsx! {
+                        button {
+                            key: "{filter.label()}",
+                            class: if on { "chip active" } else { "chip" },
+                            aria_pressed: "{on}",
+                            onclick: move |_| {
+                                let mut near = NEAR_ME.write();
+                                if let Some(i) = near.filters.iter().position(|f| *f == filter) {
+                                    near.filters.remove(i);
+                                } else {
+                                    near.filters.push(filter);
+                                }
+                            },
+                            "{filter.label()}"
+                        }
+                    }
+                }
             }
         }
         NearMap {
@@ -469,47 +574,42 @@ fn PlaceList(
                 }
             },
         }
-        if shown.is_empty() {
+        if rows.is_empty() {
             p { class: "muted pad",
-                if only {
-                    "No chains with nutrition within {km} km."
+                if narrowed {
+                    "Nothing within {km} km matches. Try fewer filters or another search."
                 } else {
                     "No places to eat found within {km} km."
                 }
             }
+            if state.filters.contains(&Filter::OpenNow) {
+                p { class: "muted small",
+                    "Open now only shows places whose opening hours are known."
+                }
+            }
         }
         ul { class: "results",
-            for near in shown {
-                {
-                    let tip = near
-                        .place
-                        .chain
-                        .as_deref()
-                        .and_then(|c| best_fit(c, kcal_left, kcal_target, hour));
-                    let sub = format!("{} · {}", near.place.kind, distance_text(near.metres));
-                    rsx! {
-                        li { key: "{near.place.id}", class: "result",
-                            button {
-                                class: "result-main",
-                                onclick: {
-                                    let near = near.clone();
-                                    move |_| open_place(&near, chain)
-                                },
-                                div { class: "entry-name", "{near.place.name}" }
-                                div { class: "entry-sub", "{sub}" }
-                                if let Some(tip) = tip {
-                                    div { class: "entry-tip", "{tip}" }
-                                } else {
-                                    div { class: "entry-origin", "No nutrition published" }
-                                }
-                            }
+            for r in rows {
+                li { key: "{r.near.place.id}", class: "result",
+                    button {
+                        class: "result-main",
+                        onclick: {
+                            let near = r.near.clone();
+                            move |_| open_place(&near, chain)
+                        },
+                        div { class: "entry-name", "{r.near.place.name}" }
+                        div { class: "entry-sub", "{r.sub}" }
+                        if let Some(tip) = r.tip {
+                            div { class: "entry-tip", "{tip}" }
+                        } else {
+                            div { class: "entry-origin", "No nutrition published" }
                         }
                     }
                 }
             }
         }
         p { class: "muted small pad",
-            "Places within {km} km, from Overture Maps. Your location stays on this phone."
+            "Places within {km} km, from Overture Maps; opening hours from OpenStreetMap where known. Your location stays on this phone."
         }
     }
 }
@@ -529,8 +629,18 @@ fn PlaceInfo(near: Nearby) -> Element {
     if let Some(suburb) = &place.suburb {
         line.push(suburb.clone());
     }
+    let now = chrono::Local::now().naive_local();
+    let hours = near_filter::status(place, now).map(|s| {
+        s.text(
+            now.weekday().num_days_from_monday() as usize,
+            prefs::PREFS().clock_24h,
+        )
+    });
     rsx! {
         p { class: "place-meta", {line.join(" · ")} }
+        if let Some(hours) = hours {
+            p { class: "place-meta place-hours", "{hours}" }
+        }
         div { class: "button-row place-actions",
             a {
                 class: "button",
@@ -560,5 +670,75 @@ fn PlaceDetail(near: Nearby) -> Element {
         p { class: "muted small",
             "This place doesn't publish its nutrition, so OpenMacro has no menu for it. You can still log what you eat there with Search, Quick Add or AI."
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::NaiveDate;
+    use openmacro_core::places::Place;
+
+    use super::*;
+
+    fn near(name: &str, kind: &str, chain: Option<&str>, hours: Option<&str>) -> Nearby {
+        Nearby {
+            place: Place {
+                id: 1,
+                name: name.into(),
+                lat: -37.81,
+                lon: 144.96,
+                kind: kind.into(),
+                chain: chain.map(Into::into),
+                suburb: None,
+                website: None,
+                hours: hours.map(Into::into),
+                vegetarian: false,
+            },
+            metres: 420.0,
+        }
+    }
+
+    /// Runs `f` where the app's preferences (a global signal) can be read.
+    fn with_prefs(f: impl FnOnce()) {
+        let mut dom = VirtualDom::new(|| rsx! {});
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::ROOT, f);
+    }
+
+    #[test]
+    fn rows_filter_search_and_show_hours() {
+        with_prefs(|| {
+            // Tuesday 1 December 2026, 12:30.
+            let now = NaiveDate::from_ymd_opt(2026, 12, 1)
+                .unwrap()
+                .and_hms_opt(12, 30, 0)
+                .unwrap();
+            let row = |n: Nearby, filters: &[Filter], query: &str| {
+                let words = near_filter::words(query);
+                super::row(n, filters, &words, now, false, 1_500.0, 2_000.0, 12)
+            };
+            let cafe = near("Pause & Sip", "Café", None, Some("Mo-Fr 07:00-15:00"));
+            let grilld = near("Grill'd Melbourne Central", "Burgers", Some("grilld"), None);
+
+            let r = row(cafe.clone(), &[], "").unwrap();
+            assert_eq!(r.sub, "Café · 420 m · Open until 3 pm");
+            assert!(r.tip.is_none());
+            assert!(row(cafe.clone(), &[Filter::OpenNow], "").is_some());
+            assert!(row(cafe.clone(), &[Filter::Nutrition], "").is_none());
+            assert!(row(cafe.clone(), &[], "sip").is_some());
+            assert!(row(cafe, &[], "hotbird").is_none(), "no menu to search");
+
+            let r = row(grilld.clone(), &[], "").unwrap();
+            assert_eq!(r.sub, "Burgers · 420 m");
+            assert!(r.tip.unwrap().starts_with("Fits your day: "));
+            assert!(
+                row(grilld.clone(), &[Filter::OpenNow], "").is_none(),
+                "hours unknown"
+            );
+            // A dish on the menu: the row says which.
+            let tip = row(grilld.clone(), &[], "hot bird").unwrap().tip.unwrap();
+            assert!(tip.starts_with("Has HotBird"), "{tip}");
+            assert!(row(grilld, &[Filter::Nutrition], "grilld").is_some());
+        });
     }
 }

@@ -71,13 +71,19 @@ jobs:
           cp data/foods.db crates/openmacro-app/assets/foods.db
 
       # Eat out near me: Australia's places to eat, from a pinned Overture
-      # Maps release. See docs/EAT_OUT_NEAR_ME.md.
+      # Maps release, with opening hours from Geofabrik's daily OpenStreetMap
+      # extract. See docs/EAT_OUT_NEAR_ME.md.
       - name: Build the places database
         run: |
           pip install --quiet duckdb
           python3 scripts/places/extract-overture.py "$OVERTURE_RELEASE"
+          OSM=https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
+          curl -sSfL -o data/raw/places/australia-latest.osm.pbf "$OSM"
+          (cd data/raw/places && curl -sSfL "$OSM.md5" | md5sum -c -)
+          python3 scripts/places/extract-osm.py data/raw/places/australia-latest.osm.pbf
           cargo run --release -p openmacro-foods --features import --bin build-places-db -- \
-            data/raw/places/overture-au.csv data/places.db --release "$OVERTURE_RELEASE"
+            data/raw/places/overture-au.csv data/places.db --release "$OVERTURE_RELEASE" \
+            --osm data/raw/places/osm-au.csv
           cp data/places.db crates/openmacro-app/assets/places.db
 
       - name: Install the Android platform Health Connect compiles against

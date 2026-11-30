@@ -1,10 +1,13 @@
 //! Builds places.db, the places to eat in Australia for Eat out near me.
 //!
 //! ```text
-//! build-places-db <overture-au.csv> <out.db> --release <overture release> [--chains <dir>]
+//! build-places-db <overture-au.csv> <out.db> --release <overture release>
+//!     [--osm <osm-au.csv>] [--chains <dir>]
 //! ```
 //!
-//! The CSV comes from `scripts/places/extract-overture.py`. `--chains` is the
+//! The CSV comes from `scripts/places/extract-overture.py`. `--osm` adds
+//! opening hours and vegetarian tags from `scripts/places/extract-osm.py`'s
+//! CSV. `--chains` is the
 //! folder of chain menus (default `crates/openmacro-app/data/chains`), checked
 //! so every chain a branch can match has a menu. See docs/EAT_OUT_NEAR_ME.md.
 
@@ -32,7 +35,7 @@ fn main() -> import::Result<()> {
     let (Some(csv), Some(out), Some(release)) =
         (positional.first(), positional.get(1), flag("--release"))
     else {
-        return Err("usage: build-places-db <overture-au.csv> <out.db> --release <overture release> [--chains <dir>]".into());
+        return Err("usage: build-places-db <overture-au.csv> <out.db> --release <overture release> [--osm <osm-au.csv>] [--chains <dir>]".into());
     };
     let chains = PathBuf::from(
         flag("--chains").unwrap_or_else(|| "crates/openmacro-app/data/chains".into()),
@@ -44,7 +47,20 @@ fn main() -> import::Result<()> {
     }
 
     let start = Instant::now();
-    let (records, read) = places::read(Path::new(csv.as_str()))?;
+    let (mut records, read) = places::read(Path::new(csv.as_str()))?;
+    let osm = match flag("--osm") {
+        Some(path) => Some(places::read_osm(Path::new(&path))?),
+        None => None,
+    };
+    if let Some(osm) = &osm {
+        let with_hours = places::join_osm(&mut records, osm);
+        println!(
+            "Opening hours for {with_hours} places from {} OpenStreetMap places",
+            osm.len()
+        );
+    } else {
+        places::join_osm(&mut records, &[]);
+    }
     let mut writer = PlacesDbWriter::create(Path::new(out.as_str()))?;
     let mut by_chain: BTreeMap<&str, usize> = BTreeMap::new();
     let mut by_kind: BTreeMap<&str, usize> = BTreeMap::new();
@@ -56,7 +72,13 @@ fn main() -> import::Result<()> {
         }
     }
     let built = chrono::Utc::now().format("%Y-%m-%d").to_string();
-    let attribution = format!("Overture Maps Foundation, overturemaps.org (release {release})");
+    let attribution = if osm.is_some() {
+        format!(
+            "Overture Maps Foundation, overturemaps.org (release {release}); opening hours © OpenStreetMap contributors (ODbL)"
+        )
+    } else {
+        format!("Overture Maps Foundation, overturemaps.org (release {release})")
+    };
     writer.finish(&[
         ("overture_release", release.as_str()),
         ("built", built.as_str()),

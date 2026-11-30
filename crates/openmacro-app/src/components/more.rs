@@ -322,7 +322,7 @@ fn FoodDatabase() -> Element {
             p { class: "muted small",
                 match places_credit {
                     Some(credit) => rsx! { "Places to eat near you: {credit}." },
-                    None => rsx! { "Places to eat near you: a sample from Overture Maps Foundation, overturemaps.org." },
+                    None => rsx! { "Places to eat near you: a sample from Overture Maps Foundation, overturemaps.org; opening hours © OpenStreetMap contributors (ODbL)." },
                 }
             }
         }

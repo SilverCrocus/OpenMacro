@@ -1,6 +1,6 @@
 # Eat out near me
 
-**Status:** phases 1 (the list) and 2 (the map) built in December 2026, on Android and iOS; opening hours, more menus and Snap the menu are still to do. Australia only.
+**Status:** phases 1 (the list) and 2 (the map, filters, search and opening hours) built in December 2026, on Android and iOS; more menus and Snap the menu are still to do. Australia only.
 
 ## What's built
 
@@ -15,6 +15,14 @@
   - **You:** a blue dot, when looking from your location.
 - **Taps:** a tap opens the nearest pin within reach of a finger: a chain branch opens its menu, other places their details, as the list does.
 - **Show all:** a button over the map fits every place in the list back into view.
+- **Filter chips:** they combine, and the map shows the same places as the list.
+  - *Has nutrition:* branches of chains with menus.
+  - *High protein:* the best pick gets at least 25% of its energy from protein.
+  - *Open now:* hours are known and say so. Places with unknown hours are left out.
+  - *Bowls & salads:* salad, poke and health-food places, and chains whose menu has a bowls and salads section.
+  - *Vegetarian:* vegetarian and vegan places, and ones OpenStreetMap tags as having vegetarian food.
+- **Search:** a box above the chips finds places by name or kind, and chain branches by a dish on their menu, which then shows instead of the best pick ("Has HotBird, 698 kcal"). Case and apostrophes don't matter, so "grilld" finds Grill'd. The rules are in `near_filter.rs`.
+- **Opening hours:** each place with known hours says "Open until 9:30 pm", "Closed · opens 7 am tomorrow" or "Open 24 hours", in the list and on its page. They come from OpenStreetMap (see [Opening hours from OpenStreetMap](#opening-hours-from-openstreetmap)); `openmacro-core/src/hours.rs` reads OSM's common forms (day ranges, several times a day, past midnight, "24/7", "off") and shows nothing for the rest.
 - **Credit:** MapLibre's compact credit ("OpenFreeMap © OpenMapTiles Data from OpenStreetMap"), shown when the map opens, then folded to its (i) button after the first move or 6 seconds.
 - **Offline or no WebGL:** a line under the map says so, and the list still works.
 - **Tested:** in the web preview (Melbourne sample places, dark and light), on the iOS 27.2 Simulator in Sydney, and on an Android 15 emulator in Brisbane: pins, label collisions, pinch-zoom, show all, tapping a chain pin into its menu and a dot into a place's details, and the map redrawing after going back.
@@ -32,8 +40,7 @@
 - **Data:** `places.db` as described below, built from Overture's 2026-11-18.0 release: 116,760 places, 7,653 of them branches of the 13 chains, in 13.5 MB (about 7.5 MB compressed in the app). Builds without it, and the web preview, search 21 sample places around Melbourne Central.
 - **Differences from the plan below:**
   - **Chain matching:** by the place's own name only. Overture's brand field is missing from most Australian branches and sometimes names another business (a pizza restaurant showed as Pizza Hut).
-  - **No opening hours yet:** the OpenStreetMap join isn't built, so there are no hours and no *Open now* filter.
-  - **Filters:** only *Has nutrition* so far.
+  - **Filters:** only *Has nutrition* at first; the rest, search and opening hours came with phase 2.
 
 A map and list of places to eat near the user, showing what to order at each one to fit the rest of the day. Chains whose nutrition we have open their Eat out menu. Other places get ordering tips for their kind of food, and the user can photograph the menu so AI suggests what to order.
 
@@ -130,8 +137,9 @@ Leave out bars, pubs and nightclubs unless they're also tagged as restaurants, a
 
 ### Opening hours from OpenStreetMap
 
-- **Source:** OSM's `opening_hours` tag, from Geofabrik's Australia extract. That extract has about 45,000 restaurants, cafés and fast-food places.
-- **Matching:** an OSM place is the same as an Overture place when the normalised names match and they're within 75 m.
+- **Source:** OSM's `opening_hours` tag, from Geofabrik's Australia extract, read by `scripts/places/extract-osm.py`. Of its restaurants, cafés, fast-food places, pubs and bars, 12,779 have a name and hours or a diet tag (December 2026).
+- **Matching:** an OSM place is the same as an Overture place when one's normalised name is the other's or starts it word by word ("Market Lane" and "Market Lane Coffee"), and they're within 150 m (OSM often maps a building's shape, placed at its centre). Only hours the app can read are kept.
+- **Coverage:** 6,327 of the 116,760 places (5%) have hours, and 1,359 are vegetarian or vegan, or tagged as having vegetarian food.
 - **Licence:** OSM is ODbL, so the places file becomes a derived database under the ODbL, as `foods.db` already is ([FOOD_DATA.md](FOOD_DATA.md)). OSM also adds `diet:vegetarian` and `diet:vegan` tags for the Vegetarian filter.
 - **Unknown hours:** a place without OSM hours shows none, and the *Open now* filter leaves it out.
 

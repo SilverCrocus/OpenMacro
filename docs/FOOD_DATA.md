@@ -46,17 +46,23 @@ The **Eat out** tab (and search) has the menus of Australian fast-food chains. T
 
 ## Places to eat (`places.db`)
 
-Eat out near me searches a second SQLite file, `places.db`: Australia's places to eat from [Overture Maps](https://docs.overturemaps.org/guides/places/) (CDLA-Permissive-2.0; credit "Overture Maps Foundation"). It's built in two steps, and isn't committed to git either:
+Eat out near me searches a second SQLite file, `places.db`: Australia's places to eat from [Overture Maps](https://docs.overturemaps.org/guides/places/) (CDLA-Permissive-2.0; credit "Overture Maps Foundation"), with opening hours and vegetarian tags from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL; credit "© OpenStreetMap contributors"). It isn't committed to git either:
 
 ```bash
 pip install duckdb
 python3 scripts/places/extract-overture.py 2026-11-18.0
+curl -L -o data/raw/places/australia-latest.osm.pbf \
+    https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
+python3 scripts/places/extract-osm.py data/raw/places/australia-latest.osm.pbf
 cargo run --release -p openmacro-foods --features import --bin build-places-db -- \
-    data/raw/places/overture-au.csv data/places.db --release 2026-11-18.0
+    data/raw/places/overture-au.csv data/places.db --release 2026-11-18.0 \
+    --osm data/raw/places/osm-au.csv
 cp data/places.db crates/openmacro-app/assets/places.db
 ```
 
-The extract reads only Australia's part of Overture's files from their public bucket and takes about a minute. Then build the app with `--features bundled-places` (the Android and iOS scripts add it when the file is there). What's kept, how places get their kind and how chain branches are matched are in [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md) and `crates/openmacro-foods/src/import/places.rs`.
+- **Overture:** the extract reads only Australia's part of Overture's files from their public bucket and takes about a minute.
+- **OpenStreetMap:** Geofabrik's Australia extract is about 1 GB; reading its food places takes seconds. `--osm` is optional: without it, places have no hours.
+- **Licence:** with OpenStreetMap's hours in it, `places.db` is a derived database under the ODbL, as `foods.db` is. The app credits both sources under **More → Food database**, and the build steps above recreate it. Then build the app with `--features bundled-places` (the Android and iOS scripts add it when the file is there). What's kept, how places get their kind and how chain branches are matched are in [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md) and `crates/openmacro-foods/src/import/places.rs`.
 
 ## Building `foods.db`
 

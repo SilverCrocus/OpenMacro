@@ -1253,3 +1253,27 @@ a.button:active { transform: scale(0.97); }
 #near-map .maplibregl-ctrl-attrib { background: var(--surface); color: var(--muted); }
 #near-map .maplibregl-ctrl-attrib a { color: var(--muted); }
 #near-map .maplibregl-ctrl-attrib-button { background-color: var(--surface-3); }
+
+/* Near me's search and chips. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.near-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 0 14px;
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+.near-search input { flex: 1; min-width: 0; border: none; background: transparent; padding: 10px 0; }
+.near-search input:focus { outline: none; }
+.near-chips { margin-bottom: 10px; }
+.place-hours { margin-top: -8px; }

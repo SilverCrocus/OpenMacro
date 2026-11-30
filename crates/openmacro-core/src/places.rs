@@ -20,6 +20,10 @@ pub struct Place {
     pub chain: Option<String>,
     pub suburb: Option<String>,
     pub website: Option<String>,
+    /// Opening hours in OpenStreetMap's syntax, when known (see [`crate::hours`]).
+    pub hours: Option<String>,
+    /// A vegetarian or vegan place, or one tagged as having vegetarian food.
+    pub vegetarian: bool,
 }
 
 /// A place and how far away it is, in a straight line.
@@ -137,6 +141,8 @@ mod tests {
             chain: None,
             suburb: None,
             website: None,
+            hours: None,
+            vegetarian: false,
         }
     }
 

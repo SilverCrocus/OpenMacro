@@ -311,6 +311,8 @@ pub fn read(csv_path: &Path) -> Result<(Vec<PlaceRecord>, usize)> {
                     chain: chain.map(str::to_string),
                     suburb: optional(locality_col),
                     website: optional(website_col),
+                    hours: None,
+                    vegetarian: false,
                 },
                 state: state(text(region_col)),
                 postcode: postcode(text(postcode_col)),
@@ -346,6 +348,111 @@ fn dedupe(mut rows: Vec<Row>) -> Vec<PlaceRecord> {
         out.push(row.record);
     }
     out
+}
+
+/// Two places with matching names closer than this are the same place in
+/// Overture and OpenStreetMap.
+pub const OSM_MATCH_M: f64 = 150.0;
+
+/// A place's opening hours and diet tags from OpenStreetMap, as
+/// `scripts/places/extract-osm.py` writes them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OsmPlace {
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub hours: Option<String>,
+    pub vegetarian: bool,
+}
+
+/// Reads the OpenStreetMap CSV. Hours this app can't read are dropped, so
+/// they show as unknown rather than wrong.
+pub fn read_osm(csv_path: &Path) -> Result<Vec<OsmPlace>> {
+    let mut reader = csv::Reader::from_path(csv_path)?;
+    let headers = reader.headers()?.clone();
+    let col = |name: &str| -> Result<usize> {
+        headers
+            .iter()
+            .position(|h| h == name)
+            .ok_or_else(|| format!("no {name} column in {}", csv_path.display()).into())
+    };
+    let (name, lat, lon) = (col("name")?, col("lat")?, col("lon")?);
+    let (hours, vegetarian, vegan) = (
+        col("opening_hours")?,
+        col("diet_vegetarian")?,
+        col("diet_vegan")?,
+    );
+    let mut out = Vec::new();
+    for result in reader.records() {
+        let r = result?;
+        let text = |i: usize| r.get(i).map(str::trim).unwrap_or_default();
+        let (Ok(lat), Ok(lon)) = (text(lat).parse(), text(lon).parse()) else {
+            continue;
+        };
+        let hours = Some(text(hours).to_string())
+            .filter(|h| openmacro_core::hours::Hours::parse(h).is_some());
+        let diet = |i: usize| matches!(text(i), "yes" | "only");
+        out.push(OsmPlace {
+            name: text(name).to_string(),
+            lat,
+            lon,
+            hours,
+            vegetarian: diet(vegetarian) || diet(vegan),
+        });
+    }
+    Ok(out)
+}
+
+/// Whether two names are the same place's: equal once normalised, or one is
+/// the other with more words after it ("Grill'd Melbourne Central" and
+/// "Grill'd").
+fn same_name(a: &str, b: &str) -> bool {
+    let (a, b) = (normalise(a), normalise(b));
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    let (short, long) = if a.len() <= b.len() {
+        (&a, &b)
+    } else {
+        (&b, &a)
+    };
+    long == short || long.starts_with(&format!("{short} "))
+}
+
+/// Gives each place the hours and diet tags of the nearest OpenStreetMap
+/// place with a matching name within [`OSM_MATCH_M`]. Vegetarian and vegan
+/// kinds count as vegetarian too. Returns how many places got hours.
+pub fn join_osm(records: &mut [PlaceRecord], osm: &[OsmPlace]) -> usize {
+    // A grid of about 550 m cells, so each place only looks at its own
+    // cell and the ones around it.
+    let cell = |lat: f64, lon: f64| ((lat * 200.0).floor() as i64, (lon * 200.0).floor() as i64);
+    let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+    for (i, o) in osm.iter().enumerate() {
+        grid.entry(cell(o.lat, o.lon)).or_default().push(i);
+    }
+    let mut with_hours = 0;
+    for record in records.iter_mut() {
+        let p = &mut record.place;
+        if matches!(p.kind.as_str(), "Vegetarian" | "Vegan") {
+            p.vegetarian = true;
+        }
+        let (cy, cx) = cell(p.lat, p.lon);
+        let nearest = (cy - 1..=cy + 1)
+            .flat_map(|y| (cx - 1..=cx + 1).map(move |x| (y, x)))
+            .filter_map(|c| grid.get(&c))
+            .flatten()
+            .map(|&i| (&osm[i], distance_m(p.lat, p.lon, osm[i].lat, osm[i].lon)))
+            .filter(|(o, d)| *d <= OSM_MATCH_M && same_name(&p.name, &o.name))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((o, _)) = nearest {
+            p.vegetarian |= o.vegetarian;
+            if o.hours.is_some() {
+                p.hours = o.hours.clone();
+                with_hours += 1;
+            }
+        }
+    }
+    with_hours
 }
 
 #[cfg(test)]
@@ -415,6 +522,65 @@ mod tests {
         assert_eq!(chain("Domino's").map(|(_, _, kind)| *kind), Some("Pizza"));
     }
 
+    fn record(name: &str, lat: f64, kind: &str) -> PlaceRecord {
+        PlaceRecord {
+            place: Place {
+                id: 0,
+                name: name.into(),
+                lat,
+                lon: 144.96,
+                kind: kind.into(),
+                chain: None,
+                suburb: None,
+                website: None,
+                hours: None,
+                vegetarian: false,
+            },
+            state: None,
+            postcode: None,
+        }
+    }
+
+    fn osm(name: &str, lat: f64, hours: &str, vegetarian: bool) -> OsmPlace {
+        OsmPlace {
+            name: name.into(),
+            lat,
+            lon: 144.96,
+            hours: Some(hours.into()),
+            vegetarian,
+        }
+    }
+
+    #[test]
+    fn osm_hours_join_by_name_and_distance() {
+        let mut records = vec![
+            record("Grill'd Melbourne Central", -37.8100, "Burgers"),
+            record("Little Odessa", -37.8000, "Eastern European"),
+            record("Gong De Lin", -37.8200, "Vegetarian"),
+            record("Faraway Cafe", -37.7000, "Café"),
+        ];
+        let tags = [
+            // About 33 m away, and the name is the start of the other.
+            osm("Grill'd", -37.8103, "Mo-Su 11:00-22:00", false),
+            // Same name, 1.1 km away: another branch, not this one.
+            osm("Grill'd", -37.8200, "Mo-Su 10:00-21:00", false),
+            osm("Little Odessa", -37.8001, "Tu-Su 17:00-23:00", true),
+            // A different place at the same spot.
+            osm("Faraway Bar", -37.7000, "Mo-Su 16:00-01:00", false),
+        ];
+        let with_hours = join_osm(&mut records, &tags);
+        assert_eq!(with_hours, 2);
+        assert_eq!(records[0].place.hours.as_deref(), Some("Mo-Su 11:00-22:00"));
+        assert!(!records[0].place.vegetarian);
+        assert!(records[1].place.vegetarian, "tagged diet:vegetarian");
+        assert!(records[2].place.vegetarian, "a vegetarian restaurant");
+        assert_eq!(records[2].place.hours, None);
+        assert_eq!(records[3].place.hours, None);
+        assert!(same_name("McDonald's", "McDonalds"));
+        assert!(!same_name("Grill", "Grill'd"));
+        assert!(!same_name("", "Grill'd"));
+    }
+
     #[test]
     fn states_and_postcodes_tidy() {
         assert_eq!(state("AU-NSW").as_deref(), Some("NSW"));
@@ -440,6 +606,8 @@ mod tests {
                     chain: chain.map(Into::into),
                     suburb: None,
                     website: None,
+                    hours: None,
+                    vegetarian: false,
                 },
                 state: None,
                 postcode: None,
