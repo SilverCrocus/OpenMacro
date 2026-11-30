@@ -156,7 +156,7 @@ pub fn UpdateCheck() -> Element {
         UpdateState::Idle => None,
     };
     rsx! {
-        p { "OpenMacro {updater::CURRENT_VERSION} · MIT licensed" }
+        p { "OpenMacro {updater::CURRENT_VERSION}" }
         if cfg!(target_os = "android") {
             div { class: "button-row",
                 button { onclick: move |_| check_for_update(state), "Check for updates" }
