@@ -215,12 +215,21 @@ impl PlacesDbWriter {
     /// Groups the suburbs, adds the indexes and `meta`, and compacts the file.
     pub fn finish(self, meta: &[(&str, &str)]) -> Result<Connection> {
         let conn = self.conn;
-        // A suburb's centre is the average of its places. Postcodes split
-        // suburbs that share a name across states.
+        // One row per suburb name and state, at the postcode with the most
+        // places: sources often give a city's name ("Melbourne") to places
+        // in its suburbs, under their own postcodes. The centre is the
+        // average of that postcode's places; `places` counts them all. A
+        // suburb without a state goes when one with the name has a state.
         conn.execute_batch(
             "INSERT INTO suburb (name, state, postcode, lat, lon, places)
-             SELECT suburb, state, postcode, avg(lat), avg(lon), count(*)
-             FROM place_area GROUP BY suburb, state, postcode;
+             SELECT suburb, state, postcode, lat, lon, total FROM (
+                 SELECT suburb, state, postcode, avg(lat) AS lat, avg(lon) AS lon,
+                        sum(count(*)) OVER (PARTITION BY suburb, state) AS total,
+                        row_number() OVER (PARTITION BY suburb, state ORDER BY count(*) DESC) AS n
+                 FROM place_area GROUP BY suburb, state, postcode)
+             WHERE n = 1;
+             DELETE FROM suburb WHERE state IS NULL
+                 AND name IN (SELECT name FROM suburb WHERE state IS NOT NULL);
              DROP TABLE place_area;
              CREATE INDEX place_lat_lon ON place (lat, lon);
              CREATE INDEX suburb_name ON suburb (name COLLATE NOCASE);",

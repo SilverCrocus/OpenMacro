@@ -3,10 +3,12 @@
 //!
 //! - **Kinds:** each place gets one of our own kinds ("Burgers", "Café",
 //!   "Poke & bowls") from its Overture category.
-//! - **Chains:** a place is a branch of one of our chains when its brand's
-//!   Wikidata id or its brand or place name matches the chain. Most
-//!   Australian branches have no Wikidata id in Overture, so names do most
-//!   of the work.
+//! - **Chains:** a place is a branch of one of our chains when its own name
+//!   has the chain's name in it. Overture's brand field is left alone: it's
+//!   missing from most Australian branches, and sometimes names another
+//!   business. A branch shows as its chain's kind.
+//! - **Suburbs and states:** states become "NSW", "VIC" and so on, and
+//!   postcodes four digits.
 //! - **Left out:** places marked closed, places below [`MIN_CONFIDENCE`],
 //!   bars, wineries and other drinks-only venues (pubs stay, as most serve
 //!   meals), and shops that only sell sweets.
@@ -34,22 +36,22 @@ pub const SAME_PLACE_M: f64 = 75.0;
 pub const SAME_BRANCH_M: f64 = 150.0;
 
 /// Our chains, by the id of their file in `crates/openmacro-app/data/chains`:
-/// the names a branch goes by (as [`normalise`]d, matched at the start of the
-/// brand or place name) and the brand's Wikidata ids.
-pub const CHAINS: &[(&str, &[&str], &[&str])] = &[
-    ("dominos", &["dominos"], &["Q839466"]),
-    ("grilld", &["grilld"], &["Q18165852"]),
-    ("guzman-y-gomez", &["guzman y gomez", "gyg"], &["Q23019759"]),
-    ("hungry-jacks", &["hungry jacks"], &["Q3036373"]),
-    ("kfc", &["kfc", "kentucky fried chicken"], &["Q524757"]),
-    ("mcdonalds", &["mcdonalds", "maccas"], &["Q38076"]),
-    ("nandos", &["nandos"], &["Q3472954"]),
-    ("oporto", &["oporto"], &["Q4412342"]),
-    ("pizza-hut", &["pizza hut"], &["Q191615"]),
-    ("red-rooster", &["red rooster"], &["Q376466"]),
-    ("schnitz", &["schnitz"], &["Q48792277"]),
-    ("subway", &["subway"], &["Q244457"]),
-    ("zambrero", &["zambrero"], &["Q18636431"]),
+/// the names a branch goes by (as [`normalise`]d, found as whole words in
+/// the place's name) and the kind its branches show as.
+pub const CHAINS: &[(&str, &[&str], &str)] = &[
+    ("dominos", &["dominos"], "Pizza"),
+    ("grilld", &["grilld"], "Burgers"),
+    ("guzman-y-gomez", &["guzman y gomez", "gyg"], "Mexican"),
+    ("hungry-jacks", &["hungry jacks"], "Burgers"),
+    ("kfc", &["kfc", "kentucky fried chicken"], "Chicken"),
+    ("mcdonalds", &["mcdonalds", "maccas"], "Burgers"),
+    ("nandos", &["nandos"], "Chicken"),
+    ("oporto", &["oporto"], "Chicken"),
+    ("pizza-hut", &["pizza hut"], "Pizza"),
+    ("red-rooster", &["red rooster"], "Chicken"),
+    ("schnitz", &["schnitz"], "Schnitzel"),
+    ("subway", &["subway"], "Sandwiches"),
+    ("zambrero", &["zambrero"], "Mexican"),
 ];
 
 /// Overture categories that get a kind other than their name in title case.
@@ -171,7 +173,7 @@ pub fn normalise(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     let mut space = false;
     for c in name.chars() {
-        if c == '\'' || c == '’' {
+        if matches!(c, '\'' | '’' | '‘' | '`' | '´') {
             continue;
         }
         if c.is_alphanumeric() {
@@ -187,21 +189,42 @@ pub fn normalise(name: &str) -> String {
     out
 }
 
-/// The chain a place is a branch of, if any.
-pub fn chain(wikidata: &str, brand: &str, name: &str) -> Option<&'static str> {
-    let names = [normalise(brand), normalise(name)];
+/// The chain a place is a branch of, if any. Only the place's own name
+/// counts: Overture sometimes gives a place another business's brand.
+pub fn chain(name: &str) -> Option<&'static (&'static str, &'static [&'static str], &'static str)> {
+    let name = format!(" {} ", normalise(name));
     CHAINS
         .iter()
-        .find(|(_, aliases, ids)| {
-            (!wikidata.is_empty() && ids.contains(&wikidata))
-                || names.iter().any(|n| {
-                    aliases.iter().any(|a| {
-                        n.strip_prefix(a)
-                            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
-                    })
-                })
-        })
-        .map(|(id, _, _)| *id)
+        .find(|(_, aliases, _)| aliases.iter().any(|a| name.contains(&format!(" {a} "))))
+}
+
+/// "AU-NSW", "NSW" or "New South Wales" → "NSW".
+pub fn state(region: &str) -> Option<String> {
+    let r = region.trim().trim_start_matches("AU-").to_uppercase();
+    let code = match r.as_str() {
+        "NEW SOUTH WALES" => "NSW",
+        "VICTORIA" => "VIC",
+        "QUEENSLAND" => "QLD",
+        "WESTERN AUSTRALIA" => "WA",
+        "SOUTH AUSTRALIA" => "SA",
+        "TASMANIA" => "TAS",
+        "AUSTRALIAN CAPITAL TERRITORY" => "ACT",
+        "NORTHERN TERRITORY" => "NT",
+        other => other,
+    };
+    matches!(
+        code,
+        "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT"
+    )
+    .then(|| code.to_string())
+}
+
+/// A four-digit postcode, from "3000" or "03000"; anything else is dropped.
+pub fn postcode(text: &str) -> Option<String> {
+    let digits = text.trim().trim_start_matches('0');
+    let padded = format!("{digits:0>4}");
+    (padded.len() == 4 && padded.chars().all(|c| c.is_ascii_digit()) && padded != "0000")
+        .then_some(padded)
 }
 
 /// A row read from the CSV, before duplicates are dropped.
@@ -223,27 +246,23 @@ pub fn read(csv_path: &Path) -> Result<(Vec<PlaceRecord>, usize)> {
             .ok_or_else(|| format!("no {name} column in {}", csv_path.display()).into())
     };
     let [
-        name,
-        lat,
-        lon,
-        category,
-        hierarchy,
-        wikidata,
-        brand,
-        confidence,
-        status,
-        website,
-        locality,
-        postcode,
-        region,
+        name_col,
+        lat_col,
+        lon_col,
+        category_col,
+        hierarchy_col,
+        confidence_col,
+        status_col,
+        website_col,
+        locality_col,
+        postcode_col,
+        region_col,
     ] = [
         "name",
         "lat",
         "lon",
         "category",
         "hierarchy",
-        "brand_wikidata",
-        "brand_name",
         "confidence",
         "operating_status",
         "website",
@@ -252,9 +271,10 @@ pub fn read(csv_path: &Path) -> Result<(Vec<PlaceRecord>, usize)> {
         "region",
     ]
     .map(col);
-    let (name, lat, lon, category, hierarchy) = (name?, lat?, lon?, category?, hierarchy?);
-    let (wikidata, brand, confidence, status) = (wikidata?, brand?, confidence?, status?);
-    let (website, locality, postcode, region) = (website?, locality?, postcode?, region?);
+    let (name_col, lat_col, lon_col) = (name_col?, lat_col?, lon_col?);
+    let (category_col, hierarchy_col) = (category_col?, hierarchy_col?);
+    let (confidence_col, status_col, website_col) = (confidence_col?, status_col?, website_col?);
+    let (locality_col, postcode_col, region_col) = (locality_col?, postcode_col?, region_col?);
 
     let mut rows = Vec::new();
     let mut read = 0;
@@ -263,33 +283,36 @@ pub fn read(csv_path: &Path) -> Result<(Vec<PlaceRecord>, usize)> {
         read += 1;
         let text = |i: usize| r.get(i).map(str::trim).unwrap_or_default();
         let optional = |i: usize| Some(text(i).to_string()).filter(|s| !s.is_empty());
-        let conf: f64 = text(confidence).parse().unwrap_or(0.0);
-        let open = matches!(text(status), "" | "open");
-        let (Ok(lat), Ok(lon)) = (text(lat).parse::<f64>(), text(lon).parse::<f64>()) else {
+        let conf: f64 = text(confidence_col).parse().unwrap_or(0.0);
+        let open = matches!(text(status_col), "" | "open");
+        let (Ok(lat), Ok(lon)) = (text(lat_col).parse::<f64>(), text(lon_col).parse::<f64>())
+        else {
             continue;
         };
-        if !open || conf < MIN_CONFIDENCE || text(name).is_empty() {
+        if !open || conf < MIN_CONFIDENCE || text(name_col).is_empty() {
             continue;
         }
-        let Some(kind) = kind(text(category), text(hierarchy)) else {
+        let Some(kind) = kind(text(category_col), text(hierarchy_col)) else {
             continue;
         };
-        let chain = chain(text(wikidata), text(brand), text(name));
-        let key = chain.map_or_else(|| normalise(text(name)), |c| format!("chain:{c}"));
+        let branch = chain(text(name_col));
+        let chain = branch.map(|(id, _, _)| *id);
+        let kind = branch.map_or(kind, |(_, _, kind)| (*kind).to_string());
+        let key = chain.map_or_else(|| normalise(text(name_col)), |c| format!("chain:{c}"));
         rows.push(Row {
             record: PlaceRecord {
                 place: Place {
                     id: 0,
-                    name: text(name).to_string(),
+                    name: text(name_col).to_string(),
                     lat,
                     lon,
                     kind,
                     chain: chain.map(str::to_string),
-                    suburb: optional(locality),
-                    website: optional(website),
+                    suburb: optional(locality_col),
+                    website: optional(website_col),
                 },
-                state: optional(region),
-                postcode: optional(postcode),
+                state: state(text(region_col)),
+                postcode: postcode(text(postcode_col)),
             },
             confidence: conf,
             key,
@@ -375,19 +398,33 @@ mod tests {
     }
 
     #[test]
-    fn chains_match_on_ids_and_names() {
-        assert_eq!(chain("Q38076", "", "Some Store"), Some("mcdonalds"));
-        assert_eq!(chain("", "Domino's Pizza", ""), Some("dominos"));
-        assert_eq!(
-            chain("", "", "Guzman y Gomez - Newtown"),
-            Some("guzman-y-gomez")
-        );
-        assert_eq!(chain("", "", "GYG Bondi"), Some("guzman-y-gomez"));
-        assert_eq!(chain("", "Oporto Café", ""), Some("oporto"));
-        // Whole words only.
-        assert_eq!(chain("", "", "Subwayz Juice"), None);
-        assert_eq!(chain("", "", "Nando Glasgow"), None);
-        assert_eq!(chain("", "", "Harbour Poke"), None);
+    fn chains_match_on_the_place_name() {
+        let id = |name: &str| chain(name).map(|(id, _, _)| *id);
+        assert_eq!(id("McDonald's"), Some("mcdonalds"));
+        assert_eq!(id("Domino's Pizza Lonsdale St."), Some("dominos"));
+        assert_eq!(id("Guzman y Gomez - Newtown"), Some("guzman-y-gomez"));
+        assert_eq!(id("GYG Bondi"), Some("guzman-y-gomez"));
+        assert_eq!(id("Oporto Café"), Some("oporto"));
+        assert_eq!(id("Hungry Jack`s"), Some("hungry-jacks"));
+        assert_eq!(id("Melbourne Central Grill'd"), Some("grilld"));
+        // Whole words only, and never from a brand the name doesn't carry.
+        assert_eq!(id("Subwayz Juice"), None);
+        assert_eq!(id("Nando Glasgow"), None);
+        assert_eq!(id("Pizza Wine & Love"), None);
+        assert_eq!(chain("Domino's").map(|(_, _, kind)| *kind), Some("Pizza"));
+    }
+
+    #[test]
+    fn states_and_postcodes_tidy() {
+        assert_eq!(state("AU-NSW").as_deref(), Some("NSW"));
+        assert_eq!(state("Victoria").as_deref(), Some("VIC"));
+        assert_eq!(state("vic").as_deref(), Some("VIC"));
+        assert_eq!(state("Auckland"), None);
+        assert_eq!(postcode("03045").as_deref(), Some("3045"));
+        assert_eq!(postcode("800").as_deref(), Some("0800"));
+        assert_eq!(postcode("3000").as_deref(), Some("3000"));
+        assert_eq!(postcode("VIC 3000"), None);
+        assert_eq!(postcode(""), None);
     }
 
     fn row(name: &str, chain: Option<&str>, lat: f64, confidence: f64) -> Row {
