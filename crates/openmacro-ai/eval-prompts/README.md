@@ -9,4 +9,5 @@ from it only in how to estimate weights:
 - `anchors.txt`: typical weights as served of common foods.
 - `scale-anchors.txt`: both.
 
-Results are in [docs/AI_PHOTO_EVAL.md](../../../docs/AI_PHOTO_EVAL.md).
+None of them did better than the app's prompt; the results are in
+[docs/AI_PHOTO_EVAL.md](../../../docs/AI_PHOTO_EVAL.md#portion-prompts).

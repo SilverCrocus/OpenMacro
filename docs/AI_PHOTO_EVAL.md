@@ -41,7 +41,7 @@ benchmarks, which lag a model generation behind.
     per user per month at three photos a day. Gemini costs are what
     OpenRouter billed; Claude costs are tokens at Anthropic's list price.
 
-The whole comparison cost about $12.
+The whole comparison cost about $13.
 
 ## Results
 
@@ -141,6 +141,39 @@ A tighter energy check (1.25 times) brought the database within a
 kilocalorie of the models but matched about a sixth fewer items; no
 setting made it more accurate than the models' own estimates.
 
+### Portion prompts
+
+Weights are the biggest source of error, so we tried three prompts that
+change only how the app's prompt asks for weights (they are in
+`crates/openmacro-ai/eval-prompts`):
+
+- **scale:** work out the scale first from the usual sizes of plates,
+  bowls and cutlery (a dinner plate is about 26 cm across), then judge
+  how much of the plate each food covers and how high it is piled.
+- **anchors:** typical weights as served, such as about 170 g for a cup
+  of cooked rice and 150 g for a cooked chicken breast.
+- **scale-anchors:** both.
+
+On the tune half, compared photo by photo with the app's prompt
+(negative means more accurate):
+
+| Prompt | Gemini 3.1 Flash Lite | Claude Haiku 5.5 |
+|---|---|---|
+| scale | +3.0 ± 6.0 kcal | −0.8 ± 7.4 kcal |
+| anchors | +0.5 ± 6.4 kcal | +2.2 ± 6.7 kcal |
+| scale-anchors | +3.1 ± 6.6 kcal | −1.4 ± 6.6 kcal |
+
+None helped. The scale prompt brought Haiku's overestimate of weight down
+from 17% to 13%, but not its calorie error. As no prompt was better,
+Gemini 4 Carbon wasn't tried with them, and the holdout half was left
+for a future candidate.
+
+**Asking several times** and taking the median, using these saved
+answers, didn't help much either: 2 kcal better for Flash Lite (median
+of 2 answers, ±4) and 4 kcal for Haiku (median of 4, ±4), at two to four
+times the cost. The median of Gemini 4 Carbon, Gemini 3.8 Flash and Flash
+Lite was 4 kcal *less* accurate than Carbon alone.
+
 ### Earlier comparison (October 2026)
 
 100 evenly spaced photos from the same test split, every model through
@@ -193,7 +226,11 @@ mixture.
   calories more accurate: the matching is now right, but the weights
   still come from the model.
 - **Portions are still the main source of error.** Every model is 19% or
-  more off on weight for the median dish.
+  more off on weight for the median dish. Prompts about scale and typical
+  weights didn't help, and nor did asking several times: a model misjudges
+  the same plates each time (see [Portion prompts](#portion-prompts)).
+  What the person adds, such as "about 200 g of rice", is the way to
+  better weights.
 - **Cost is small for every model.** At three photos a day, Gemini 3.1
   Flash Lite costs about 6 cents a month and Gemini 4 Carbon about
   84 cents.
@@ -216,7 +253,9 @@ mixture.
 - **Keep the model a setting,** because new models arrive every few months.
 - **Use a database food for an item when the matcher finds one,** for its
   vitamins and minerals, and the model's own estimate otherwise.
-- **Let the user adjust weights** before logging.
+- **Let the user adjust weights** before logging, and invite them to add
+  amounts they know, such as "about 200 g of rice": no prompt change or
+  repeated asking improved the models' own weights.
 
 ## Rerunning
 
