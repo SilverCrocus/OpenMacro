@@ -28,8 +28,10 @@ pub struct NearMe {
     pub origin: Option<Origin>,
     /// The place being looked at.
     pub place: Option<Nearby>,
-    /// Only places whose menu we have the nutrition of.
-    pub only_nutrition: bool,
+    /// The filter chips that are on.
+    pub filters: Vec<crate::near_filter::Filter>,
+    /// What's typed in the search box.
+    pub query: String,
 }
 
 pub static NEAR_ME: GlobalSignal<NearMe> = Signal::global(NearMe::default);
@@ -485,9 +487,26 @@ fn samples() -> Vec<Place> {
             chain: chain.map(Into::into),
             suburb: Some("Melbourne".into()),
             website: None,
+            hours: SAMPLE_HOURS
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, h)| h.to_string()),
+            vegetarian: kind == "Vegetarian" || name == "Zambrero",
         })
         .collect()
 }
+
+/// The samples' opening hours, as OpenStreetMap had them in December 2026.
+const SAMPLE_HOURS: &[(&str, &str)] = &[
+    (
+        "Schnitz Melbourne Central",
+        "Mo-Th 10:00-20:00; Fr 10:00-19:00; Sa 10:00-20:00; Su 10:00-19:00",
+    ),
+    ("Hungry Jack's", "24/7"),
+    ("Subway", "Mo-Su 08:00-22:00"),
+    ("Zambrero", "Su-Th 11:00-22:00; Fr,Sa 11:00-23:00"),
+    ("Bowls Baby", "Mo-Fr 09:00-15:00; Sa-Su closed; PH closed"),
+];
 
 #[cfg(test)]
 mod tests {
@@ -507,6 +526,14 @@ mod tests {
         }
         assert_eq!(suburbs(None, "fitz", 5)[0].label(), "Fitzroy VIC 3065");
         assert!(suburbs(None, " ", 5).is_empty());
+        // Every sample's hours can be read.
+        for (name, hours) in SAMPLE_HOURS {
+            assert!(SAMPLES.iter().any(|s| s.0 == *name), "{name}");
+            assert!(
+                openmacro_core::hours::Hours::parse(hours).is_some(),
+                "{hours}"
+            );
+        }
     }
 
     #[test]

@@ -1,11 +1,39 @@
 # Eat out near me
 
-**Status:** phase 1 (the list) built in December 2026, on Android and iOS; the map, more menus and Snap the menu are still to do. Australia only.
+**Status:** phases 1 (the list) and 2 (the map, filters, search and opening hours) built in December 2026, on Android and iOS; more menus and Snap the menu are still to do. Australia only.
 
-## What's built (phase 1)
+## What's built
+
+### Phase 2: the map
+
+- **Where:** above the list, about a third of the screen tall, rather than a full-height map with a sheet over it; the list scrolls beneath it.
+- **Library:** MapLibre GL JS 6.20.0, bundled unchanged in `crates/openmacro-app/assets/maplibre` (BSD-3-Clause; see its README for the source and checksum). `components/near_map.rs` loads it as a module, with its worker set by `setWorkerUrl`. It works in the iOS and Android web views and the web preview.
+- **Tiles:** OpenFreeMap's `dark` style for the dark theme and `positron` for the light theme (*System* follows the phone), with no key. The map follows a theme change.
+- **Pins:** drawn by MapLibre as layers, so labels that would overlap are hidden rather than piled up; the nearest place wins, and zooming in shows the rest.
+  - **Chain branches:** an accent-coloured dot with a pill showing the chain and its best pick's energy ("Grill'd · 698").
+  - **Other places:** grey dots.
+  - **You:** a blue dot, when looking from your location.
+- **Taps:** a tap opens the nearest pin within reach of a finger: a chain branch opens its menu, other places their details, as the list does.
+- **Buttons over the map:** *Show all* fits every place in the list back into view. Looking from your location, *Centre on me* reads it again and looks from there.
+- **Heading:** "For your 1548 kcal and 93 g protein left today", or, past the day's calories, that picks are the lightest.
+- **Rows:** a chain branch's best pick shows its energy and macros ("Fits your day: HotBird, 402 kcal · 38P 12F 30C").
+- **Filter chips:** they combine, and the map shows the same places as the list.
+  - *Has nutrition:* branches of chains with menus.
+  - *High protein:* the best pick gets at least 25% of its energy from protein.
+  - *Open now:* hours are known and say so. Places with unknown hours are left out. The chip shows only where at least a quarter of the places nearby have known hours, as the plan says to hide it until it's useful. OpenStreetMap has hours for 6–12% of places in each capital (December 2026), so it's hidden there for now; the hours still show on each place.
+  - *Bowls & salads:* salad, poke, açaí and health-food places, and chains whose menu has a bowls and salads section. Juice bars aren't included, though the plan listed them.
+  - *Vegetarian:* vegetarian and vegan places, and ones OpenStreetMap tags as having vegetarian food.
+- **Search:** a box above the chips finds places by name or kind, and chain branches by a dish on their menu, which then shows instead of the best pick ("Has HotBird, 698 kcal"). Case, accents and apostrophes don't matter, so "grilld" finds Grill'd and "cafe" finds cafés. A chain's name and a dish can be searched together ("grilld hotbird"). The rules are in `near_filter.rs`.
+- **Opening hours:** each place with known hours says "Open until 9:30 pm", "Closed · opens 7 am tomorrow" or "Open 24 hours", in the list and on its page. They come from OpenStreetMap (see [Opening hours from OpenStreetMap](#opening-hours-from-openstreetmap)); `openmacro-core/src/hours.rs` reads OSM's common forms (day ranges, several times a day, past midnight, "24/7", "off") and shows nothing for the rest. A range past midnight longer than 20 hours ("19:00-16:00") is taken as a typo and shows nothing too.
+- **Tested (filters, search and hours):** in the web preview, on the iOS 27.2 Simulator in Melbourne and on an Android 15 emulator in Brisbane, at 1 am: *Open now* left only the places open then ("Supper Inn · Open until 2:30 am", 24-hour McDonald's), dish search found Grill'd by "hotbird", and closed places showed when they open. On Android, adb's instant typing dropped letters in this search box and in the food search alike; typed a letter at a time, nothing was lost.
+- **Credit:** MapLibre's compact credit ("OpenFreeMap © OpenMapTiles Data from OpenStreetMap"), shown when the map opens, then folded to its (i) button after the first move or 6 seconds.
+- **Offline or no WebGL:** a line under the map says so, and the list still works.
+- **Tested:** in the web preview (Melbourne sample places, dark and light), on the iOS 27.2 Simulator in Sydney, and on an Android 15 emulator in Brisbane: pins, label collisions, pinch-zoom, show all, tapping a chain pin into its menu and a dot into a place's details, and the map redrawing after going back.
+
+### Phase 1: the list
 
 - **Where:** the logging sheet's Eat out tab has *Chains* and *Near me* at the top, rather than a separate full-screen page; the page gets its own space when the map comes.
-- **Location ask:** *Use my location* or *Or choose a suburb*, with the privacy line. There's no map, so nothing loads from the internet.
+- **Location ask:** *Use my location* or *Or choose a suburb*, with the privacy line: places are looked up on the phone, and only the map's pictures load from the internet.
 - **The list:** places nearest first, out to 2, 5 or 10 km. Each shows its kind and distance. A branch of one of the 13 chains with menus shows its best pick for the day ("Fits your day: HotBird, 1680 kJ"); other places say "No nutrition published". A *Has nutrition* chip shows only the chain branches.
 - **A chain branch** opens that chain's menu as usual, with the branch's distance, walking time, *Directions* and *Website* above it. *Directions* opens Apple Maps on iPhone and Google Maps elsewhere.
 - **Other places** show the same details and how to log a meal there. Cuisine tips aren't written yet.
@@ -15,8 +43,18 @@
 - **Data:** `places.db` as described below, built from Overture's 2026-11-18.0 release: 116,760 places, 7,653 of them branches of the 13 chains, in 13.5 MB (about 7.5 MB compressed in the app). Builds without it, and the web preview, search 21 sample places around Melbourne Central.
 - **Differences from the plan below:**
   - **Chain matching:** by the place's own name only. Overture's brand field is missing from most Australian branches and sometimes names another business (a pizza restaurant showed as Pizza Hut).
-  - **No opening hours yet:** the OpenStreetMap join isn't built, so there are no hours and no *Open now* filter.
-  - **Filters:** only *Has nutrition* so far.
+  - **Filters:** only *Has nutrition* at first; the rest, search and opening hours came with phase 2.
+
+### Not built, and why
+
+The plan below asked for these. They were left out when the phases were built (December 2026):
+
+| What | Decision | Why |
+|---|---|---|
+| Grey pins labelled when selected | Later, maybe | A tap on a grey pin opens the place, so a label first would only add a tap. If it's wanted, show grey pins' names once the map is zoomed right in. |
+| A map strip on a chain branch's page | Dropped | The user arrives from the map, and *Directions* is on the page. A second map would also mean a second WebGL map running on a phone. |
+| Matching branches by Wikidata brand ID | Dropped | Overture's brand field is missing from most Australian branches and sometimes names another business: it made a pizza place a Pizza Hut. Matching by the place's own name, with two targeted rules, finds the branches. |
+| A dashboard tile | Open question | It's a choice about the app's entry points, not part of this feature. See [Open questions](#open-questions). |
 
 A map and list of places to eat near the user, showing what to order at each one to fit the rest of the day. Chains whose nutrition we have open their Eat out menu. Other places get ordering tips for their kind of food, and the user can photograph the menu so AI suggests what to order.
 
@@ -24,7 +62,7 @@ A map and list of places to eat near the user, showing what to order at each one
 
 - Show places to eat nearby, with the ones whose nutrition we know clearly marked.
 - At each place, suggest what to order for the calories and protein left today.
-- Keep OpenMacro's promises: no account, works without an AI key, and **the user's location never leaves the phone**.
+- Keep OpenMacro's promises: no account, works without an AI key, and **the user's location isn't sent anywhere** (map tiles still show their server the area on screen; see the [privacy summary](#privacy-summary)).
 
 Not in scope: ratings and reviews, ordering or delivery, and places outside Australia.
 
@@ -113,8 +151,9 @@ Leave out bars, pubs and nightclubs unless they're also tagged as restaurants, a
 
 ### Opening hours from OpenStreetMap
 
-- **Source:** OSM's `opening_hours` tag, from Geofabrik's Australia extract. That extract has about 45,000 restaurants, cafés and fast-food places.
-- **Matching:** an OSM place is the same as an Overture place when the normalised names match and they're within 75 m.
+- **Source:** OSM's `opening_hours` tag, from Geofabrik's Australia extract, read by `scripts/places/extract-osm.py`. Of its restaurants, cafés, fast-food places, pubs and bars, 12,779 have a name and hours or a diet tag (December 2026).
+- **Matching:** an OSM place is the same as an Overture place when one's normalised name (lower case, without accents or apostrophes) is the other's or starts it word by word ("Market Lane" and "Market Lane Coffee"), and they're within 150 m (OSM often maps a building's shape, placed at its centre). Only hours the app can read are kept.
+- **Coverage:** 6,398 of the 116,756 places (5.5%) have hours, and 1,382 are vegetarian or vegan, or tagged as having vegetarian food.
 - **Licence:** OSM is ODbL, so the places file becomes a derived database under the ODbL, as `foods.db` already is ([FOOD_DATA.md](FOOD_DATA.md)). OSM also adds `diet:vegetarian` and `diet:vegan` tags for the Vegetarian filter.
 - **Unknown hours:** a place without OSM hours shows none, and the *Open now* filter leaves it out.
 
@@ -282,9 +321,9 @@ The user photographs the menu (up to 3 photos, or a screenshot of the place's on
 
 ## Open questions
 
-- **File size:** how big is the Australian food extract, and do we bundle it or download it?
-- **Data quality:** how good is Overture in Australian suburbs (closed places, duplicates)? Which confidence threshold?
-- **Hours coverage:** how many places get hours from OSM? If too few, hide *Open now* until it's useful.
-- **Map wrapper:** `dioxus-maplibre` or our own small JavaScript bridge?
-- **Location on devices:** check it on Android 8–11 and 12+.
-- **Entry points:** besides the Eat out tab, should there be another way in, such as a dashboard tile?
+- **File size:** answered. `places.db` is 14 MB (about 8 MB compressed), and it's bundled. That's over the 10 MB guide above, so downloading it on first use is still an option if the app gets too big.
+- **Data quality:** partly answered. The build keeps places with confidence of 0.5 or more and merges same-named places within 75 m (150 m for chain branches). How many closed or missing places remain hasn't been measured, for example against chains' own store locators.
+- **Hours coverage:** answered. OSM gives hours for about 5.5% of places (6–12% in the capitals), so *Open now* stays hidden until a quarter of the places nearby have hours.
+- **Map wrapper:** answered. Our own JavaScript bridge over `document::eval` (`components/near_map.rs`).
+- **Location on devices:** still open. It's tested on the iOS Simulator and an Android 15 emulator, not on real phones, nor on Android 8–11.
+- **Entry points:** still open. Besides the Eat out tab, should there be another way in, such as a dashboard tile?

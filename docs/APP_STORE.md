@@ -34,7 +34,8 @@ What's done for the iPhone version, and what's left before it can go to the App 
 - **Updates:** the App Store handles them, so the in-app updater (Android only) doesn't show.
 - **Health:** Health Connect is Android-only and hidden on iOS. Apple Health is still to do (below).
 - **Camera:** barcode scanning and AI photos use the camera through the web view. The permission prompt explains both.
-- **Location:** Eat out near me reads it with Core Location, only when the user taps *Use my location*. `NSLocationWhenInUseUsageDescription` explains it. It's used on the phone and never sent anywhere, so the App Privacy answers stay "Data Not Collected" for location.
+- **Location:** Eat out near me reads it with Core Location, only when the user taps *Use my location*. `NSLocationWhenInUseUsageDescription` explains it. It's used on the phone and never sent anywhere.
+- **Map tiles:** the map loads its pictures from OpenFreeMap (tiles.openfreemap.org), so that server sees which area is on screen, as with any online map. No position or identifier is sent. Check Apple's definition of "collected" before answering App Privacy for location; the answer is likely still "Data Not Collected", as the requests are only served in real time.
 - **Export compliance:** `ITSAppUsesNonExemptEncryption` is false. The app only uses the encryption built into iOS (HTTPS), so App Store Connect won't ask about it on each upload.
 
 ## Before the first TestFlight build

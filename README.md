@@ -124,7 +124,7 @@ Contributions are very welcome, whether code, design, docs, food data or bug rep
 - **What's next:** the [roadmap](docs/ROADMAP.md) lists what's planned.
 - **Building and releasing:** see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-Built with [Rust](https://www.rust-lang.org) and [Dioxus](https://dioxuslabs.com), with SQLite for storage.
+Built with [Rust](https://www.rust-lang.org) and [Dioxus](https://dioxuslabs.com), with SQLite for storage. The Eat out map uses [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause) with tiles from [OpenFreeMap](https://openfreemap.org) (© OpenMapTiles, data from OpenStreetMap).
 
 ## Clean-room policy
 

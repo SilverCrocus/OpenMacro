@@ -14,6 +14,7 @@ mod foods;
 #[cfg(not(target_arch = "wasm32"))]
 mod health;
 mod keypad;
+mod near_filter;
 mod persist;
 mod places;
 mod prefs;

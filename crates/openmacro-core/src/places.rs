@@ -20,6 +20,10 @@ pub struct Place {
     pub chain: Option<String>,
     pub suburb: Option<String>,
     pub website: Option<String>,
+    /// Opening hours in OpenStreetMap's syntax, when known (see [`crate::hours`]).
+    pub hours: Option<String>,
+    /// A vegetarian or vegan place, or one tagged as having vegetarian food.
+    pub vegetarian: bool,
 }
 
 /// A place and how far away it is, in a straight line.
@@ -53,6 +57,32 @@ impl Suburb {
         .collect::<Vec<_>>()
         .join(" ")
     }
+}
+
+/// `text` with the accents taken off Latin letters, so "cafe" finds
+/// "Café" and "Pokéd" matches "Poked".
+pub fn without_accents(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' => 'a',
+            'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' | 'Ā' => 'A',
+            'ç' | 'č' => 'c',
+            'Ç' | 'Č' => 'C',
+            'è' | 'é' | 'ê' | 'ë' | 'ē' => 'e',
+            'È' | 'É' | 'Ê' | 'Ë' | 'Ē' => 'E',
+            'ì' | 'í' | 'î' | 'ï' | 'ī' => 'i',
+            'Ì' | 'Í' | 'Î' | 'Ï' | 'Ī' => 'I',
+            'ñ' => 'n',
+            'Ñ' => 'N',
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' => 'o',
+            'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ø' | 'Ō' => 'O',
+            'ù' | 'ú' | 'û' | 'ü' | 'ū' => 'u',
+            'Ù' | 'Ú' | 'Û' | 'Ü' | 'Ū' => 'U',
+            'ý' | 'ÿ' => 'y',
+            'Ý' => 'Y',
+            other => other,
+        })
+        .collect()
 }
 
 /// How far a search looks: out to the first radius that finds enough places.
@@ -137,6 +167,8 @@ mod tests {
             chain: None,
             suburb: None,
             website: None,
+            hours: None,
+            vegetarian: false,
         }
     }
 
@@ -145,6 +177,12 @@ mod tests {
         // Melbourne GPO to Sydney GPO is about 713 km.
         let d = distance_m(-37.8136, 144.9631, -33.8688, 151.2093);
         assert!((d - 713_000.0).abs() < 5_000.0, "{d}");
+    }
+
+    #[test]
+    fn accents_come_off() {
+        assert_eq!(without_accents("Café Pokéd Ñandú"), "Cafe Poked Nandu");
+        assert_eq!(without_accents("Phở 24"), "Phở 24", "other letters stay");
     }
 
     #[test]
