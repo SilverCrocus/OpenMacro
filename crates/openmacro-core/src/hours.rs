@@ -15,6 +15,11 @@
 /// Minutes in a day.
 const DAY: u16 = 24 * 60;
 
+/// The longest a range past midnight runs: late pubs and kebab shops open
+/// 10:00-04:00 or 08:00-04:00. Longer ones in OpenStreetMap are mostly
+/// typos.
+const MAX_OVERNIGHT: u16 = 20 * 60;
+
 const WEEKDAYS: [&str; 7] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
 /// A week of opening times: for each day from Monday, the times it opens,
@@ -263,9 +268,11 @@ fn times_of(text: &str) -> Option<Vec<(u16, u16)>> {
             if start >= DAY {
                 return None;
             }
-            // Past midnight: "17:00-02:00".
+            // Past midnight: "17:00-02:00". One that runs longer than
+            // [`MAX_OVERNIGHT`] is more likely a typo ("19:00-16:00" for
+            // 07:00), so the value is unreadable rather than wrong.
             let end = if end <= start { end + DAY } else { end };
-            Some((start, end))
+            (end <= DAY || end - start <= MAX_OVERNIGHT).then_some((start, end))
         })
         .collect()
 }
@@ -374,6 +381,12 @@ mod tests {
     }
 
     #[test]
+    fn late_nights_up_to_twenty_hours() {
+        let pub_hours = Hours::parse("Mo-Su 10:00-04:00").unwrap();
+        assert_eq!(pub_hours.status(1, at(2, 0)), Status::OpenUntil(at(4, 0)));
+    }
+
+    #[test]
     fn touching_ranges_join() {
         let hours = Hours::parse("Mo-Fr 08:00-12:00,12:00-17:00").unwrap();
         assert_eq!(hours.status(MON, at(11, 0)), Status::OpenUntil(at(17, 0)));
@@ -402,6 +415,8 @@ mod tests {
             "Mo-Fr 08:00-17:00 \"by appointment\"",
             "sunrise-sunset",
             "Mo-Fr 25:00-26:00",
+            "Mo-Fr 19:00-16:00",
+            "Mo-Fr 23:30-21:00",
             "PH off",
         ] {
             assert_eq!(Hours::parse(odd), None, "{odd}");

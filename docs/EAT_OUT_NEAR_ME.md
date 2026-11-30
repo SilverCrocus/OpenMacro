@@ -22,7 +22,7 @@
   - *Bowls & salads:* salad, poke and health-food places, and chains whose menu has a bowls and salads section.
   - *Vegetarian:* vegetarian and vegan places, and ones OpenStreetMap tags as having vegetarian food.
 - **Search:** a box above the chips finds places by name or kind, and chain branches by a dish on their menu, which then shows instead of the best pick ("Has HotBird, 698 kcal"). Case, accents and apostrophes don't matter, so "grilld" finds Grill'd and "cafe" finds cafés. A chain's name and a dish can be searched together ("grilld hotbird"). The rules are in `near_filter.rs`.
-- **Opening hours:** each place with known hours says "Open until 9:30 pm", "Closed · opens 7 am tomorrow" or "Open 24 hours", in the list and on its page. They come from OpenStreetMap (see [Opening hours from OpenStreetMap](#opening-hours-from-openstreetmap)); `openmacro-core/src/hours.rs` reads OSM's common forms (day ranges, several times a day, past midnight, "24/7", "off") and shows nothing for the rest.
+- **Opening hours:** each place with known hours says "Open until 9:30 pm", "Closed · opens 7 am tomorrow" or "Open 24 hours", in the list and on its page. They come from OpenStreetMap (see [Opening hours from OpenStreetMap](#opening-hours-from-openstreetmap)); `openmacro-core/src/hours.rs` reads OSM's common forms (day ranges, several times a day, past midnight, "24/7", "off") and shows nothing for the rest. A range past midnight longer than 20 hours ("19:00-16:00") is taken as a typo and shows nothing too.
 - **Tested (filters, search and hours):** in the web preview, on the iOS 27.2 Simulator in Melbourne and on an Android 15 emulator in Brisbane, at 1 am: *Open now* left only the places open then ("Supper Inn · Open until 2:30 am", 24-hour McDonald's), dish search found Grill'd by "hotbird", and closed places showed when they open. On Android, adb's instant typing dropped letters in this search box and in the food search alike; typed a letter at a time, nothing was lost.
 - **Credit:** MapLibre's compact credit ("OpenFreeMap © OpenMapTiles Data from OpenStreetMap"), shown when the map opens, then folded to its (i) button after the first move or 6 seconds.
 - **Offline or no WebGL:** a line under the map says so, and the list still works.
@@ -140,7 +140,7 @@ Leave out bars, pubs and nightclubs unless they're also tagged as restaurants, a
 
 - **Source:** OSM's `opening_hours` tag, from Geofabrik's Australia extract, read by `scripts/places/extract-osm.py`. Of its restaurants, cafés, fast-food places, pubs and bars, 12,779 have a name and hours or a diet tag (December 2026).
 - **Matching:** an OSM place is the same as an Overture place when one's normalised name (lower case, without accents or apostrophes) is the other's or starts it word by word ("Market Lane" and "Market Lane Coffee"), and they're within 150 m (OSM often maps a building's shape, placed at its centre). Only hours the app can read are kept.
-- **Coverage:** 6,422 of the 116,756 places (5.5%) have hours, and 1,382 are vegetarian or vegan, or tagged as having vegetarian food.
+- **Coverage:** 6,398 of the 116,756 places (5.5%) have hours, and 1,382 are vegetarian or vegan, or tagged as having vegetarian food.
 - **Licence:** OSM is ODbL, so the places file becomes a derived database under the ODbL, as `foods.db` already is ([FOOD_DATA.md](FOOD_DATA.md)). OSM also adds `diet:vegetarian` and `diet:vegan` tags for the Vegetarian filter.
 - **Unknown hours:** a place without OSM hours shows none, and the *Open now* filter leaves it out.
 
