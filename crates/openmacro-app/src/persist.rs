@@ -45,6 +45,9 @@ mod native {
     /// The AI service's API key, kept out of the database (and so out of
     /// backup files) in a folder Android's automatic backup skips.
     const AI_KEY_FILE: &str = "ai-api-key";
+    /// Second opinions still to apply to logged meals, with their photos,
+    /// kept beside the key so they stay out of backups too.
+    const SECOND_OPINIONS_FILE: &str = "ai-second-opinions.json";
 
     pub struct Persistence {
         store: Option<Store>,
@@ -213,6 +216,39 @@ mod native {
             let path = secrets_dir()?.join(AI_KEY_FILE);
             let key = std::fs::read_to_string(path).ok()?;
             Some(key.trim().to_string()).filter(|k| !k.is_empty())
+        }
+
+        /// Saves the second opinions still to apply, removing the file
+        /// (and the photos in it) once there are none.
+        pub fn save_second_opinions(&self, jobs: &[crate::second_opinion::Job]) {
+            let Some(path) = secrets_dir().map(|d| d.join(SECOND_OPINIONS_FILE)) else {
+                return;
+            };
+            let result = if jobs.is_empty() {
+                if path.exists() {
+                    std::fs::remove_file(&path)
+                } else {
+                    Ok(())
+                }
+            } else {
+                serde_json::to_string(jobs)
+                    .map_err(std::io::Error::other)
+                    .and_then(|text| {
+                        path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
+                        std::fs::write(&path, text)
+                    })
+            };
+            if let Err(e) = result {
+                warn!("could not save second opinions: {e}");
+            }
+        }
+
+        pub fn load_second_opinions(&self) -> Vec<crate::second_opinion::Job> {
+            secrets_dir()
+                .map(|d| d.join(SECOND_OPINIONS_FILE))
+                .and_then(|path| std::fs::read_to_string(path).ok())
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default()
         }
 
         pub fn load_health(&self) -> Option<crate::health::HealthSettings> {
@@ -554,6 +590,12 @@ mod web {
 
         /// The web preview keeps the key in memory only.
         pub fn save_ai_key(&self, _key: Option<&str>) {}
+
+        pub fn save_second_opinions(&self, _jobs: &[crate::second_opinion::Job]) {}
+
+        pub fn load_second_opinions(&self) -> Vec<crate::second_opinion::Job> {
+            Vec::new()
+        }
 
         pub fn load_ai_key(&self) -> Option<String> {
             None

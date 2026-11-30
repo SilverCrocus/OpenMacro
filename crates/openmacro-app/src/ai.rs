@@ -26,6 +26,13 @@ pub struct AiSettings {
     pub model: String,
     /// The API's address, for an OpenAI-compatible service.
     pub base_url: String,
+    /// A slower, more accurate model on the same service, asked about each
+    /// photo as well; its answer replaces the first one when it arrives.
+    /// Empty when off.
+    pub second_model: String,
+    /// Ask the second model only when the first answer is over
+    /// [`BIG_MEAL_KCAL`], where it gains the most.
+    pub second_big_only: bool,
 }
 
 impl Default for AiSettings {
@@ -34,9 +41,15 @@ impl Default for AiSettings {
             provider: Provider::Gemini,
             model: Provider::Gemini.default_model().to_string(),
             base_url: String::new(),
+            second_model: String::new(),
+            second_big_only: false,
         }
     }
 }
+
+/// Meals over this many kcal by the first answer are where a second
+/// opinion gains the most (docs/AI_PHOTO_EVAL.md).
+pub const BIG_MEAL_KCAL: f64 = 250.0;
 
 pub static SETTINGS: GlobalSignal<AiSettings> = Signal::global(AiSettings::default);
 /// The API key, if the user has saved one.
@@ -77,18 +90,65 @@ pub fn set_key(state: AppState, key: Option<String>) {
     *KEY.write() = key;
 }
 
+/// The model chosen for logging.
+pub fn first_choice() -> ModelChoice {
+    let settings = SETTINGS.peek();
+    ModelChoice::new(settings.provider, &settings.model, Some(&settings.base_url))
+}
+
+/// The model for second opinions, if one is chosen and AI logging is set
+/// up. It uses the same service and key as the first.
+pub fn second_choice() -> Option<ModelChoice> {
+    if !ready() {
+        return None;
+    }
+    let settings = SETTINGS.peek();
+    let model = settings.second_model.trim();
+    (!model.is_empty() && model != settings.model.trim())
+        .then(|| ModelChoice::new(settings.provider, model, Some(&settings.base_url)))
+}
+
+/// A request that failed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Failed {
+    /// What went wrong, in words.
+    pub message: String,
+    /// The key was refused or the account is out of credit, so asking
+    /// again won't help until the user does something.
+    pub refused: bool,
+}
+
+impl From<String> for Failed {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            refused: false,
+        }
+    }
+}
+
 /// Asks the chosen model about a JPEG photo, a description, or both.
 pub async fn estimate(photo: Option<Vec<u8>>, note: String) -> Result<Estimate, String> {
-    let settings = SETTINGS.peek().clone();
+    estimate_with(&first_choice(), photo, note)
+        .await
+        .map_err(|f| f.message)
+}
+
+/// Asks `choice` about a JPEG photo, a description, or both, with the
+/// saved key.
+pub async fn estimate_with(
+    choice: &ModelChoice,
+    photo: Option<Vec<u8>>,
+    note: String,
+) -> Result<Estimate, Failed> {
     let key = KEY.peek().clone().unwrap_or_default();
-    let choice = ModelChoice::new(settings.provider, &settings.model, Some(&settings.base_url));
     let photo = photo.as_deref().map(|bytes| Photo {
         bytes,
         mime: "image/jpeg",
     });
-    let request = openmacro_ai::request(&choice, &key, photo, Some(&note));
+    let request = openmacro_ai::request(choice, &key, photo, Some(&note));
     let (status, text) = send(&request).await?;
-    let service = settings.provider.label();
+    let service = choice.provider.label();
     let reply: Value = serde_json::from_str(&text).map_err(|_| {
         if status == 200 {
             format!("{service} sent a reply OpenMacro couldn't read.")
@@ -97,13 +157,12 @@ pub async fn estimate(photo: Option<Vec<u8>>, note: String) -> Result<Estimate, 
         }
     })?;
     if status != 200 {
-        return Err(failure(
-            status,
-            openmacro_ai::error_message(&reply),
-            &choice,
-        ));
+        return Err(Failed {
+            message: failure(status, openmacro_ai::error_message(&reply), choice),
+            refused: matches!(status, 401..=403),
+        });
     }
-    openmacro_ai::parse(choice.provider, &reply)
+    Ok(openmacro_ai::parse(choice.provider, &reply)?)
 }
 
 /// The meal's name: the model's, or else its first foods'.

@@ -4,12 +4,13 @@
 use base64::Engine;
 use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
-use openmacro_ai::{Item, Provider};
+use openmacro_ai::{Estimate, Item, Provider};
+use openmacro_core::nutrients::Nutrient;
 use serde_json::Value;
 
 use crate::Route;
 use crate::ai::{self, KEY, SETTINGS};
-use crate::state::AppState;
+use crate::state::{AppState, PlateItem};
 
 /// Runs in the web view: shows the camera in `#ai-video` and, when the
 /// shutter is pressed, sends one photo as a JPEG data URL, at most 1024
@@ -90,6 +91,38 @@ enum Phase {
     Failed(String),
 }
 
+/// A second opinion on the latest answer (see `second_opinion`).
+#[derive(Debug, Clone, Default, PartialEq)]
+enum Second {
+    #[default]
+    None,
+    /// On its way.
+    Asking,
+    /// Arrived after the person changed the plate, so it's theirs to use.
+    Ready(Estimate),
+    /// Replaced what was on the plate, which Undo puts back.
+    Applied(Before),
+}
+
+/// The AI's part of the plate before a second opinion replaced it.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Before {
+    /// The foods, as the person last left them.
+    plate: Vec<PlateItem>,
+    /// The answer they came from, which a correction builds on.
+    items: Vec<Item>,
+    meal: Option<String>,
+}
+
+impl Before {
+    fn energy(&self) -> f64 {
+        self.plate
+            .iter()
+            .map(|i| i.nutrients.get_or_zero(Nutrient::Energy))
+            .sum()
+    }
+}
+
 /// One meal being logged with AI. Kept outside the tab, so it survives
 /// switching tabs or re-measuring an item, and the answer can still be
 /// corrected.
@@ -112,12 +145,23 @@ struct Round {
     /// A correction being written. Kept here so the sheet's footer can
     /// offer to send it.
     draft: String,
+    /// The latest question's number (see [`ASKED`]).
+    asked: u64,
+    /// What the latest answer put on the plate, to tell whether the person
+    /// has changed it since.
+    answer_items: Vec<PlateItem>,
+    second: Second,
 }
 
 static ROUND: GlobalSignal<Round> = Signal::global(Round::default);
 
+/// Numbers each question asked, across meals, so that an answer to an
+/// earlier one, or its second opinion, is recognised as out of date even
+/// after the tab starts a new meal.
+static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// The JPEG bytes in a data URL.
-fn jpeg_bytes(data_url: &str) -> Option<Vec<u8>> {
+pub fn jpeg_bytes(data_url: &str) -> Option<Vec<u8>> {
     let data = data_url.split_once(",")?.1;
     base64::engine::general_purpose::STANDARD.decode(data).ok()
 }
@@ -142,20 +186,38 @@ fn ask(state: AppState, correction: Option<String>) {
     if ROUND.peek().phase == Phase::Asking {
         return;
     }
-    let (photo, note, previous) = {
+    let (photo, note, previous, asked, plate) = {
         let mut round = ROUND.write();
         round.phase = Phase::Asking;
         round.correction = correction.clone();
-        (round.photo.clone(), round.note.clone(), round.items.clone())
+        round.asked = ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        round.second = Second::None;
+        (
+            round.photo.clone(),
+            round.note.clone(),
+            round.items.clone(),
+            round.asked,
+            round.plate,
+        )
     };
+    // A second opinion is for a new photo, not a correction: the person's
+    // own words win.
+    let second = ai::second_choice()
+        .filter(|_| correction.is_none())
+        .and_then(|choice| Some((choice, photo.clone()?)));
+    let big_only = SETTINGS.peek().second_big_only;
     let note = match &correction {
         Some(correction) => openmacro_ai::correction_note(Some(&note), &previous, correction),
         None => note,
     };
+    if let Some((choice, photo)) = second.clone().filter(|_| !big_only) {
+        ROUND.write().second = Second::Asking;
+        crate::second_opinion::ask(state, &choice, plate, asked, photo, note.clone());
+    }
     // Not tied to the tab: switching tabs while waiting still fills the plate.
     spawn_forever(async move {
         let bytes = photo.as_deref().and_then(jpeg_bytes);
-        let result = ai::estimate(bytes, note).await;
+        let result = ai::estimate(bytes, note.clone()).await;
         let mut round = ROUND.write();
         // The plate was logged or discarded while waiting: the answer is
         // for a meal that's finished, so it isn't added to the next one.
@@ -167,30 +229,180 @@ fn ask(state: AppState, correction: Option<String>) {
             };
             return;
         }
+        // A second opinion that arrived first is already the answer.
+        if round.asked != asked || round.phase != Phase::Asking {
+            return;
+        }
         match result {
             Ok(estimate) if estimate.items.is_empty() => {
                 round.phase =
                     Phase::Failed("No food found. Try another photo, or describe the meal.".into());
             }
             Ok(estimate) => {
-                let added = ai::plate_items(&estimate.items);
-                let mut plate = state.plate;
-                let mut plate = plate.write();
-                plate.items.retain(|i| {
-                    !i.food_id
-                        .as_ref()
-                        .is_some_and(|id| round.plate_ids.contains(id))
-                });
-                round.plate_ids = added.iter().filter_map(|i| i.food_id.clone()).collect();
-                plate.items.extend(added);
-                plate.meal = Some(ai::meal_name(&estimate));
-                round.items = estimate.items;
-                round.correction = None;
-                round.phase = Phase::Added;
+                let big = energy(&estimate) > ai::BIG_MEAL_KCAL;
+                put_on_plate(state, &mut round, estimate);
+                if let Some((choice, photo)) = second.filter(|_| big_only && big) {
+                    round.second = Second::Asking;
+                    drop(round);
+                    crate::second_opinion::ask(state, &choice, plate, asked, photo, note);
+                }
             }
             Err(message) => round.phase = Phase::Failed(message),
         }
     });
+}
+
+/// An answer's energy.
+fn energy(estimate: &Estimate) -> f64 {
+    estimate.items.iter().map(|i| i.kcal.max(0.0)).sum()
+}
+
+/// Puts an answer's foods on the plate in place of the ones the previous
+/// answer put there.
+fn put_on_plate(state: AppState, round: &mut Round, estimate: Estimate) {
+    let added = ai::plate_items(&estimate.items);
+    let mut plate = state.plate;
+    let mut plate = plate.write();
+    plate.items.retain(|i| {
+        !i.food_id
+            .as_ref()
+            .is_some_and(|id| round.plate_ids.contains(id))
+    });
+    round.plate_ids = added.iter().filter_map(|i| i.food_id.clone()).collect();
+    round.answer_items = added.clone();
+    plate.items.extend(added);
+    plate.meal = Some(ai::meal_name(&estimate));
+    round.items = estimate.items;
+    round.correction = None;
+    round.phase = Phase::Added;
+}
+
+/// The AI's part of the plate as it is now, to put back with Undo.
+fn before(round: &Round, state: AppState) -> Before {
+    let plate = state.plate.peek();
+    Before {
+        plate: plate
+            .items
+            .iter()
+            .filter(|i| {
+                i.food_id
+                    .as_ref()
+                    .is_some_and(|id| round.plate_ids.contains(id))
+            })
+            .cloned()
+            .collect(),
+        items: round.items.clone(),
+        meal: plate.meal.clone(),
+    }
+}
+
+/// Puts the AI's part of the plate back as it was before a second opinion.
+fn restore(state: AppState, before: Before) {
+    let mut round = ROUND.write();
+    let mut plate = state.plate;
+    let mut plate = plate.write();
+    plate.items.retain(|i| {
+        !i.food_id
+            .as_ref()
+            .is_some_and(|id| round.plate_ids.contains(id))
+    });
+    round.plate_ids = before
+        .plate
+        .iter()
+        .filter_map(|i| i.food_id.clone())
+        .collect();
+    round.answer_items = before.plate.clone();
+    plate.items.extend(before.plate);
+    plate.meal = before.meal;
+    round.items = before.items;
+    round.second = Second::None;
+}
+
+/// Whether the answer's foods are on the plate as it put them there: the
+/// person hasn't changed, removed or re-weighed any.
+pub fn untouched_on_plate(
+    plate: &[PlateItem],
+    round_ids: &[String],
+    answered: &[PlateItem],
+) -> bool {
+    let on_plate: Vec<&PlateItem> = plate
+        .iter()
+        .filter(|i| i.food_id.as_ref().is_some_and(|id| round_ids.contains(id)))
+        .collect();
+    on_plate.len() == answered.len() && on_plate.iter().zip(answered).all(|(a, b)| *a == b)
+}
+
+/// A second opinion arrived for question `asked` on plate `plate`. It
+/// becomes the answer if the first hasn't come (or failed), replaces it if
+/// the person left it as it was, and otherwise waits for them to use it.
+pub fn second_answer(state: AppState, plate: u32, asked: u64, estimate: Estimate) {
+    let mut round = ROUND.write();
+    if round.plate != plate || round.asked != asked || state.plate.peek().number != plate {
+        return;
+    }
+    match round.phase {
+        Phase::Asking | Phase::Failed(_) => {
+            put_on_plate(state, &mut round, estimate);
+            round.second = Second::None;
+        }
+        Phase::Added => {
+            let untouched = untouched_on_plate(
+                &state.plate.peek().items,
+                &round.plate_ids,
+                &round.answer_items,
+            );
+            if untouched {
+                let before = before(&round, state);
+                put_on_plate(state, &mut round, estimate);
+                round.second = Second::Applied(before);
+            } else {
+                round.second = Second::Ready(estimate);
+            }
+        }
+        // The person has moved on to another photo.
+        Phase::Camera | Phase::Review => {}
+    }
+}
+
+/// The second opinion for question `asked` on plate `plate` didn't come:
+/// the first answer stands.
+pub fn second_failed(plate: u32, asked: u64) {
+    let mut round = ROUND.write();
+    if round.plate == plate && round.asked == asked && round.second == Second::Asking {
+        round.second = Second::None;
+    }
+}
+
+/// What the latest answer put on plate `number`, while its second opinion
+/// is on its way.
+pub fn answer_items(number: u32) -> Option<Vec<PlateItem>> {
+    let round = ROUND.peek();
+    (round.plate == number && round.second == Second::Asking).then(|| round.answer_items.clone())
+}
+
+/// Puts the second opinion on the plate when the person chooses to use it.
+fn use_second(state: AppState, estimate: Estimate) {
+    let mut round = ROUND.write();
+    let before = before(&round, state);
+    put_on_plate(state, &mut round, estimate);
+    round.second = Second::Applied(before);
+}
+
+/// A model's short name, from its entry in the service's list.
+fn model_label(provider: Provider, model: &str) -> String {
+    provider
+        .models()
+        .iter()
+        .find(|(id, _)| *id == model)
+        .map(|(_, label)| {
+            label
+                .split(':')
+                .next()
+                .unwrap_or(label)
+                .trim_end_matches(" (recommended)")
+                .to_string()
+        })
+        .unwrap_or_else(|| model.to_string())
 }
 
 /// Starts a new meal: the camera, with nothing written yet.
@@ -314,8 +526,21 @@ pub fn AiTab() -> Element {
 
     let round = ROUND.read().clone();
     let described = !round.note.trim().is_empty();
-    let service = SETTINGS.read().provider.label();
+    let (service, provider, second_model) = {
+        let settings = SETTINGS.read();
+        (
+            settings.provider.label(),
+            settings.provider,
+            settings.second_model.clone(),
+        )
+    };
+    let second_name = model_label(provider, second_model.trim());
     let count = round.plate_ids.len();
+    let now_kcal: f64 = round
+        .answer_items
+        .iter()
+        .map(|i| i.nutrients.get_or_zero(Nutrient::Energy))
+        .sum();
     rsx! {
         match round.phase.clone() {
             Phase::Camera => rsx! {
@@ -365,6 +590,38 @@ pub fn AiTab() -> Element {
                 p { class: "pad", aria_live: "polite",
                     if count == 1 { "Added 1 item to your plate." } else { "Added {count} items to your plate." }
                     " These are estimates: tap an item to change its amount."
+                }
+                match round.second.clone() {
+                    Second::Asking => rsx! {
+                        p { class: "muted small pad ai-second", aria_live: "polite",
+                            "Getting a second opinion from {second_name}. Your plate updates when it answers, even after you log it, unless you've changed it."
+                        }
+                    },
+                    Second::Applied(before) => {
+                        let from = crate::prefs::energy_text(before.energy());
+                        let to = crate::prefs::energy_text(now_kcal);
+                        rsx! {
+                            div { class: "pad ai-second", aria_live: "polite",
+                                p { class: "small", "Updated by a second opinion from {second_name}: {from} → {to}." }
+                                button { onclick: move |_| restore(state, before.clone()), "Undo" }
+                            }
+                        }
+                    }
+                    Second::Ready(estimate) => {
+                        let kcal = crate::prefs::energy_text(energy(&estimate));
+                        rsx! {
+                            div { class: "pad ai-second", aria_live: "polite",
+                                p { class: "small",
+                                    "{second_name} suggests {kcal} for this meal. It wasn't swapped in because you changed the plate."
+                                }
+                                button {
+                                    onclick: move |_| use_second(state, estimate.clone()),
+                                    "Use it"
+                                }
+                            }
+                        }
+                    }
+                    Second::None => rsx! {},
                 }
                 label { class: "field ai-note",
                     span { "Something wrong? Tell the AI and it will look again" }
@@ -500,6 +757,14 @@ pub fn AiSettingsCard() -> Element {
         .iter()
         .any(|(id, _)| *id == settings.model);
     let mut other_model = use_signal(|| !listed);
+    // Naming a second-opinion model that isn't in the list.
+    let second_listed = settings.second_model.is_empty()
+        || settings
+            .provider
+            .models()
+            .iter()
+            .any(|(id, _)| *id == settings.second_model);
+    let mut other_second = use_signal(|| !second_listed);
     let mut testing = use_signal(|| false);
     let mut test_result = use_signal(|| None::<Result<String, String>>);
     let custom = settings.provider == Provider::Custom;
@@ -530,7 +795,10 @@ pub fn AiSettingsCard() -> Element {
                             let mut s = SETTINGS.write();
                             s.provider = provider;
                             s.model = provider.default_model().to_string();
+                            // A second opinion is a model of the same service.
+                            s.second_model = String::new();
                             other_model.set(false);
+                            other_second.set(false);
                             test_result.set(None);
                         }
                     },
@@ -583,6 +851,50 @@ pub fn AiSettingsCard() -> Element {
                         },
                     }
                 }
+            }
+            label { class: "field",
+                span { "Second opinion" }
+                select {
+                    onchange: move |e| {
+                        let value = e.value();
+                        if value == OTHER_MODEL {
+                            other_second.set(true);
+                        } else {
+                            other_second.set(false);
+                            SETTINGS.write().second_model = value;
+                        }
+                    },
+                    option { value: "", selected: !other_second() && settings.second_model.is_empty(), "Off" }
+                    for (id , label) in settings.provider.models().iter().copied().filter(|(id, _)| *id != settings.model) {
+                        option { key: "{id}", value: id, selected: !other_second() && settings.second_model == id, "{label}" }
+                    }
+                    option { value: OTHER_MODEL, selected: other_second(), "Other model…" }
+                }
+            }
+            if other_second() {
+                label { class: "field",
+                    span { "Second opinion's model name, as the service writes it" }
+                    input {
+                        r#type: "text",
+                        value: "{settings.second_model}",
+                        onchange: move |e| SETTINGS.write().second_model = e.value().trim().to_string(),
+                    }
+                }
+            }
+            if !settings.second_model.is_empty() {
+                label { class: "field",
+                    span { "Ask for a second opinion on" }
+                    select {
+                        onchange: move |e| SETTINGS.write().second_big_only = e.value() == "big",
+                        option { value: "all", selected: !settings.second_big_only, "Every photo" }
+                        option { value: "big", selected: settings.second_big_only,
+                            "Meals over {crate::prefs::energy_text(ai::BIG_MEAL_KCAL)} only"
+                        }
+                    }
+                }
+            }
+            p { class: "muted small",
+                "A second opinion asks a slower, more accurate model about each photo too. You see the first answer straight away; the second replaces it when it arrives (often 15 seconds or so), even after you've logged the meal, unless you've changed it. Each photo then costs both models' prices, and it's kept on this phone until the second answer arrives (at most a day)."
             }
             if let Some(hint) = key_hint {
                 p { class: "small", "{hint}" }
@@ -654,5 +966,53 @@ pub fn AiSettingsCard() -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use openmacro_core::nutrients::NutrientProfile;
+
+    use super::*;
+
+    fn item(name: &str, grams: f64) -> PlateItem {
+        PlateItem {
+            name: name.into(),
+            amount: format!("{grams} g"),
+            nutrients: NutrientProfile::from_macros(grams, 0.0, 0.0, 0.0),
+            food_id: Some(format!("ai:{}", name.to_lowercase())),
+            grams: Some(grams),
+        }
+    }
+
+    #[test]
+    fn the_answer_is_untouched_until_the_person_changes_it() {
+        let answered = vec![item("Rice", 150.0), item("Chicken", 120.0)];
+        let ids: Vec<String> = answered.iter().filter_map(|i| i.food_id.clone()).collect();
+        let mut plate = vec![item("Orange juice", 250.0)];
+        plate[0].food_id = Some("usda:1".into());
+        plate.extend(answered.clone());
+        // Other foods on the plate don't count.
+        assert!(untouched_on_plate(&plate, &ids, &answered));
+
+        let mut reweighed = plate.clone();
+        reweighed[1] = item("Rice", 200.0);
+        assert!(!untouched_on_plate(&reweighed, &ids, &answered));
+
+        let removed: Vec<PlateItem> = plate.iter().take(2).cloned().collect();
+        assert!(!untouched_on_plate(&removed, &ids, &answered));
+    }
+
+    #[test]
+    fn models_go_by_their_short_names() {
+        assert_eq!(
+            model_label(Provider::OpenRouter, "google/gemini-4-carbon"),
+            "Gemini 4 Carbon"
+        );
+        assert_eq!(
+            model_label(Provider::Anthropic, "claude-haiku-5-5"),
+            "Claude Haiku 5.5"
+        );
+        assert_eq!(model_label(Provider::Custom, "llava"), "llava");
     }
 }
