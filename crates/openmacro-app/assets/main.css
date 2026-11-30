@@ -1202,3 +1202,22 @@ a.action-chip:active { transform: scale(0.97); }
   .done-circle, .done-tick { stroke-dashoffset: 0; }
   .done-spark { display: none; }
 }
+
+/* Eat out: Chains or Near me, and a place's details. */
+.eat-out-mode { margin: 2px 0 10px; }
+.near-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 0 10px; }
+.near-suburb { margin-top: 16px; }
+.place-meta { color: var(--muted); font-size: 13px; margin: -6px 0 12px; }
+.place-actions { margin-bottom: 14px; }
+a.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+}
+a.button:active { transform: scale(0.97); }

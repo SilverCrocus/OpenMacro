@@ -74,7 +74,7 @@ scripts/ios-app.sh sim             # the iOS Simulator (Apple silicon)
 scripts/ios-app.sh device --release  # an iPhone
 ```
 
-The script builds with `dx` and prints the app's path. It bundles the food database when `crates/openmacro-app/assets/foods.db` exists (see [FOOD_DATA.md](FOOD_DATA.md)). Then it fills in what `dx` can't:
+The script builds with `dx` and prints the app's path. It bundles the food and places databases when `crates/openmacro-app/assets/foods.db` and `places.db` exist (see [FOOD_DATA.md](FOOD_DATA.md)). Then it fills in what `dx` can't:
 - the icon and the launch screen's colour, compiled from `crates/openmacro-app/ios/Assets.xcassets` with Xcode's `actool`;
 - in `Info.plist`: a plain launch screen in the app's background colour, iPhone only, portrait only, and iOS 15 or later (the web view's camera needs 14.3).
 

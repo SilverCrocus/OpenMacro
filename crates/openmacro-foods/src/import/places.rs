@@ -303,7 +303,8 @@ pub fn read(csv_path: &Path) -> Result<(Vec<PlaceRecord>, usize)> {
             record: PlaceRecord {
                 place: Place {
                     id: 0,
-                    name: text(name_col).to_string(),
+                    // "Hungry Jack`s" → "Hungry Jack's".
+                    name: text(name_col).replace(['`', '´', '’'], "'"),
                     lat,
                     lon,
                     kind,

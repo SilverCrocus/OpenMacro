@@ -1,6 +1,22 @@
 # Eat out near me
 
-**Status:** planned (spec written November 2026). Australia only.
+**Status:** phase 1 (the list) built in December 2026, on Android and iOS; the map, more menus and Snap the menu are still to do. Australia only.
+
+## What's built (phase 1)
+
+- **Where:** the logging sheet's Eat out tab has *Chains* and *Near me* at the top, rather than a separate full-screen page; the page gets its own space when the map comes.
+- **Location ask:** *Use my location* or *Or choose a suburb*, with the privacy line. There's no map, so nothing loads from the internet.
+- **The list:** places nearest first, out to 2, 5 or 10 km. Each shows its kind and distance. A branch of one of the 13 chains with menus shows its best pick for the day ("Fits your day: HotBird, 1680 kJ"); other places say "No nutrition published". A *Has nutrition* chip shows only the chain branches.
+- **A chain branch** opens that chain's menu as usual, with the branch's distance, walking time, *Directions* and *Website* above it. *Directions* opens Apple Maps on iPhone and Google Maps elsewhere.
+- **Other places** show the same details and how to log a meal there. Cuisine tips aren't written yet.
+- **Location:** iOS reads it with Core Location (`places.rs`), because the web view's location asks twice on iOS, the second time in the name of "index.html". Android and the web preview read it through the web view. It's never saved or sent anywhere.
+  - **Android fallback:** the web view first asks for a low-accuracy position (network location), then for GPS if that gives nothing in 8 seconds. If neither comes, the page says so and offers a suburb.
+  - **Tested:** on the iOS 27.2 Simulator (approximate and precise) and an Android 15 emulator with precise location. With approximate only, the emulator gave no position, because emulators have no network location; real phones with Google Play services do, but that's untested.
+- **Data:** `places.db` as described below, built from Overture's 2026-11-18.0 release: 116,760 places, 7,653 of them branches of the 13 chains, in 13.5 MB (about 7.5 MB compressed in the app). Builds without it, and the web preview, search 21 sample places around Melbourne Central.
+- **Differences from the plan below:**
+  - **Chain matching:** by the place's own name only. Overture's brand field is missing from most Australian branches and sometimes names another business (a pizza restaurant showed as Pizza Hut).
+  - **No opening hours yet:** the OpenStreetMap join isn't built, so there are no hours and no *Open now* filter.
+  - **Filters:** only *Has nutrition* so far.
 
 A map and list of places to eat near the user, showing what to order at each one to fit the rest of the day. Chains whose nutrition we have open their Eat out menu. Other places get ordering tips for their kind of food, and the user can photograph the menu so AI suggests what to order.
 
