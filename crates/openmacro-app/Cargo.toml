@@ -34,6 +34,11 @@ jni = "0.21"
 ndk-context = "0.1"
 tokio = { version = "1", features = ["time"] }
 
+# Foundation, to keep the AI key out of iCloud and computer backups.
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSString", "NSURL", "NSValue"] }
+
 [features]
 default = ["web"]
 web = ["dioxus/web"]

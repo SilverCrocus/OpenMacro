@@ -74,7 +74,8 @@ pub fn More() -> Element {
                 value: ai,
             }
         }
-        if cfg!(not(target_arch = "wasm32")) {
+        // Apple Health isn't connected yet, so iOS has no Connections.
+        if cfg!(not(any(target_arch = "wasm32", target_os = "ios"))) {
             h3 { class: "list-heading", "Connections" }
             div { class: "list-group",
                 ListRow {
@@ -329,6 +330,8 @@ fn DataSettings() -> Element {
             h2 { "Data" }
             p { class: "muted small",
                 match &saved_at {
+                    // An iPhone app's folder is a long, meaningless path.
+                    Some(_) if cfg!(target_os = "ios") => rsx! { "Saved on this iPhone." },
                     Some(path) => rsx! { "Saved on this device: {path}" },
                     None => rsx! { "Not saved: this preview keeps data in memory until you close it." },
                 }
@@ -411,11 +414,16 @@ fn BackupData() -> Element {
     let mut outcome = use_signal(|| None::<Result<String, String>>);
     let mut pending = use_signal(|| None::<BackupFile>);
     let pending_summary = pending.read().as_ref().map(BackupFile::summary);
+    let cloud = if cfg!(target_os = "ios") {
+        "iCloud Drive"
+    } else {
+        "Google Drive"
+    };
 
     rsx! {
         h3 { class: "section-title", "Backup" }
         p { class: "muted small",
-            "Save everything to one file: food log, weigh-ins, check-ins, your foods and recipes, favorites and settings. Keep it somewhere safe, such as Google Drive, to restore on a new phone."
+            "Save everything to one file: food log, weigh-ins, check-ins, your foods and recipes, favorites and settings. Keep it somewhere safe, such as {cloud}, to restore on a new phone."
         }
         div { class: "button-row",
             button {
