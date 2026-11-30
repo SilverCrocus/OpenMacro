@@ -444,7 +444,41 @@ const SAMPLES: &[(&str, f64, f64, &str, Option<&str>)] = &[
         Some("zambrero"),
     ),
     ("Nosh", -37.810797, 144.963175, "Poke & bowls", None),
-    ("Fishbowl", -37.810797, 144.964825, "Salads", None),
+    (
+        "Fishbowl",
+        -37.810797,
+        144.964825,
+        "Salads",
+        Some("thisbowl"),
+    ),
+    (
+        "Soul Origin",
+        -37.80953,
+        144.963741,
+        "Café",
+        Some("soul-origin"),
+    ),
+    (
+        "Sushi Hub",
+        -37.807794,
+        144.959972,
+        "Sushi",
+        Some("sushi-hub"),
+    ),
+    (
+        "Boost Juice",
+        -37.810327,
+        144.96332,
+        "Juice & smoothies",
+        Some("boost-juice"),
+    ),
+    (
+        "Betty's Burgers",
+        -37.815883,
+        144.963773,
+        "Burgers",
+        Some("bettys-burgers"),
+    ),
     ("Pause & Sip", -37.810295, 144.963002, "Café", None),
     (
         "Shujinko Melbourne Central",
@@ -506,6 +540,10 @@ const SAMPLE_HOURS: &[(&str, &str)] = &[
     ("Subway", "Mo-Su 08:00-22:00"),
     ("Zambrero", "Su-Th 11:00-22:00; Fr,Sa 11:00-23:00"),
     ("Bowls Baby", "Mo-Fr 09:00-15:00; Sa-Su closed; PH closed"),
+    (
+        "Betty's Burgers",
+        "Mo-We,Su 10:30-22:00; Th 10:30-22:30; Fr-Sa 10:30-23:30; PH off",
+    ),
 ];
 
 #[cfg(test)]

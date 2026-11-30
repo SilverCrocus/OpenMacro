@@ -1,8 +1,19 @@
 # Eat out near me
 
-**Status:** phases 1 (the list) and 2 (the map, filters, search and opening hours) built in December 2026, on Android and iOS; more menus and Snap the menu are still to do. Australia only.
+**Status:** phases 1 (the list), 2 (the map, filters, search and opening hours) and 3 (more menus and cuisine tips) built in December 2026, on Android and iOS; Snap the menu is still to do. Australia only.
 
 ## What's built
+
+### Phase 3: more menus and cuisine tips
+
+- **Six more chains:** THISBOWL (42 items), Soul Origin (164), Roll'd (52), Betty's Burgers (45), Sushi Hub (102) and Boost Juice (203), each from the chain's own guide (see [FOOD_DATA.md](FOOD_DATA.md)). That makes 19.
+  - **Mad Mex** isn't included: its calculator's preset meals leave out the filling, and several of its ingredients fail the energy check, so only its sides could be trusted.
+  - **New sections:** Sandwiches, Sushi and Soups, all counted as meals.
+  - **Sushi:** hand rolls and nigiri are sold one at a time, so a suggestion is several of them ("8 × Grilled Scallop Nigiri"), as pizza is by the slice.
+  - **Boost Juice:** drinks and snacks only, so it gets no suggestions; its branches say "Nutrition published: see the menu".
+- **Branches:** 828 more places link to a menu, 8,481 in all. THISBOWL also matches its old name, Fishbowl, which most listings still use; Roll'd matches only as a whole word, so rolled ice cream doesn't.
+- **Hungry Jack's refresh:** all 50 items checked against the current guides (the newest printed 10 November 2026), and no figures had changed. The 2 June 2026 guide named below had been replaced by newer ones.
+- **Cuisine tips:** a place without a menu shows *Ordering lighter*, with three tips for its kind of food from `crates/openmacro-app/data/cuisine-tips.json`. There are 15 groups covering 87 kinds, and general tips for the rest. A test checks that no tip gives a number.
 
 ### Phase 2: the map
 
@@ -36,7 +47,7 @@
 - **Location ask:** *Use my location* or *Or choose a suburb*, with the privacy line: places are looked up on the phone, and only the map's pictures load from the internet.
 - **The list:** places nearest first, out to 2, 5 or 10 km. Each shows its kind and distance. A branch of one of the 13 chains with menus shows its best pick for the day ("Fits your day: HotBird, 1680 kJ"); other places say "No nutrition published". A *Has nutrition* chip shows only the chain branches.
 - **A chain branch** opens that chain's menu as usual, with the branch's distance, walking time, *Directions* and *Website* above it. *Directions* opens Apple Maps on iPhone and Google Maps elsewhere.
-- **Other places** show the same details and how to log a meal there. Cuisine tips aren't written yet.
+- **Other places** show the same details and how to log a meal there. Cuisine tips came with phase 3.
 - **Location:** iOS reads it with Core Location (`places.rs`), because the web view's location asks twice on iOS, the second time in the name of "index.html". Android and the web preview read it through the web view. It's never saved or sent anywhere.
   - **Android fallback:** the web view first asks for a low-accuracy position (network location), then for GPS if that gives nothing in 8 seconds. If neither comes, the page says so and offers a suburb.
   - **Tested:** on the iOS 27.2 Simulator (approximate and precise) and an Android 15 emulator with precise location. With approximate only, the emulator gave no position, because emulators have no network location; real phones with Google Play services do, but that's untested.
@@ -227,7 +238,7 @@ The build follows the same steps as `foods.db`:
 
 ### Chains with published nutrition
 
-The 13 chains in the Eat out tab already have their menus. Their branches are the "has nutrition" places.
+The 19 chains in the Eat out tab have their menus. Their branches are the "has nutrition" places.
 
 **Who has to publish what.** Kilojoules on menus are law in five states and territories for large chains:
 
@@ -240,7 +251,7 @@ The 13 chains in the Eat out tab already have their menus. Their branches are th
 - Food ministers agreed a national guideline in 2022, but no national law exists yet (November 2026).
 - The law only covers energy. Protein, fat and carbs are voluntary, so only some chains publish them.
 
-**Chains to add next.** These publish full macros (energy, protein, fat, carbs):
+**Chains added in phase 3.** These publish full macros (energy, protein, fat, carbs). All but Mad Mex were added; see [What's built](#phase-3-more-menus-and-cuisine-tips).
 
 | Chain | Source (checked November 2026) |
 |---|---|
@@ -252,7 +263,7 @@ The 13 chains in the Eat out tab already have their menus. Their branches are th
 | Mad Mex | [Nutrition calculator](https://www.madmex.com.au/nutritioncalculator/) (build each item from its parts) |
 | Boost Juice | [Nutrition PDF](https://bucket-boostjuice-production-stack.s3.ap-southeast-2.amazonaws.com/BNIPS26-4_Boost+Allergens+%26+Nutritional+Information_Menu+%26+NIPS_Digital_Portrait.pdf) (drinks, so for search rather than meal suggestions) |
 
-Also refresh Hungry Jack's from its [2 June 2026 guide](https://www.hungryjacks.com.au/Upload/HJ/Media/Media/Whats-New-NutritionalGuideReport_Nutritional-Values-Report-2-June-2026.pdf).
+Also refresh Hungry Jack's from its [2 June 2026 guide](https://www.hungryjacks.com.au/Upload/HJ/Media/Media/Whats-New-NutritionalGuideReport_Nutritional-Values-Report-2-June-2026.pdf). (Done against its newer guides instead; nothing had changed.)
 
 Chains that publish energy only (Sushi Sushi, Chatime, Noodle Box) wait, because menu items need protein, fat and carbs. Each new chain follows [FOOD_DATA.md](FOOD_DATA.md): fixed item ids, its source and date, and the same plausibility checks.
 

@@ -39,6 +39,8 @@ pub const SAME_BRANCH_M: f64 = 150.0;
 /// the names a branch goes by (as [`normalise`]d, found as whole words in
 /// the place's name) and the kind its branches show as.
 pub const CHAINS: &[(&str, &[&str], &str)] = &[
+    ("bettys-burgers", &["bettys burgers"], "Burgers"),
+    ("boost-juice", &["boost juice"], "Juice & smoothies"),
     ("dominos", &["dominos"], "Pizza"),
     ("grilld", &["grilld"], "Burgers"),
     ("guzman-y-gomez", &["guzman y gomez", "gyg"], "Mexican"),
@@ -49,8 +51,14 @@ pub const CHAINS: &[(&str, &[&str], &str)] = &[
     ("oporto", &["oporto"], "Chicken"),
     ("pizza-hut", &["pizza hut"], "Pizza"),
     ("red-rooster", &["red rooster"], "Chicken"),
+    // "Rolld" as a whole word, so rolled ice cream doesn't match.
+    ("rolld", &["rolld"], "Vietnamese"),
     ("schnitz", &["schnitz"], "Schnitzel"),
+    ("soul-origin", &["soul origin"], "Café"),
     ("subway", &["subway"], "Sandwiches"),
+    ("sushi-hub", &["sushi hub"], "Sushi"),
+    // THISBOWL was called Fishbowl, and many listings still are.
+    ("thisbowl", &["thisbowl", "fishbowl"], "Salads"),
     ("zambrero", &["zambrero"], "Mexican"),
 ];
 
@@ -516,7 +524,16 @@ mod tests {
         assert_eq!(id("Oporto Café"), Some("oporto"));
         assert_eq!(id("Hungry Jack`s"), Some("hungry-jacks"));
         assert_eq!(id("Melbourne Central Grill'd"), Some("grilld"));
+        assert_eq!(id("Roll'd Vietnamese Food"), Some("rolld"));
+        assert_eq!(id("Betty's Burgers"), Some("bettys-burgers"));
+        assert_eq!(id("FISHBOWL - The Darling Exchange"), Some("thisbowl"));
+        assert_eq!(id("Soul Origin Westfield Woden"), Some("soul-origin"));
+        assert_eq!(id("Sushi Hub Woy Woy"), Some("sushi-hub"));
+        assert_eq!(id("Boost Juice Bar Innaloo"), Some("boost-juice"));
         // Whole words only, and never from a brand the name doesn't carry.
+        assert_eq!(id("Rolled Ice Cream Co"), None);
+        assert_eq!(id("Kebab Boost"), None);
+        assert_eq!(id("Sushi Hubb"), None);
         assert_eq!(id("Subwayz Juice"), None);
         assert_eq!(id("Nando Glasgow"), None);
         assert_eq!(id("Pizza Wine & Love"), None);

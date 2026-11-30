@@ -17,6 +17,8 @@ use serde_json::{Map, Value};
 
 /// The menus. The chain list is sorted by name.
 const FILES: &[&str] = &[
+    include_str!("../data/chains/bettys-burgers.json"),
+    include_str!("../data/chains/boost-juice.json"),
     include_str!("../data/chains/dominos.json"),
     include_str!("../data/chains/grilld.json"),
     include_str!("../data/chains/guzman-y-gomez.json"),
@@ -27,8 +29,12 @@ const FILES: &[&str] = &[
     include_str!("../data/chains/oporto.json"),
     include_str!("../data/chains/pizza-hut.json"),
     include_str!("../data/chains/red-rooster.json"),
+    include_str!("../data/chains/rolld.json"),
     include_str!("../data/chains/schnitz.json"),
+    include_str!("../data/chains/soul-origin.json"),
     include_str!("../data/chains/subway.json"),
+    include_str!("../data/chains/sushi-hub.json"),
+    include_str!("../data/chains/thisbowl.json"),
     include_str!("../data/chains/zambrero.json"),
 ];
 
@@ -39,13 +45,16 @@ const PREFIX: &str = "chain:";
 const LEFT_OFF: &str = "~no-";
 
 /// The order of a menu's sections. Anything else goes last.
-const CATEGORIES: [&str; 12] = [
+const CATEGORIES: [&str; 15] = [
     "Burgers",
     "Chicken",
     "Wraps & rolls",
+    "Sandwiches",
     "Pizza",
     "Tacos & burritos",
+    "Sushi",
     "Bowls & salads",
+    "Soups",
     "Breakfast",
     "Kids",
     "Sides",
@@ -55,15 +64,21 @@ const CATEGORIES: [&str; 12] = [
 ];
 
 /// Sections that are a meal in themselves, so worth suggesting.
-const MAINS: [&str; 7] = [
+const MAINS: [&str; 10] = [
     "Burgers",
     "Chicken",
     "Wraps & rolls",
+    "Sandwiches",
     "Pizza",
     "Tacos & burritos",
+    "Sushi",
     "Bowls & salads",
+    "Soups",
     "Breakfast",
 ];
+
+/// Serves of sushi that a meal is several of: a roll, or a piece of nigiri.
+const SUSHI_SINGLES: [&str; 2] = ["roll", "piece"];
 
 /// Where a chain's numbers came from.
 #[derive(Debug, Clone, PartialEq)]
@@ -190,12 +205,12 @@ impl MenuItem {
         self.per_serve(Nutrient::Protein)
     }
 
-    /// Listed per slice, like pizza, so a meal is several of it.
+    /// Listed per slice, like pizza, or per roll or piece, like sushi, so
+    /// a meal is several of it.
     pub fn by_the_slice(&self) -> bool {
-        self.food
-            .servings
-            .first()
-            .is_some_and(|s| s.label == "slice")
+        let label = self.food.servings.first().map(|s| s.label.as_str());
+        label == Some("slice")
+            || (self.category == "Sushi" && label.is_some_and(|l| SUSHI_SINGLES.contains(&l)))
     }
 
     /// The item with the parts in `keys` left off, as a food of its own.
@@ -608,6 +623,8 @@ fn per_100g(raw: &Value, grams: f64) -> Option<NutrientProfile> {
 
 #[cfg(test)]
 mod tests {
+    use openmacro_core::eat_out::{Suggestions, suggest};
+
     use super::*;
 
     #[test]
@@ -774,6 +791,44 @@ mod tests {
         assert!(!pieces.weighed);
         assert!((pieces.protein_g() - 10.0).abs() < 1e-9);
         assert_eq!(chain.source_line(), "Nutrition guide, November 2026");
+    }
+
+    #[test]
+    fn sushi_rolls_are_ordered_several_at_a_time() {
+        let sushi = chain("sushi-hub").unwrap();
+        let item = |name: &str| sushi.items.iter().find(|i| i.food.name == name).unwrap();
+        assert!(item("California Roll").by_the_slice());
+        assert!(!item("Edamame").by_the_slice());
+        assert!(
+            sushi
+                .items
+                .iter()
+                .any(|i| i.category == "Sushi" && !i.by_the_slice())
+        );
+        // Elsewhere a piece is one serve, such as a piece of chicken.
+        let kfc = chain("kfc").unwrap();
+        assert!(kfc.items.iter().all(|i| !i.by_the_slice()));
+        let picks = suggest(&sushi.choices(13), 1_500.0, 2_000.0, 3);
+        assert!(matches!(picks, Suggestions::Fits(_)));
+        assert!(picks.picks().iter().any(|p| p.count > 1), "{picks:?}");
+    }
+
+    #[test]
+    fn every_chain_with_meals_suggests_one_at_lunch() {
+        for chain in chains() {
+            let suggestions = suggest(&chain.choices(13), 1_500.0, 2_000.0, 3);
+            if chain.items.iter().any(|i| i.is_main(13)) {
+                assert!(
+                    matches!(suggestions, Suggestions::Fits(_)),
+                    "{}: {suggestions:?}",
+                    chain.id
+                );
+            } else {
+                // Drinks and snacks only, such as Boost Juice: no picks.
+                assert!(suggestions.picks().is_empty(), "{}", chain.id);
+            }
+        }
+        assert!(chain("boost-juice").is_some());
     }
 
     #[test]

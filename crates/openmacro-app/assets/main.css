@@ -1280,3 +1280,7 @@ a.button:active { transform: scale(0.97); }
 .near-chips { margin-bottom: 10px; }
 .near-left { margin: -4px 0 10px; }
 .place-hours { margin-top: -8px; }
+
+/* Ordering lighter: cuisine tips for a place without a menu. */
+.order-tips { margin: 8px 0 10px; padding-left: 20px; display: grid; gap: 8px; }
+.order-tips li { line-height: 1.45; }
