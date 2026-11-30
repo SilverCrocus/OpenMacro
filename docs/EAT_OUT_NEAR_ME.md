@@ -24,7 +24,7 @@
 - **Put on plate:** asks AI logging to estimate the dish again from its name, description and the kind of place. Its foods go on the plate to check before logging, as with *Describe*.
 - **Put on plate guards:** an answer that arrives after the plate was logged or discarded, or after *Start again*, is dropped, as in AI logging.
 - **Differences from the plan below:**
-  - Dishes have no tips of their own.
+  - Dishes have no tips of their own (see [Not built, and why](#not-built-and-why)).
   - Breakfasts count as meals at any hour, where a chain's breakfast counts only before 11 am: a menu's words don't say when a dish is served.
 - **Tested:** against a stand-in OpenAI-compatible server (the "Other" service), as no real key was used.
   - **iOS 27.2 Simulator:** *Set up AI to read menus* opened More, then a menu photo was chosen from the photo library. It read 6 dishes, picked a chicken poke bowl, salmon don and pork belly bao, and *Put on plate* filled the plate and named it after the dish.
@@ -144,6 +144,7 @@ The plan below asked for these. They were left out when the phases were built (D
 | Grey pins labelled when selected | Later, maybe | A tap on a grey pin opens the place, so a label first would only add a tap. If it's wanted, show grey pins' names once the map is zoomed right in. |
 | A map strip on a chain branch's page | Dropped | The user arrives from the map, and *Directions* is on the page. A second map would also mean a second WebGL map running on a phone. |
 | Matching branches by Wikidata brand ID | Dropped | Overture's brand field is missing from most Australian branches and sometimes names another business: it made a pizza place a Pizza Hut. Matching by the place's own name, with two targeted rules, finds the branches. |
+| A tip on each dish Snap the menu reads | Later | The model would write the tips, and could quote figures, which the cuisine tips are written never to do. *Ordering lighter* already shows tips for the kind of place on the same page. |
 | A dashboard tile | Open question | It's a choice about the app's entry points, not part of this feature. See [Open questions](#open-questions). |
 
 A map and list of places to eat near the user, showing what to order at each one to fit the rest of the day. Chains whose nutrition we have open their Eat out menu. Other places get ordering tips for their kind of food, and the user can photograph the menu so AI suggests what to order.
