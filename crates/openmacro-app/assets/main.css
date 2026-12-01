@@ -924,6 +924,72 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .ai-second p { margin: 0; flex: 1; }
 .ai-second button { flex: none; }
 
+/* While the AI looks: a line of light sweeps the photo, its lines say what
+   it's doing one after another, and placeholder rows wait for its answer
+   (see Analysing). */
+.ai-view.scanning img { filter: brightness(0.8) saturate(0.9); }
+.ai-scan { position: absolute; inset: 0; pointer-events: none; animation: ai-scan 2.2s ease-in-out infinite alternate; }
+.ai-scan::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent) 20%, #fff 50%, var(--accent) 80%, transparent);
+  box-shadow: 0 0 18px 6px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.ai-analysing { padding: 4px 2px 0; }
+.ai-status { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 650; }
+.ai-status-icon { display: grid; color: var(--accent); animation: ai-pulse 1.6s ease-in-out infinite; }
+.ai-status-icon .icon { width: 20px; height: 20px; }
+.ai-steps { display: grid; }
+.ai-steps > span { grid-area: 1 / 1; opacity: 0; animation: ai-step 2.6s var(--ease-out) both; }
+.ai-steps > span:nth-child(2) { animation-delay: 2.6s; }
+.ai-steps > span:last-child { animation-name: ai-step-last; animation-duration: 0.5s; animation-delay: 5.2s; }
+.ai-status-note { margin: 4px 0 0 30px; }
+.ai-skeleton { display: grid; gap: 8px; margin-top: 16px; }
+.ai-skeleton-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.sk {
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 30%, var(--surface-3) 50%, var(--surface-2) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.5s linear infinite;
+}
+.sk-name { width: 62%; height: 13px; }
+.sk-sub { width: 38%; grid-row: 2; }
+.sk-kcal { width: 34px; height: 18px; grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.ai-skeleton-row:nth-child(2) .sk-name { width: 46%; }
+.ai-skeleton-row:nth-child(3) .sk-name { width: 72%; }
+.ai-skeleton-row:nth-child(2) .sk { animation-delay: 0.12s; }
+.ai-skeleton-row:nth-child(3) .sk { animation-delay: 0.24s; }
+
+/* The answer's in: a tick pops beside how much was added. */
+.ai-found { display: flex; align-items: flex-start; gap: 12px; padding: 4px 2px 8px; }
+.ai-found p { margin: 0; }
+.ai-found-title { font-weight: 650; }
+.ai-found-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  animation: pop 0.45s var(--ease-spring) both;
+}
+.ai-found-badge .icon { width: 16px; height: 16px; stroke-width: 3; }
+
 /* A message about something the app did by itself, above the tab bar and
    any open sheet, with an optional Undo. */
 .toast {
@@ -1256,6 +1322,15 @@ a.action-chip:active { transform: scale(0.97); }
 @keyframes flash { from { color: var(--accent); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes count-from { from { --num: var(--from); } }
+@keyframes ai-scan { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes ai-pulse { 50% { opacity: 0.45; transform: scale(0.9); } }
+@keyframes ai-step {
+  0% { opacity: 0; transform: translateY(6px); }
+  15%, 85% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes ai-step-last { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @keyframes burst {
   0% { opacity: 0; transform: rotate(var(--angle)) translateY(-28px) scale(0.4); }
   15% { opacity: 1; }
@@ -1316,6 +1391,8 @@ a.action-chip:active { transform: scale(0.97); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .done-circle, .done-tick { stroke-dashoffset: 0; }
   .done-spark { display: none; }
+  .ai-steps > span:first-child { opacity: 1; }
+  .ai-scan { display: none; }
 }
 
 /* Eat out: Chains or Near me, and a place's details. */

@@ -8,6 +8,7 @@ use openmacro_ai::{Estimate, Item, Provider};
 use openmacro_core::nutrients::Nutrient;
 use serde_json::Value;
 
+use super::Icon;
 use crate::Route;
 use crate::ai::{self, KEY, SETTINGS};
 use crate::state::{AppState, PlateItem};
@@ -583,20 +584,47 @@ pub fn AiTab() -> Element {
                     "Sent to {service} to estimate the foods and amounts."
                 }
             },
-            Phase::Asking => rsx! {
-                if let Some(photo) = &round.photo {
-                    div { class: "ai-view",
-                        img { src: "{photo}", alt: "Your photo" }
+            Phase::Asking => {
+                let (steps, announce) = if round.correction.is_some() {
+                    (
+                        ["Reading your correction", "Looking again", "Updating the amounts"],
+                        format!("Updating your plate with {service}"),
+                    )
+                } else if round.photo.is_some() {
+                    (
+                        ["Looking at your photo", "Picking out each food", "Estimating the amounts"],
+                        format!("Analysing your photo with {service}"),
+                    )
+                } else {
+                    (
+                        ["Reading your description", "Picking out each food", "Estimating the amounts"],
+                        format!("Analysing your description with {service}"),
+                    )
+                };
+                rsx! {
+                    if let Some(photo) = &round.photo {
+                        // A line of light sweeps the photo while the AI looks.
+                        div { class: "ai-view scanning",
+                            img { src: "{photo}", alt: "Your photo" }
+                            div { class: "ai-scan", aria_hidden: "true" }
+                        }
+                    }
+                    Analysing {
+                        steps,
+                        announce,
+                        note: format!("Sent to {service}. This can take a few seconds."),
                     }
                 }
-                p { class: "muted pad", aria_live: "polite",
-                    if round.correction.is_some() { "Updating…" } else { "Working out what's there…" }
-                }
-            },
+            }
             Phase::Added => rsx! {
-                p { class: "pad", aria_live: "polite",
-                    if count == 1 { "Added 1 item to your plate." } else { "Added {count} items to your plate." }
-                    " These are estimates: tap an item to change its amount."
+                div { class: "ai-found", aria_live: "polite",
+                    span { class: "ai-found-badge", Icon { name: "check" } }
+                    div {
+                        p { class: "ai-found-title",
+                            if count == 1 { "Added 1 item to your plate." } else { "Added {count} items to your plate." }
+                        }
+                        p { class: "muted small", "These are estimates: tap an item to change its amount." }
+                    }
                 }
                 match round.second.clone() {
                     Second::Asking => rsx! {
@@ -703,6 +731,37 @@ pub fn AiTab() -> Element {
             }
             p { class: "muted small",
                 "Sent to {service} to estimate the foods and amounts."
+            }
+        }
+    }
+}
+
+/// What shows while the AI works: what it's doing, one line after another,
+/// over placeholder rows where its answer will go. The lines describe what
+/// the model does in its one reply, not progress it reports, so the last
+/// stays until the answer comes. Screen readers hear `announce` once.
+#[component]
+pub fn Analysing(steps: [&'static str; 3], announce: String, note: String) -> Element {
+    rsx! {
+        div { class: "ai-analysing", role: "status", aria_live: "polite",
+            span { class: "visually-hidden", "{announce}" }
+            div { class: "ai-status", aria_hidden: "true",
+                span { class: "ai-status-icon", Icon { name: "sparkles" } }
+                div { class: "ai-steps",
+                    for step in steps {
+                        span { key: "{step}", "{step}" }
+                    }
+                }
+            }
+            p { class: "muted small ai-status-note", "{note}" }
+            div { class: "ai-skeleton", aria_hidden: "true",
+                for i in 0..3 {
+                    div { key: "{i}", class: "ai-skeleton-row",
+                        div { class: "sk sk-name" }
+                        div { class: "sk sk-sub" }
+                        div { class: "sk sk-kcal" }
+                    }
+                }
             }
         }
     }
