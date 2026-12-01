@@ -6,6 +6,7 @@ mod back;
 mod backup;
 mod barcode;
 mod components;
+mod cuisine_tips;
 mod custom_food;
 mod eat_out;
 mod export;

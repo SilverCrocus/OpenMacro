@@ -13,7 +13,8 @@ pub const MIN_MEAL_DAY_SHARE: f64 = 0.15;
 /// this share of what's left instead.
 pub const MIN_MEAL_SHARE: f64 = 0.5;
 
-/// The most slices suggested of a pizza sold by the slice: a large pizza.
+/// The most of a main sold singly that's suggested: a large pizza's slices,
+/// or eight pieces of sushi.
 pub const MAX_SLICES: u32 = 8;
 
 /// A menu item as the suggestions see it.

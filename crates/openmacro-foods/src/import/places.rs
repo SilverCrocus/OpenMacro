@@ -4,9 +4,10 @@
 //! - **Kinds:** each place gets one of our own kinds ("Burgers", "Café",
 //!   "Poke & bowls") from its Overture category.
 //! - **Chains:** a place is a branch of one of our chains when its own name
-//!   has the chain's name in it. Overture's brand field is left alone: it's
-//!   missing from most Australian branches, and sometimes names another
-//!   business. A branch shows as its chain's kind.
+//!   has the chain's name in it. Overture's brand field is mostly left
+//!   alone: it's missing from most Australian branches, and sometimes names
+//!   another business. A branch shows as its chain's kind. Two exceptions:
+//!   see [`NOT_BRANCHES`] and [`BRANDED`].
 //! - **Suburbs and states:** states become "NSW", "VIC" and so on, and
 //!   postcodes four digits.
 //! - **Left out:** places marked closed, places below [`MIN_CONFIDENCE`],
@@ -39,6 +40,8 @@ pub const SAME_BRANCH_M: f64 = 150.0;
 /// the names a branch goes by (as [`normalise`]d, found as whole words in
 /// the place's name) and the kind its branches show as.
 pub const CHAINS: &[(&str, &[&str], &str)] = &[
+    ("bettys-burgers", &["bettys burgers"], "Burgers"),
+    ("boost-juice", &["boost juice"], "Juice & smoothies"),
     ("dominos", &["dominos"], "Pizza"),
     ("grilld", &["grilld"], "Burgers"),
     ("guzman-y-gomez", &["guzman y gomez", "gyg"], "Mexican"),
@@ -49,8 +52,14 @@ pub const CHAINS: &[(&str, &[&str], &str)] = &[
     ("oporto", &["oporto"], "Chicken"),
     ("pizza-hut", &["pizza hut"], "Pizza"),
     ("red-rooster", &["red rooster"], "Chicken"),
+    // "Rolld" as a whole word, so rolled ice cream doesn't match.
+    ("rolld", &["rolld"], "Vietnamese"),
     ("schnitz", &["schnitz"], "Schnitzel"),
+    ("soul-origin", &["soul origin"], "Café"),
     ("subway", &["subway"], "Sandwiches"),
+    ("sushi-hub", &["sushi hub"], "Sushi"),
+    // THISBOWL was called Fishbowl, and many listings still are.
+    ("thisbowl", &["thisbowl", "fishbowl"], "Salads"),
     ("zambrero", &["zambrero"], "Mexican"),
 ];
 
@@ -189,6 +198,38 @@ pub fn normalise(name: &str) -> String {
     out
 }
 
+/// Kinds of place that a name match doesn't make a branch: other
+/// businesses called "Fishbowl" (THISBOWL's old name) are fish and chip
+/// shops and restaurants.
+pub const NOT_BRANCHES: &[(&str, &[&str])] =
+    &[("thisbowl", &["Fish & chips", "Seafood", "Mediterranean"])];
+
+/// Chains with branches named only by where they are ("Oran Park",
+/// "Brisbane Airport"), matched by Overture's brand and the chain's website
+/// together: either alone also turns up on other businesses.
+pub const BRANDED: &[(&str, &str, &str)] = &[("soul-origin", "Soul Origin", "soulorigin.com.au")];
+
+/// The chain a place is a branch of, given its name, its kind from its
+/// Overture category, and Overture's brand and website for it.
+pub fn branch(
+    name: &str,
+    kind: &str,
+    brand: &str,
+    website: &str,
+) -> Option<&'static (&'static str, &'static [&'static str], &'static str)> {
+    if let Some(found) = chain(name) {
+        let other = NOT_BRANCHES
+            .iter()
+            .any(|(id, kinds)| *id == found.0 && kinds.contains(&kind));
+        return (!other).then_some(found);
+    }
+    let website = website.to_lowercase();
+    let (id, _, _) = BRANDED
+        .iter()
+        .find(|(_, b, site)| brand.trim().eq_ignore_ascii_case(b) && website.contains(site))?;
+    CHAINS.iter().find(|c| c.0 == *id)
+}
+
 /// The chain a place is a branch of, if any. Only the place's own name
 /// counts: Overture sometimes gives a place another business's brand.
 pub fn chain(name: &str) -> Option<&'static (&'static str, &'static [&'static str], &'static str)> {
@@ -275,6 +316,8 @@ pub fn read(csv_path: &Path) -> Result<(Vec<PlaceRecord>, usize)> {
     let (category_col, hierarchy_col) = (category_col?, hierarchy_col?);
     let (confidence_col, status_col, website_col) = (confidence_col?, status_col?, website_col?);
     let (locality_col, postcode_col, region_col) = (locality_col?, postcode_col?, region_col?);
+    // Optional, so older extracts still read.
+    let brand_col = col("brand_name").ok();
 
     let mut rows = Vec::new();
     let mut read = 0;
@@ -295,7 +338,12 @@ pub fn read(csv_path: &Path) -> Result<(Vec<PlaceRecord>, usize)> {
         let Some(kind) = kind(text(category_col), text(hierarchy_col)) else {
             continue;
         };
-        let branch = chain(text(name_col));
+        let branch = branch(
+            text(name_col),
+            &kind,
+            brand_col.map(text).unwrap_or_default(),
+            text(website_col),
+        );
         let chain = branch.map(|(id, _, _)| *id);
         let kind = branch.map_or(kind, |(_, _, kind)| (*kind).to_string());
         let key = chain.map_or_else(|| normalise(text(name_col)), |c| format!("chain:{c}"));
@@ -516,7 +564,38 @@ mod tests {
         assert_eq!(id("Oporto Café"), Some("oporto"));
         assert_eq!(id("Hungry Jack`s"), Some("hungry-jacks"));
         assert_eq!(id("Melbourne Central Grill'd"), Some("grilld"));
+        assert_eq!(id("Roll'd Vietnamese Food"), Some("rolld"));
+        assert_eq!(id("Betty's Burgers"), Some("bettys-burgers"));
+        assert_eq!(id("FISHBOWL - The Darling Exchange"), Some("thisbowl"));
+        assert_eq!(id("Soul Origin Westfield Woden"), Some("soul-origin"));
+        assert_eq!(id("Sushi Hub Woy Woy"), Some("sushi-hub"));
+        assert_eq!(id("Boost Juice Bar Innaloo"), Some("boost-juice"));
+        // Other businesses called Fishbowl aren't THISBOWL's; Soul Origin
+        // branches named by place are found by brand and website together.
+        let of = |name: &str, kind: &str, brand: &str, site: &str| {
+            branch(name, kind, brand, site).map(|(id, _, _)| *id)
+        };
+        assert_eq!(of("Fishbowl", "Salads", "", ""), Some("thisbowl"));
+        assert_eq!(of("Fishbowl Takeaway", "Fish & chips", "", ""), None);
+        assert_eq!(of("Grill'd", "Fish & chips", "", ""), Some("grilld"));
+        assert_eq!(
+            of(
+                "Oran Park",
+                "Fast food",
+                "Soul Origin",
+                "https://www.soulorigin.com.au/"
+            ),
+            Some("soul-origin")
+        );
+        assert_eq!(of("Oran Park", "Fast food", "Soul Origin", ""), None);
+        assert_eq!(
+            of("Soul of Asia", "Asian", "", "https://soulorigin.com.au"),
+            None
+        );
         // Whole words only, and never from a brand the name doesn't carry.
+        assert_eq!(id("Rolled Ice Cream Co"), None);
+        assert_eq!(id("Kebab Boost"), None);
+        assert_eq!(id("Sushi Hubb"), None);
         assert_eq!(id("Subwayz Juice"), None);
         assert_eq!(id("Nando Glasgow"), None);
         assert_eq!(id("Pizza Wine & Love"), None);

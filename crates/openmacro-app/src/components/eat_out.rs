@@ -14,6 +14,7 @@ use super::Icon;
 use super::logger::{ResultSection, amount_summary};
 use super::near_map::{NearMap, Pin};
 use crate::back::use_back_handler;
+use crate::cuisine_tips;
 use crate::eat_out::{self, Chain, MenuItem, Part};
 use crate::food_search::{EAT_OUT_SOURCE, FoundFood};
 use crate::foods::plate_item;
@@ -488,7 +489,10 @@ fn row(
         sub.push_str(&format!(" · {}", status.text(weekday, clock_24h)));
     }
     let tip = dish.or_else(|| {
-        let pick = pick?;
+        let Some(pick) = pick else {
+            // A chain with no meals, such as a juice bar.
+            return chain.map(|_| "Nutrition published: see the menu".to_string());
+        };
         let kcal = prefs::energy_text(pick.kcal);
         Some(if pick.fits {
             format!("Fits your day: {}, {kcal} · {}", pick.name, pick.macros)
@@ -742,6 +746,15 @@ fn PlaceDetail(near: Nearby) -> Element {
         p { class: "muted small",
             "This place doesn't publish its nutrition, so OpenMacro has no menu for it. You can still log what you eat there with Search, Quick Add or AI."
         }
+        if let Some(tips) = cuisine_tips::for_kind(&near.place.kind) {
+            h3 { class: "section-title", "Ordering lighter" }
+            ul { class: "order-tips",
+                for tip in tips.tips.iter() {
+                    li { key: "{tip}", "{tip}" }
+                }
+            }
+            p { class: "muted small", "General tips for {tips.food}, not this place's menu." }
+        }
     }
 }
 
@@ -820,6 +833,17 @@ mod tests {
             assert!(tip.starts_with("Has HotBird"), "{tip}");
             assert!(row(grilld.clone(), &[], "grilld sushi").is_none());
             assert!(row(grilld, &[Filter::Nutrition], "grilld").is_some());
+
+            // A juice bar has nutrition but no meals to pick from.
+            let boost = near(
+                "Boost Juice",
+                "Juice & smoothies",
+                Some("boost-juice"),
+                None,
+            );
+            let r = row(boost.clone(), &[Filter::Nutrition], "").unwrap();
+            assert_eq!(r.tip.as_deref(), Some("Nutrition published: see the menu"));
+            assert!(row(boost, &[Filter::HighProtein], "").is_none());
         });
     }
 }
