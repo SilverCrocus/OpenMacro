@@ -243,7 +243,7 @@ pub fn Dashboard() -> Element {
             prefs::weight_symbol()
         )
     });
-    let balance_text = balance.map_or("—".into(), |b| format!("{:+.0}", prefs::energy_value(b)));
+    let balance_text = balance.map_or("—".into(), |b| signed(prefs::energy_value(b)));
     let energy_unit = prefs::energy_symbol();
     let weight_unit = prefs::weight_symbol();
 
@@ -379,7 +379,7 @@ pub fn Dashboard() -> Element {
                 }
                 span { class: "energy-legend-plan",
                     "Plan "
-                    b { {format!("{:+.0}", prefs::energy_value(plan_delta))} }
+                    b { {signed(prefs::energy_value(plan_delta))} }
                 }
             }
         }
@@ -477,6 +477,20 @@ pub fn Dashboard() -> Element {
             }
         }
         WeighInCard {}
+    }
+}
+
+/// A balance with its sign: "+120", "−463" with a true minus, which sits
+/// level with the digits as a hyphen doesn't, or "0" when it rounds to
+/// nothing rather than "+0".
+fn signed(value: f64) -> String {
+    let rounded = value.round_ties_even();
+    if rounded == 0.0 {
+        "0".into()
+    } else if rounded > 0.0 {
+        format!("+{rounded:.0}")
+    } else {
+        format!("−{:.0}", rounded.abs())
     }
 }
 
@@ -610,5 +624,13 @@ mod tests {
         // Marks never leave the bar.
         let (_, balance, _) = balance_scale(Some(-5000.0), 0.0);
         assert!(balance.unwrap() >= 2.0);
+    }
+
+    #[test]
+    fn balances_read_with_their_sign() {
+        assert_eq!(signed(120.4), "+120");
+        assert_eq!(signed(-463.0), "−463");
+        assert_eq!(signed(0.3), "0");
+        assert_eq!(signed(-0.4), "0");
     }
 }
