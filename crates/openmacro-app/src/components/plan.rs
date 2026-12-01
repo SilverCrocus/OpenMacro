@@ -138,35 +138,32 @@ pub fn Plan() -> Element {
         header { class: "page-header",
             h1 { "Plan" }
         }
-        section { class: if due { "card plan-summary due" } else { "card plan-summary" },
-            div { class: "summary-ring",
-                Ring { fraction: countdown, size: 96 }
-                div { class: "summary-ring-label",
-                    if due {
-                        span { class: "summary-ring-num", "Now" }
-                    } else {
-                        span { class: "summary-ring-num", "{days}" }
-                        span { class: "muted", if days == 1 { "day" } else { "days" } }
-                    }
-                }
-            }
-            div { class: "summary-text",
-                span { class: "muted small",
+        // Number first, like the dashboard: days to the next check-in.
+        section { class: if due { "card hero plan-hero due" } else { "card hero plan-hero" },
+            div { class: "hero-text",
+                span { class: "hero-eyebrow",
                     if due {
                         "Your weekly check-in"
                     } else {
                         "Next check-in"
                     }
                 }
-                span { class: "summary-title",
-                    if due {
-                        "Ready now"
-                    } else {
-                        {due_date.format("%A %-d %b").to_string()}
+                if due {
+                    span { class: "hero-figure", "Now" }
+                    span { class: "hero-label", "Ready when you are" }
+                } else {
+                    span { class: "hero-figure",
+                        "{days}"
+                        span { class: "hero-unit", if days == 1 { " day" } else { " days" } }
                     }
+                    span { class: "hero-label", {due_date.format("%A %-d %b").to_string()} }
                 }
-                span { class: "summary-goal", "{goal_line}" }
-                span { class: "muted small", "{eta_line}" }
+                span { class: "hero-chip plan-goal", "{goal_line}" }
+                span { class: "plan-eta", "{eta_line}" }
+            }
+            div { class: "hero-ring",
+                Ring { fraction: countdown, size: 96, tone: "glow" }
+                span { class: "hero-ring-icon", Icon { name: "calendar-check" } }
             }
         }
         div { class: "action-chips",
@@ -525,23 +522,54 @@ fn TargetsChart() -> Element {
     let bar_max = week.iter().map(|d| d.kcal).fold(1.0, f64::max);
     let average = week.iter().map(|d| d.kcal).sum::<f64>() / 7.0;
 
+    // Each day's energy shows over its bar only when the days differ (with
+    // calorie shifting); otherwise the average says it once.
+    let shifted = week
+        .iter()
+        .any(|d| prefs::energy(d.kcal) != prefs::energy(week[0].kcal));
+    // The legend under the chart, which also gives each macro's grams: one
+    // figure, or the week's range when the days differ.
+    let grams = |amount: fn(&MacroTargets) -> f64| {
+        let low = week.iter().map(amount).fold(f64::INFINITY, f64::min);
+        let high = week.iter().map(amount).fold(f64::NEG_INFINITY, f64::max);
+        if fmt0(low) == fmt0(high) {
+            format!("{} g", fmt0(low))
+        } else {
+            format!("{}–{} g", fmt0(low), fmt0(high))
+        }
+    };
+    let legend = [
+        ("Protein", "protein", grams(|d| d.protein_g)),
+        ("Fat", "fat", grams(|d| d.fat_g)),
+        ("Carbs", "carbs", grams(|d| d.carbs_g)),
+    ];
+
     rsx! {
+        div { class: "section-head",
+            h2 { "This week's targets" }
+            span { class: "card-head-note", "Avg {prefs::energy_text(average)}" }
+        }
         section { class: "card",
-            div { class: "card-head",
-                h2 { "This week's targets" }
-                span { class: "card-head-note", "Avg {prefs::energy_text(average)}" }
-            }
             div { class: "plan-bars",
                 for (i , (_ , letter)) in WEEKDAYS.iter().enumerate() {
                     div { key: "{i}", class: "plan-col",
-                        span { class: "plan-kcal", {prefs::energy(week[i].kcal)} }
+                        if shifted {
+                            span { class: "plan-kcal", {prefs::energy(week[i].kcal)} }
+                        }
                         div { class: "plan-stack", style: "height: {week[i].kcal / bar_max * 100.0}%",
                             div { class: "seg protein", style: "flex: {week[i].protein_g * 4.0}" }
                             div { class: "seg fat", style: "flex: {week[i].fat_g * 9.0}" }
                             div { class: "seg carbs", style: "flex: {week[i].carbs_g * 4.0}" }
                         }
-                        span { class: "muted small", {format!("{}P {}F {}C", fmt0(week[i].protein_g), fmt0(week[i].fat_g), fmt0(week[i].carbs_g))} }
-                        span { class: "muted", "{letter}" }
+                        span { class: "plan-day", "{letter}" }
+                    }
+                }
+            }
+            div { class: "plan-legend",
+                for (label , tone , text) in legend {
+                    div { key: "{tone}", class: "plan-legend-item tone-{tone}",
+                        span { class: "plan-legend-label", "{label}" }
+                        span { class: "plan-legend-value", "{text}" }
                     }
                 }
             }

@@ -486,16 +486,12 @@ pub fn Sparkline(values: Vec<f64>, class: &'static str) -> Element {
 #[component]
 pub fn MacroStrip(totals: NutrientProfile, target: MacroTargets) -> Element {
     let mut remaining = use_signal(|| false);
+    // Each cell's symbol matches the dashboard's macro cards.
     let cells = [
-        (
-            crate::prefs::energy_symbol(),
-            Nutrient::Energy,
-            target.kcal,
-            "kcal",
-        ),
-        ("P", Nutrient::Protein, target.protein_g, "protein"),
-        ("F", Nutrient::Fat, target.fat_g, "fat"),
-        ("C", Nutrient::Carbs, target.carbs_g, "carbs"),
+        ("flame", Nutrient::Energy, target.kcal, "kcal"),
+        ("drumstick", Nutrient::Protein, target.protein_g, "protein"),
+        ("drop", Nutrient::Fat, target.fat_g, "fat"),
+        ("wheat", Nutrient::Carbs, target.carbs_g, "carbs"),
     ];
     let mode = if remaining() { "Remaining" } else { "Eaten" };
     rsx! {
@@ -503,7 +499,7 @@ pub fn MacroStrip(totals: NutrientProfile, target: MacroTargets) -> Element {
             class: "macro-strip",
             aria_label: "{mode}. Tap to switch between eaten and remaining.",
             onclick: move |_| remaining.set(!remaining()),
-            for (letter , nutrient , goal , class) in cells {
+            for (icon , nutrient , goal , class) in cells {
                 {
                     let value = totals.get_or_zero(nutrient);
                     let shown = if remaining() { (goal - value).max(0.0) } else { value };
@@ -513,9 +509,9 @@ pub fn MacroStrip(totals: NutrientProfile, target: MacroTargets) -> Element {
                         if nutrient == Nutrient::Energy { crate::prefs::energy(v) } else { fmt0(v) }
                     };
                     rsx! {
-                        div { key: "{letter}", class: if over { "macro-cell {class} over" } else { "macro-cell {class}" },
+                        div { key: "{class}", class: if over { "macro-cell {class} over" } else { "macro-cell {class}" },
                             div { class: "macro-cell-text",
-                                span { class: "macro-letter", "{letter}" }
+                                span { class: "macro-icon", Icon { name: icon } }
                                 span { class: "num", {num(shown)} }
                                 if remaining() {
                                     span { class: "muted", "left" }
