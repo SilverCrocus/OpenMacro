@@ -334,7 +334,11 @@ pub(super) fn SnapTheMenu(
             div { class: "menu-snap",
                 h3 { class: "section-title", "Snap the menu" }
                 {photos}
-                p { class: "muted", role: "status", aria_live: "polite", "Reading the menu…" }
+                super::ai_log::Analysing {
+                    steps: ["Reading the menu", "Picking out each dish", "Estimating each dish"],
+                    announce: "Reading the menu",
+                    note: "This can take a few seconds.",
+                }
             }
         },
         Phase::Failed(message) => rsx! {
