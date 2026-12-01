@@ -170,7 +170,7 @@ fn arrived(state: AppState, id: i64, result: Result<Estimate, ai::Failed>) {
                 JOBS.write().retain(|j| j.id != id);
                 crate::components::ai_log::second_failed(plate, asked);
             }
-            // Tried again when the app next opens.
+            // Tried again when the app next opens or comes back.
             Target::Logged(_) => {
                 if job.attempts >= MAX_ATTEMPTS {
                     JOBS.write().retain(|j| j.id != id);
@@ -318,20 +318,28 @@ pub fn use_second_opinions(state: AppState) {
         *JOBS.write() = state.persist.peek().load_second_opinions();
         resume(state);
     });
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     use_hook(move || {
         spawn(async move {
-            // MainActivity sends this when the app resumes.
-            let mut shown = document::eval(
-                "window.addEventListener('openmacro-resume', () => dioxus.send(true));
-                await new Promise(() => {});",
-            );
+            let mut shown = document::eval(&format!("{SHOWN} await new Promise(() => {{}});"));
             while shown.recv::<bool>().await.is_ok() {
                 resume(state);
             }
         });
     });
 }
+
+/// Script that sends `true` each time the app comes back to the screen.
+/// MainActivity sends `openmacro-resume` when the app resumes.
+#[cfg(target_os = "android")]
+const SHOWN: &str = "window.addEventListener('openmacro-resume', () => dioxus.send(true));";
+
+/// Script that sends `true` each time the app comes back to the screen:
+/// the web view's page is hidden while the app is in the background.
+#[cfg(target_os = "ios")]
+const SHOWN: &str = "document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') dioxus.send(true);
+});";
 
 #[cfg(test)]
 mod tests {

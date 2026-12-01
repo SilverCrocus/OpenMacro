@@ -843,6 +843,10 @@ pub fn AiSettingsCard() -> Element {
                     span { if custom { "Model" } else { "Model name, as the service writes it" } }
                     input {
                         r#type: "text",
+                        // Model names are exact: no capitals or corrections.
+                        "autocapitalize": "off",
+                        "autocorrect": "off",
+                        "spellcheck": "false",
                         placeholder: if custom { "The service's model name" } else { recommended },
                         value: "{settings.model}",
                         onchange: move |e| {
@@ -876,6 +880,9 @@ pub fn AiSettingsCard() -> Element {
                     span { "Second opinion's model name, as the service writes it" }
                     input {
                         r#type: "text",
+                        "autocapitalize": "off",
+                        "autocorrect": "off",
+                        "spellcheck": "false",
                         value: "{settings.second_model}",
                         onchange: move |e| SETTINGS.write().second_model = e.value().trim().to_string(),
                     }
