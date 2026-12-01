@@ -14,6 +14,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, params, params_fro
 
 #[cfg(feature = "import")]
 pub mod import;
+pub mod places;
 
 pub type Result<T> = rusqlite::Result<T>;
 

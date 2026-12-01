@@ -1,6 +1,6 @@
 # Contributing to OpenMacro
 
-Thanks for helping! OpenMacro is a free, open-source nutrition coach, and contributions of every size are welcome: bug reports, ideas, food data fixes, docs, design and code.
+Thanks for helping! OpenMacro is a free nutrition coach built in the open, and contributions of every size are welcome: bug reports, ideas, food data fixes, docs, design and code.
 
 ## Ways to help
 
@@ -55,4 +55,4 @@ Be kind and constructive. This project follows the [Contributor Covenant](CODE_O
 
 ## Licence
 
-By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).
+OpenMacro's code is published under the [PolyForm Noncommercial License 1.0.0](LICENSE), and the app is also distributed through the app stores. So that your contribution can go into those releases, by contributing you license it to Hivin Diyagama under the [MIT License](https://opensource.org/license/mit), and agree that it may be published under OpenMacro's licence.

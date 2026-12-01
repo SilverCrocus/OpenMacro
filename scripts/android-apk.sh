@@ -19,8 +19,14 @@ project="$root/target/dx/open-macro/release/android/app"
 # and APK (repackaging over an old APK leaves unused space in it).
 rm -rf "$project/app/src/main/jniLibs" "$project/app/build/outputs/apk"
 
+# The places database is optional: Eat out near me falls back to a sample.
+features=(--features bundled-foods)
+if [ -f "$root/crates/openmacro-app/assets/places.db" ]; then
+    features+=(--features bundled-places)
+fi
+
 (cd "$root" && dx build --release --package openmacro-app --platform android \
-    --target "$target" --features bundled-foods >&2)
+    --target "$target" "${features[@]}" >&2)
 
 cp -r "$root/crates/openmacro-app/android/res/." "$project/app/src/main/res/"
 (cd "$project" && ./gradlew --quiet assembleDebug >&2)

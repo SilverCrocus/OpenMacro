@@ -49,6 +49,7 @@ Status of the features in [FEATURES.md](FEATURES.md), in the order we plan to bu
 |---|---|---|
 | 1 | ⏭ **Steps** | Read steps from Health Connect and show them on the dashboard. |
 | 2 | ⏭ **Background sync** | Sync with Health Connect while OpenMacro is closed (needs WorkManager and the background read permission). |
+| 3 | 🚧 **Eat out near me** | Places to eat nearby (Australia), with what to order at each to fit the day. **Done:** a list by distance from an on-phone places file (Overture Maps), with chain branches opening their menus and directions; a map above it (MapLibre with OpenFreeMap tiles) with labelled pins for chain branches; filter chips, search and opening hours from OpenStreetMap; six more chain menus (19 in all) with ordering tips for other places; and *Snap the menu*, where AI reads a menu photo and the app suggests what to order. Both on Android and iOS. Snap the menu's estimates from a menu's words are about half within 20% (measured in December 2026). **Next:** check Snap the menu on real menu photos, and on independent restaurants. The location isn't sent anywhere; only map tiles load, for the area on screen. See [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md). |
 
 ## Later
 

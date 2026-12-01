@@ -14,6 +14,8 @@
 //! - [`targets`]: goal-driven calorie targets, weekly distribution and macro splits.
 //! - [`checkin`]: weekly check-in timing and the days to review before one.
 //! - [`eat_out`]: what to order when eating out, from what's left of the day.
+//! - [`places`]: places to eat near a point, and the distance maths.
+//! - [`hours`]: opening hours in OpenStreetMap's syntax, and whether a place is open.
 
 pub mod bmr;
 pub mod body;
@@ -21,9 +23,11 @@ pub mod checkin;
 pub mod eat_out;
 pub mod expenditure;
 pub mod food;
+pub mod hours;
 pub mod log;
 pub mod micros;
 pub mod nutrients;
+pub mod places;
 pub mod recipe;
 pub mod targets;
 pub mod trend;

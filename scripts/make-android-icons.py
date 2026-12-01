@@ -11,6 +11,9 @@ numbers below, so this script is its source. It writes:
   one-colour ring for themed icons (Android 13+), plus square icons for older
   launchers;
 - crates/openmacro-app/assets/icon-192.png, the app's favicon;
+- the 1024 px square iOS icon (no transparency; iOS rounds the corners) in
+  crates/openmacro-app/ios/Assets.xcassets, which scripts/ios-app.sh
+  compiles into the app;
 - docs/images/icon-rounded.png and promo/tour/assets/icon.png, the icon
   with rounded corners for the README and the promo video.
 
@@ -137,6 +140,12 @@ def rounded(size: int) -> Image.Image:
     return icon
 
 
+def write_ios_icon() -> None:
+    folder = ROOT / "crates/openmacro-app/ios/Assets.xcassets/AppIcon.appiconset"
+    folder.mkdir(parents=True, exist_ok=True)
+    square().convert("RGB").resize((1024, 1024), Image.LANCZOS).save(folder / "AppIcon.png", optimize=True)
+
+
 def main() -> None:
     foreground = ring(1.0)
     monochrome = ring(1.0, single_colour="#ffffff", glow=False)
@@ -177,6 +186,7 @@ def main() -> None:
     )
 
     legacy.resize((192, 192), Image.LANCZOS).save(ROOT / "crates/openmacro-app/assets/icon-192.png", optimize=True)
+    write_ios_icon()
     for path in ("docs/images/icon-rounded.png", "promo/tour/assets/icon.png"):
         rounded(512).save(ROOT / path, optimize=True)
 

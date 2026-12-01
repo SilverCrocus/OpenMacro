@@ -407,7 +407,7 @@ class HealthPrivacyActivity : AppCompatActivity() {
 
                 OpenMacro has no account or server, and doesn't send your health data anywhere: it stays in OpenMacro and Health Connect on this phone. You can turn the connection off in OpenMacro (More > Health Connect), and remove OpenMacro's access and data in Health Connect, at any time.
 
-                OpenMacro is open source: github.com/SilverCrocus/OpenMacro
+                OpenMacro's source code is public: github.com/SilverCrocus/OpenMacro
             """.trimIndent()
         }
         val column = LinearLayout(this).apply {

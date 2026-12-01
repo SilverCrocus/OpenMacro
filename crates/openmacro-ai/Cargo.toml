@@ -26,3 +26,7 @@ eval = ["foods", "dep:ureq", "dep:csv"]
 [[bin]]
 name = "food-photo-eval"
 required-features = ["eval"]
+
+[[bin]]
+name = "menu-eval"
+required-features = ["eval"]
