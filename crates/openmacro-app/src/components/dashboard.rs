@@ -48,22 +48,26 @@ pub fn Dashboard() -> Element {
     let today_targets = coach.target_for(today);
     let today_kcal = today_totals.get_or_zero(Nutrient::Energy);
     let today_target = today_targets.kcal;
+    // Name, tone, icon, eaten and target.
     let today_macros = [
         (
             "Protein",
             "protein",
+            "drumstick",
             today_totals.get_or_zero(Nutrient::Protein),
             today_targets.protein_g,
         ),
         (
             "Fat",
             "fat",
+            "drop",
             today_totals.get_or_zero(Nutrient::Fat),
             today_targets.fat_g,
         ),
         (
             "Carbs",
             "carbs",
+            "wheat",
             today_totals.get_or_zero(Nutrient::Carbs),
             today_targets.carbs_g,
         ),
@@ -270,53 +274,49 @@ pub fn Dashboard() -> Element {
                 }
             }
         }
-        section { class: "card hero",
-            div { class: "hero-top",
-                div { class: "hero-side",
-                    span { class: "hero-side-label", "Eaten" }
-                    span { class: "hero-side-num", Count { value: eaten_value, from: 0 } }
+        // Number first: what's left today, with the ring beside it.
+        section { class: if is_over { "card hero over" } else { "card hero" },
+            div { class: "hero-text",
+                span { class: "hero-figure",
+                    Count { value: left_value, from: if is_over { 0 } else { target_value } }
                 }
-                div { class: "hero-ring",
-                    Ring { fraction: today_kcal / today_target.max(1.0), size: 148, tone: "glow" }
-                    div { class: "hero-ring-label",
-                        span { class: "hero-ring-num",
-                            Count { value: left_value, from: if is_over { 0 } else { target_value } }
-                        }
-                        span { class: "hero-ring-unit", "{energy_unit} {left_word}" }
-                    }
-                }
-                div { class: "hero-side",
-                    span { class: "hero-side-label", "Target" }
-                    span { class: "hero-side-num", {prefs::energy(today_target)} }
+                span { class: "hero-label", "{energy_unit} {left_word}" }
+                span { class: "hero-chip",
+                    span { class: "num", Count { value: eaten_value, from: 0 } }
+                    " eaten · "
+                    span { class: "num", {prefs::energy(today_target)} }
+                    " target"
                 }
             }
-            div { class: "hero-macros",
-                for (label , tone , eaten , goal) in today_macros {
-                    div {
-                        key: "{tone}",
-                        class: if eaten > goal * 1.05 { "hero-macro {tone} over" } else { "hero-macro {tone}" },
-                        span { class: "hero-macro-label", "{label}" }
-                        span { class: "hero-macro-value",
-                            span { class: "num", {fmt0(eaten)} }
-                            span { class: "muted", " / {fmt0(goal)} g" }
-                        }
-                        div { class: "bar-track",
-                            div {
-                                class: "bar-fill",
-                                style: "width: {(eaten / goal.max(1.0) * 100.0).clamp(0.0, 100.0):.0}%",
-                            }
-                        }
+            div { class: "hero-ring",
+                Ring { fraction: today_kcal / today_target.max(1.0), size: 104, tone: "glow" }
+                span { class: "hero-ring-icon", Icon { name: "flame" } }
+            }
+        }
+        div { class: "macro-tiles",
+            for (label , tone , icon , eaten , goal) in today_macros {
+                section {
+                    key: "{tone}",
+                    class: if eaten > goal * 1.05 { "card macro-tile {tone} over" } else { "card macro-tile {tone}" },
+                    div { class: "macro-tile-num",
+                        span { class: "num", {fmt0(eaten)} }
+                        span { class: "unit", " / {fmt0(goal)} g" }
+                    }
+                    span { class: "macro-tile-label", "{label}" }
+                    div { class: "macro-tile-ring",
+                        Ring { fraction: eaten / goal.max(1.0), size: 56, tone }
+                        span { class: "macro-tile-icon", Icon { name: icon } }
                     }
                 }
             }
         }
-        section { class: "card",
-            div { class: "card-head",
-                h2 { "This week" }
-                if let Some(avg) = week_avg {
-                    span { class: "card-head-note", "Avg {avg} {energy_unit}" }
-                }
+        div { class: "section-head",
+            h2 { "This week" }
+            if let Some(avg) = week_avg {
+                span { class: "card-head-note", "Avg {avg} {energy_unit}" }
             }
+        }
+        section { class: "card",
             div { class: "week-bars",
                 for (label , eaten , target , is_today) in week {
                     div { key: "{label}", class: if is_today { "week-col today" } else { "week-col" },
@@ -329,6 +329,9 @@ pub fn Dashboard() -> Element {
                     }
                 }
             }
+        }
+        div { class: "section-head",
+            h2 { "Your progress" }
         }
         div { class: "tiles",
             Link { to: super::insight::route("expenditure"), class: "card tile link-tile tone-exp",
