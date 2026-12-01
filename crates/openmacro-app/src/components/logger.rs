@@ -7,8 +7,9 @@ use openmacro_core::food::{Amount, Food};
 use openmacro_core::nutrients::{
     KCAL_PER_G_CARBS, KCAL_PER_G_FAT, KCAL_PER_G_PROTEIN, Nutrient, NutrientProfile,
 };
+use openmacro_core::targets::MacroTargets;
 
-use super::{Icon, fmt1, food_icon, hour_label, macro_tags};
+use super::{Icon, fmt0, fmt1, food_icon, hour_label, macro_tags};
 use crate::back::use_back_handler;
 use crate::food_search::{self, Database, FoundFood};
 use crate::foods::plate_item;
@@ -277,8 +278,23 @@ fn PlateActions(
     children: Element,
 ) -> Element {
     let state = use_context::<AppState>();
+    let coach = use_context::<Memo<CoachSnapshot>>();
+    // What logging the plate would do to its day (not for a recipe's
+    // ingredients, which aren't being eaten).
+    let impact = (count > 0 && !editing_recipe).then(|| {
+        let plate = state.plate.read();
+        (
+            day_totals(&state.log.read(), plate.date),
+            plate.totals(),
+            coach.read().target_for(plate.date),
+        )
+    });
     rsx! {
         footer { class: "sheet-footer plate-actions",
+            if let Some((day, adds, target)) = impact {
+                PlateImpact { day, adds, target }
+            }
+            div { class: "plate-buttons",
             {children}
             if editing_recipe {
                 button { onclick: move |_| state.close_plate(), "Cancel" }
@@ -290,6 +306,65 @@ fn PlateActions(
             }
             if ai_pending {
                 super::ai_log::PendingAction {}
+            }
+            }
+        }
+    }
+}
+
+/// What logging the plate does to its day: for energy and each macro, what
+/// the plate adds, over a bar of what's already eaten (dim) and the plate
+/// (bright) against the day's target. Past the target the plate's part
+/// turns red.
+#[component]
+fn PlateImpact(day: NutrientProfile, adds: NutrientProfile, target: MacroTargets) -> Element {
+    let cells = [
+        ("flame", "kcal", Nutrient::Energy, target.kcal),
+        ("drumstick", "protein", Nutrient::Protein, target.protein_g),
+        ("drop", "fat", Nutrient::Fat, target.fat_g),
+        ("wheat", "carbs", Nutrient::Carbs, target.carbs_g),
+    ];
+    let kcal_after = day.get_or_zero(Nutrient::Energy) + adds.get_or_zero(Nutrient::Energy);
+    let summary = format!(
+        "Logging this adds {}, {} g protein, {} g fat and {} g carbs. Your day would be {} of {}.",
+        prefs::energy_text(adds.get_or_zero(Nutrient::Energy)),
+        fmt0(adds.get_or_zero(Nutrient::Protein)),
+        fmt0(adds.get_or_zero(Nutrient::Fat)),
+        fmt0(adds.get_or_zero(Nutrient::Carbs)),
+        prefs::energy(kcal_after),
+        prefs::energy_text(target.kcal),
+    );
+    rsx! {
+        div { class: "plate-impact", role: "img", aria_label: "{summary}",
+            for (icon , tone , nutrient , goal) in cells {
+                {
+                    let before = day.get_or_zero(nutrient);
+                    let added = adds.get_or_zero(nutrient);
+                    let goal = goal.max(1.0);
+                    let before_pct = (before / goal * 100.0).clamp(0.0, 100.0);
+                    let after_pct = ((before + added) / goal * 100.0).clamp(0.0, 100.0);
+                    let over = before + added > goal * 1.05;
+                    let shown = if nutrient == Nutrient::Energy {
+                        prefs::energy(added)
+                    } else {
+                        format!("{}g", fmt0(added))
+                    };
+                    rsx! {
+                        div { key: "{tone}", class: if over { "impact-cell {tone} over" } else { "impact-cell {tone}" },
+                            div { class: "impact-text",
+                                span { class: "macro-icon", Icon { name: icon } }
+                                span { class: "num", "+{shown}" }
+                            }
+                            div { class: "impact-track",
+                                div { class: "impact-day", style: "width: {before_pct:.1}%" }
+                                div {
+                                    class: "impact-plate",
+                                    style: "left: {before_pct:.1}%; width: {after_pct - before_pct:.1}%",
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

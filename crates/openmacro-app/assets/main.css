@@ -1132,8 +1132,26 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 
 /* Recipes */
 
-.plate-actions { display: flex; gap: 8px; padding-top: 12px; }
-.plate-actions button { flex: 1; padding: 14px; }
+.plate-actions { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.plate-buttons { display: flex; gap: 8px; }
+.plate-buttons button { flex: 1; padding: 14px; }
+
+/* What logging the plate does to the day (see PlateImpact): the plate's
+   part of each bar, bright, after the day's so far, dim. */
+.plate-impact { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.impact-cell.kcal { --tone: var(--kcal); }
+.impact-cell.protein { --tone: var(--protein); }
+.impact-cell.fat { --tone: var(--fat); }
+.impact-cell.carbs { --tone: var(--carbs); }
+.impact-text { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; overflow: hidden; }
+.impact-text .num { font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.impact-cell .macro-icon { color: var(--tone); }
+.impact-track { position: relative; height: 6px; margin-top: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.impact-day, .impact-plate { position: absolute; top: 0; bottom: 0; transition: left 0.4s var(--ease-out), width 0.4s var(--ease-out); }
+.impact-day { left: 0; background: var(--tone); opacity: 0.35; }
+.impact-plate { background: var(--tone); border-radius: 0 999px 999px 0; }
+.impact-cell.over .impact-plate { background: var(--danger); }
+.impact-cell.over .num { color: var(--danger); }
 .recipe-preview { font-variant-numeric: tabular-nums; margin: 8px 0; }
 
 /* Backup */
