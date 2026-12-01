@@ -586,6 +586,7 @@ impl AppState {
             })
             .collect();
         let logged = self.insert_entries(entries);
+        crate::components::celebrate::plate_logged();
         self.selected_date.set(date);
         // A second opinion still on its way now updates the logged meal.
         crate::second_opinion::plate_logged(self, number, &logged);

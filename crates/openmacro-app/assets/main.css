@@ -342,6 +342,13 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .ring.fat .ring-fill { stroke: var(--fat); }
 .ring.carbs .ring-fill { stroke: var(--carbs); }
 .ring .ring-fill.over { stroke: var(--danger); }
+/* More protein than the target isn't a problem, so it stays pink where
+   energy, fat and carbs turn red. */
+.ring.protein .ring-fill.over { stroke: var(--protein); }
+.macro-tile.protein.over .macro-tile-icon { color: var(--protein); }
+.macro-cell.protein.over .bar-fill { background-color: var(--protein); }
+.impact-cell.protein.over .impact-plate { background: var(--protein); }
+.impact-cell.protein.over .num { color: inherit; }
 /* A light sheen over the top of every arc, whatever its colour. The
    gradient and the glow filter are drawn once, in RingDefs. */
 .ring-sheen { stroke: url(#ring-sheen); transition: stroke-dasharray 0.6s var(--ease-out); }
@@ -710,6 +717,73 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
   .macro-tile-num { font-size: 19px; }
   .macro-tile-num .unit { font-size: 11px; }
 }
+
+/* Days logged in a row, by the dashboard's title. */
+.streak-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px 7px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.streak-chip .icon { width: 18px; height: 18px; color: var(--exp); }
+
+/* A celebration after logging (see celebrate.rs): a card at the top, with
+   confetti bursting from its badge. */
+.celebration {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 480px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--float-shadow);
+  animation: celebrate-in 0.5s var(--ease-spring) both;
+}
+.celebration.streak { --tone: var(--exp); }
+.celebration.protein { --tone: var(--protein); }
+.celebration-badge {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--tone);
+  background: var(--surface-2);
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+  animation: pop 0.5s 0.1s var(--ease-spring) both;
+}
+.celebration-badge .icon { width: 24px; height: 24px; }
+.confetti { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.confetti-bit {
+  position: absolute;
+  left: -3px;
+  top: -5px;
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--bit);
+  opacity: 0;
+  animation: confetti 0.9s var(--ease-out) both;
+}
+.celebration-text { min-width: 0; }
+.celebration-text p { margin: 0; }
+.celebration-title { font-size: 15px; font-weight: 750; }
 
 /* Titles above groups of cards, rather than inside them. */
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 24px 4px 12px; }
@@ -1364,6 +1438,12 @@ a.action-chip:active { transform: scale(0.97); }
   100% { opacity: 0; transform: translateY(-6px); }
 }
 @keyframes ai-step-last { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes celebrate-in { from { opacity: 0; transform: translate(-50%, -16px) scale(0.96); } }
+@keyframes confetti {
+  0% { opacity: 0; transform: rotate(var(--angle)) translateY(-8px) rotate(0deg) scale(0.5); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateY(calc(-1 * var(--distance))) rotate(var(--spin)) scale(1); }
+}
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @keyframes burst {
   0% { opacity: 0; transform: rotate(var(--angle)) translateY(-28px) scale(0.4); }
@@ -1427,6 +1507,7 @@ a.action-chip:active { transform: scale(0.97); }
   .done-spark { display: none; }
   .ai-steps > span:first-child { opacity: 1; }
   .ai-scan { display: none; }
+  .confetti { display: none; }
 }
 
 /* Eat out: Chains or Near me, and a place's details. */
