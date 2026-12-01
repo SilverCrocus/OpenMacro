@@ -23,7 +23,8 @@ benchmarks, which lag a model generation behind.
 - **Two ways to get calories:**
   - **Model:** the model's own estimate.
   - **Database:** each food matched by name to OpenMacro's food database,
-    with nutrients taken from the match.
+    with nutrients taken from the match, or the model's own estimate when
+    no food is close enough (see [Matching](#matching-foods-to-the-database)).
 - **Calls:** November 2026. Gemini through OpenRouter, with the reply's
   JSON schema enforced. Claude through Anthropic's own API, free-form:
   with the schema enforced, Claude Sonnet 5.5 answered with placeholder
@@ -40,7 +41,7 @@ benchmarks, which lag a model generation behind.
     per user per month at three photos a day. Gemini costs are what
     OpenRouter billed; Claude costs are tokens at Anthropic's list price.
 
-The whole comparison cost about $12.
+The whole comparison cost about $16.
 
 ## Results
 
@@ -48,14 +49,14 @@ All 456 photos:
 
 | Model | Calories off (model) | Median error | CCC | Calories off (database) | Weight: median error | Time | Per 1,000 photos | Per user per month |
 |---|---|---|---|---|---|---|---|---|
-| **Gemini 4 Carbon** | 75 kcal | 24% | 0.83 | 77 kcal | 19% | 14.6 s | $9.28 | $0.84 |
-| Gemini 3.8 Flash, low thinking | 81 kcal | 26% | 0.81 | 104 kcal | 20% | 5.2 s | $2.08 | $0.19 |
-| Gemini 3.1 Flash Lite (app default) | 87 kcal | 27% | 0.79 | 104 kcal | 21% | 4.4 s | $0.72 | $0.06 |
-| Claude Sonnet 5.5, low effort | 91 kcal | 28% | 0.77 | 117 kcal | 25% | 3.9 s | $4.23 | $0.38 |
-| Claude Sonnet 5.5 | 91 kcal | 28% | 0.77 | 117 kcal | 26% | 3.6 s | $4.60 | $0.41 |
-| Claude Haiku 5.5 | 102 kcal | 32% | 0.77 | 131 kcal | 36% | 5.8 s | $0.49 | $0.04 |
-| Claude Haiku 5.5, high effort | 105 kcal | 34% | 0.75 | 134 kcal | 35% | 5.9 s | $0.58 | $0.05 |
-| Claude Haiku 5.5, low effort | 113 kcal | 34% | 0.74 | 134 kcal | 35% | 3.7 s | $0.30 | $0.03 |
+| **Gemini 4 Carbon** | 75 kcal | 24% | 0.83 | 76 kcal | 19% | 14.6 s | $9.28 | $0.84 |
+| Gemini 3.8 Flash, low thinking | 81 kcal | 26% | 0.81 | 82 kcal | 20% | 5.2 s | $2.08 | $0.19 |
+| Gemini 3.1 Flash Lite (app default) | 87 kcal | 27% | 0.79 | 88 kcal | 21% | 4.4 s | $0.72 | $0.06 |
+| Claude Sonnet 5.5, low effort | 91 kcal | 28% | 0.77 | 91 kcal | 25% | 3.9 s | $4.23 | $0.38 |
+| Claude Sonnet 5.5 | 91 kcal | 28% | 0.77 | 92 kcal | 26% | 3.6 s | $4.60 | $0.41 |
+| Claude Haiku 5.5 | 102 kcal | 32% | 0.77 | 105 kcal | 36% | 5.8 s | $0.49 | $0.04 |
+| Claude Haiku 5.5, high effort | 105 kcal | 34% | 0.75 | 108 kcal | 35% | 5.9 s | $0.58 | $0.05 |
+| Claude Haiku 5.5, low effort | 113 kcal | 34% | 0.74 | 117 kcal | 35% | 3.7 s | $0.30 | $0.03 |
 
 - Every model answered all 456 photos. Claude Sonnet 5.5 at low effort
   wrote broken JSON for 6 of them, and answered them properly when
@@ -86,14 +87,119 @@ the tune half, with the Gemini 3 models for comparison (the margin on
 
 | Model | Calories off (model) | Calories off (database) | Time | Per user per month |
 |---|---|---|---|---|
-| Gemini 4 Carbon | 80 kcal | 85 kcal | 14.6 s | $0.88 |
-| Gemini 4 Hydrogen | 83 kcal | 100 kcal | 9.9 s | $0.87 |
-| Gemini 3.8 Flash, low thinking | 85 kcal | 121 kcal | 5.4 s | $0.19 |
-| Gemini 4 Argon, low thinking | 86 kcal | 105 kcal | 9.5 s | $0.54 |
-| Gemini 3.1 Flash Lite | 94 kcal | 120 kcal | 5.0 s | $0.07 |
+| Gemini 4 Carbon | 80 kcal | 82 kcal | 14.6 s | $0.88 |
+| Gemini 4 Hydrogen | 83 kcal | 85 kcal | 9.9 s | $0.87 |
+| Gemini 3.8 Flash, low thinking | 85 kcal | 85 kcal | 5.4 s | $0.19 |
+| Gemini 4 Argon, low thinking | 86 kcal | 88 kcal | 9.5 s | $0.54 |
+| Gemini 3.1 Flash Lite | 94 kcal | 96 kcal | 5.0 s | $0.07 |
 
 Gemini 4 Neon wasn't tested: it costs more per token than Claude
 Sonnet 5.5, the most we would pay for a model.
+
+### Matching foods to the database
+
+The database column above uses the matcher as improved in November 2026.
+The October matcher took the first search result of the most specific
+search, and often picked a food in the wrong state or a different food:
+"apple" matched dried apple, "white rice" uncooked rice, "steak" steak
+sauce and "chia seed pudding" chia seeds. The new matcher, in
+`crates/openmacro-ai/src/matching.rs`:
+
+- scores every result of every search by how far its name is from the
+  model's: a food word it lacks counts heavily, a cooking word little;
+- counts words that make it a different food ("dried", "uncooked",
+  "sauce", "breaded"), raw food for a cooked one, and branded and
+  restaurant foods against it;
+- leaves the item with the model's own estimate when the closest food is
+  too far, or when its energy for the item's weight is more than 1.5
+  times the model's estimate, or less than two thirds of it.
+
+The matching can be measured without a model: `food-photo-eval matching`
+matches each dish's *true* ingredient names, with their measured weights,
+and compares the calories with the measured ones.
+
+| | October matcher | New matcher |
+|---|---|---|
+| True ingredients, tune half | 64 kcal off, CCC 0.88 | 32 kcal off, CCC 0.96 |
+| True ingredients, holdout half | 56 kcal off, CCC 0.90 | 32 kcal off, CCC 0.95 |
+
+The rules were worked out on the tune half. On the holdout half, the
+models' foods matched to the database were as accurate as the models' own
+estimates (within 2 kcal) where the October matcher had added up to
+23 kcal. From 50% (Claude Sonnet) to 80% (Gemini 4 Carbon) of the items
+matched a database food.
+
+| Holdout half, calories off | Model's estimate | October matcher | New matcher |
+|---|---|---|---|
+| Gemini 4 Carbon | 73 kcal | 71 kcal | 73 kcal |
+| Gemini 3.8 Flash | 78 kcal | 99 kcal | 79 kcal |
+| Gemini 3.1 Flash Lite | 85 kcal | 94 kcal | 85 kcal |
+| Claude Sonnet 5.5 | 90 kcal | 107 kcal | 90 kcal |
+| Claude Haiku 5.5 | 97 kcal | 120 kcal | 99 kcal |
+
+A tighter energy check (1.25 times) brought the database within a
+kilocalorie of the models but matched about a sixth fewer items; no
+setting made it more accurate than the models' own estimates.
+
+### Portion prompts
+
+Weights are the biggest source of error, so we tried three prompts that
+change only how the app's prompt asks for weights (they are in
+`crates/openmacro-ai/eval-prompts`):
+
+- **scale:** work out the scale first from the usual sizes of plates,
+  bowls and cutlery (a dinner plate is about 26 cm across), then judge
+  how much of the plate each food covers and how high it is piled.
+- **anchors:** typical weights as served, such as about 170 g for a cup
+  of cooked rice and 150 g for a cooked chicken breast.
+- **scale-anchors:** both.
+
+On the tune half, compared photo by photo with the app's prompt
+(negative means more accurate):
+
+| Prompt | Gemini 3.1 Flash Lite | Claude Haiku 5.5 |
+|---|---|---|
+| scale | +3.0 ± 6.0 kcal | −0.8 ± 7.4 kcal |
+| anchors | +0.5 ± 6.4 kcal | +2.2 ± 6.7 kcal |
+| scale-anchors | +3.1 ± 6.6 kcal | −1.4 ± 6.6 kcal |
+
+None helped. The scale prompt brought Haiku's overestimate of weight down
+from 17% to 13%, but not its calorie error. As no prompt was better,
+Gemini 4 Carbon wasn't tried with them, and the holdout half was left
+for a future candidate.
+
+**Asking several times** and taking the median, using these saved
+answers, didn't help much either: 2 kcal better for Flash Lite (median
+of 2 answers, ±4) and 4 kcal for Haiku (median of 4, ±4), at two to four
+times the cost. The median of Gemini 4 Carbon, Gemini 3.8 Flash and Flash
+Lite was 4 kcal *less* accurate than Carbon alone.
+
+### A quick answer, then a second opinion
+
+Could the app answer as quickly as Gemini 3.1 Flash Lite and then, in the
+background, replace the answer with Gemini 4 Carbon's? We tried two ways
+of asking Carbon on the tune half:
+
+- **Fresh:** the same prompt and photo, sent at the same time as Flash
+  Lite's request.
+- **Reviewing:** the photo with Flash Lite's answer, asking Carbon to
+  correct it (`eval-prompts/review.txt`, `run --review`). This can only
+  start once Flash Lite has answered.
+
+| Tune half | Flash Lite | Carbon, fresh | Carbon reviewing |
+|---|---|---|---|
+| Calories off | 89 kcal | 77 kcal | 80 kcal |
+| Against Flash Lite, photo by photo | | −11 ± 9 kcal | −9 ± 7 kcal |
+| Plate visibly changes (by over 50 kcal and 15%) | | 36% of photos | 25% |
+| Same number of foods as Flash Lite | | 59% | 65% |
+| Cost per 1,000 photos | $0.72 | $9.30 | $11.00 |
+| Time for one request on its own | 2.8 s (2.2 to 4.2) | 15 s (9 to 39) | 14 s (8 to 20), after Flash Lite's |
+
+Reviewing was about as accurate as asking fresh (+3 ± 5 kcal) and
+changed the plate less often, but it cost more and its answer came
+later. Carbon's advantage is largest for big meals: where Flash Lite
+estimated over 450 kcal (14% of photos, over both halves), Carbon was
+36 ± 29 kcal closer; under 250 kcal, 8 ± 4 kcal closer.
 
 ### Earlier comparison (October 2026)
 
@@ -139,12 +245,19 @@ mixture.
   even though Carbon underestimates by 13%: their errors are scatter,
   not a steady bias. It might also not carry over from Nutrition5k's
   cafeteria plates to people's own meals.
-- **The model's own calorie estimate still beats database matching** for
-  every model except Gemini 4 Carbon, whose food names match the database
-  almost as well (77 against 75 kcal). Database nutrients only help when
-  the match is right.
+- **Database matching no longer costs accuracy.** With the new matcher,
+  a model's foods matched to the database are within a few kilocalories
+  of its own estimates, and from half (Claude Sonnet) to four fifths
+  (Gemini 4 Carbon) of its items get a real database food, with its
+  vitamins and minerals. It doesn't make
+  calories more accurate: the matching is now right, but the weights
+  still come from the model.
 - **Portions are still the main source of error.** Every model is 19% or
-  more off on weight for the median dish.
+  more off on weight for the median dish. Prompts about scale and typical
+  weights didn't help, and nor did asking several times: a model misjudges
+  the same plates each time (see [Portion prompts](#portion-prompts)).
+  What the person adds, such as "about 200 g of rice", is the way to
+  better weights.
 - **Cost is small for every model.** At three photos a day, Gemini 3.1
   Flash Lite costs about 6 cents a month and Gemini 4 Carbon about
   84 cents.
@@ -165,9 +278,16 @@ mixture.
 - **Send Claude free-form JSON,** and treat an answer of only placeholder
   items as a failure to retry, not a photo without food.
 - **Keep the model a setting,** because new models arrive every few months.
-- **Use the model's own nutrients** for each item unless a database match
-  is clearly the same food.
-- **Let the user adjust weights** before logging.
+- **Use a database food for an item when the matcher finds one,** for its
+  vitamins and minerals, and the model's own estimate otherwise.
+- **For a second opinion, ask Gemini 4 Carbon fresh, alongside Flash
+  Lite,** and replace Flash Lite's answer with Carbon's rather than
+  averaging them (a median of the two was less accurate than Carbon
+  alone). Asking only for meals Flash Lite puts over 250 kcal would keep
+  about two thirds of the gain for half the cost.
+- **Let the user adjust weights** before logging, and invite them to add
+  amounts they know, such as "about 200 g of rice": no prompt change or
+  repeated asking improved the models' own weights.
 
 ## Rerunning
 
@@ -177,6 +297,7 @@ cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- mod
 cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- run data/nutrition5k --keys ~/.openmacro-eval/keys.env --model openrouter:google/gemini-3.1-flash-lite
 cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- run data/nutrition5k --keys ~/.openmacro-eval/keys.env --split tune --limit 100 --model anthropic:claude-haiku-5-5@low+freeform
 cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- report data/nutrition5k --foods crates/openmacro-app/assets/foods.db --price anthropic:claude-haiku-5-5+freeform=0.10,0.50
+cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- matching data/nutrition5k --foods crates/openmacro-app/assets/foods.db --split tune --disagree openrouter:google/gemini-4-carbon
 ```
 
 - A model is `provider:model`, then optionally `@effort` and `+freeform`.
@@ -184,6 +305,9 @@ cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- rep
   and `report`.
 - `--price spec=input,output` gives dollars per million tokens, for
   providers that don't report what a request cost (Anthropic).
+- `matching` needs no API key. It writes the ingredients that add the
+  most error to `matching.md`, and with `--disagree` lists a model's
+  items where the database and the model disagree most.
 
 Answers are saved in `data/nutrition5k/runs`, so a rerun only asks about
 new photos, and the report can be redone (for example after improving the

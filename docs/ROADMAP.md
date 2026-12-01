@@ -56,7 +56,7 @@ Status of the features in [FEATURES.md](FEATURES.md), in the order we plan to bu
 | Feature | Notes |
 |---|---|
 | 🕓 Nutrition label scan | Photograph a label to fill in a custom food. Needs an AI vision model (see below). |
-| 🕓 AI logging V2 | Offer each AI item's matching database food, with its vitamins and minerals, when it is clearly the same food (the [comparison](AI_PHOTO_EVAL.md) found name matching alone adds error); remember corrections |
+| 🕓 AI logging V2 | Offer each AI item's matching database food, with its vitamins and minerals, when it is clearly the same food (the matcher now finds the same food, or none, without costing accuracy; see the [comparison](AI_PHOTO_EVAL.md#matching-foods-to-the-database)); remember corrections |
 | 🕓 More recipe features | Import from a link (schema.org Recipe), split a logged recipe into ingredients, recipes inside recipes |
 | 🕓 Weight trend V2 | Kalman smoother with a noise band; calibrated expenditure uncertainty band |
 | 🕓 Body metrics and progress photos | Measurements, front/side/back photos with comparison |

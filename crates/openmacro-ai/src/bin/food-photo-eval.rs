@@ -5,9 +5,21 @@
 //! ```text
 //! food-photo-eval fetch <dir> [--count 500]
 //! food-photo-eval models [--keys <file>] [--filter <text>]
-//! food-photo-eval run <dir> --model provider:model[@effort]... [--keys <file>] [--jobs 4] [--split tune|holdout] [--limit n]
+//! food-photo-eval run <dir> --model provider:model[@effort]... [--keys <file>] [--jobs 4] [--split tune|holdout] [--limit n] [--prompt <file> [--review <run>]]
 //! food-photo-eval report <dir> --foods <foods.db> [--region au|us] [--split tune|holdout] [--limit n] [--price spec=in,out]...
+//! food-photo-eval matching <dir> --foods <foods.db> [--region au|us] [--split tune|holdout] [--limit n]
 //! ```
+//!
+//! `--prompt` tries another prompt for photos in place of the app's: its
+//! answers are saved apart, in a run named after the file, such as
+//! `gemini_gemini-3.1-flash-lite__scale.jsonl` for `scale.txt`. With
+//! `--review <run>`, the model checks another run's answer instead: each
+//! photo's answer from `runs/<run>.jsonl` replaces `{earlier}` in the
+//! prompt, and only photos that run answered are asked.
+//!
+//! `matching` needs no model: it matches each dish's true ingredient names
+//! to the food database and compares the calories with the measured ones,
+//! to show how much error the matching alone adds.
 //!
 //! API keys come from the environment or a file of `KEY=value` lines
 //! (GEMINI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY). Answers are saved
@@ -27,7 +39,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use openmacro_ai::matching::match_items;
+use openmacro_ai::matching::{closest_food, match_items};
 use openmacro_ai::{Estimate, ModelChoice, Provider, error_message};
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 use openmacro_foods::{FoodDb, region};
@@ -73,8 +85,10 @@ fn main() {
         Some("models") => models(&args[1..]),
         Some("run") => run(&args[1..]),
         Some("report") => report(&args[1..]),
+        Some("matching") => matching(&args[1..]),
         _ => Err(
-            "usage: food-photo-eval fetch|models|run|report (see the source for options)".into(),
+            "usage: food-photo-eval fetch|models|run|report|matching (see the source for options)"
+                .into(),
         ),
     };
     if let Err(message) = outcome {
@@ -297,6 +311,12 @@ fn fetch(args: &[String]) -> Result<()> {
         let _ = std::io::stdout().flush();
     }
     println!();
+    // Each ingredient's measured energy per gram, for `matching`.
+    let ingredients = get_bytes(
+        &agent,
+        &format!("{BUCKET}/metadata/ingredients_metadata.csv"),
+    )?;
+    fs::write(dir.join("ingredients.csv"), ingredients).map_err(|e| e.to_string())?;
     let json = serde_json::to_string_pretty(&sample).map_err(|e| e.to_string())?;
     fs::write(dir.join("dishes.json"), json).map_err(|e| e.to_string())
 }
@@ -428,9 +448,33 @@ fn load_dishes(dir: &Path) -> Result<Vec<Dish>> {
     serde_json::from_str(&text).map_err(|e| e.to_string())
 }
 
-fn run_file(dir: &Path, choice: &ModelChoice) -> PathBuf {
-    let name: String = choice
-        .spec()
+/// A prompt being tried in place of the app's, named after its file.
+struct PromptVariant {
+    name: String,
+    text: String,
+}
+
+fn load_prompt(path: &str) -> Result<PromptVariant> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let name = Path::new(path)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .ok_or(format!("{path}: no file name"))?;
+    Ok(PromptVariant {
+        name,
+        text: text.trim().to_string(),
+    })
+}
+
+/// Where a model's answers are saved: one file per model, and per prompt
+/// variant if one is tried.
+fn run_file(dir: &Path, choice: &ModelChoice, variant: Option<&str>) -> PathBuf {
+    let mut spec = choice.spec();
+    if let Some(v) = variant {
+        spec.push_str("__");
+        spec.push_str(v);
+    }
+    let name: String = spec
         .chars()
         .map(|c| {
             if c.is_alphanumeric() || c == '.' || c == '-' {
@@ -453,12 +497,21 @@ fn load_answers(path: &Path) -> Vec<Answer> {
 
 /// Asks one model about one photo, retrying when rate limited or the
 /// service is busy. Returns the provider's successful reply.
-fn ask(agent: &ureq::Agent, choice: &ModelChoice, key: &str, image: &[u8]) -> Result<Value> {
+fn ask(
+    agent: &ureq::Agent,
+    choice: &ModelChoice,
+    key: &str,
+    image: &[u8],
+    prompt: Option<&str>,
+) -> Result<Value> {
     let photo = openmacro_ai::Photo {
         bytes: image,
         mime: "image/png",
     };
-    let request = openmacro_ai::request(choice, key, Some(photo), None);
+    let request = match prompt {
+        Some(text) => openmacro_ai::request_with_text(choice, key, Some(photo), text),
+        None => openmacro_ai::request(choice, key, Some(photo), None),
+    };
     let mut wait = Duration::from_secs(10);
     for attempt in 1.. {
         let mut builder = agent.post(&request.url);
@@ -508,6 +561,30 @@ fn run(args: &[String]) -> Result<()> {
     if choices.is_empty() {
         return Err("give at least one --model provider:model".into());
     }
+    let variant = option(args, "--prompt")
+        .map(|p| load_prompt(&p))
+        .transpose()?;
+    // Another run's answers, for the model to check.
+    let earlier: Option<HashMap<String, Estimate>> = match option(args, "--review") {
+        None => None,
+        Some(stem) => {
+            if !variant
+                .as_ref()
+                .is_some_and(|v| v.text.contains("{earlier}"))
+            {
+                return Err("--review needs a --prompt with {earlier} in it".into());
+            }
+            let path = dir.join("runs").join(format!("{stem}.jsonl"));
+            let answers: HashMap<String, Estimate> = load_answers(&path)
+                .into_iter()
+                .filter_map(|a| Some((a.dish, a.result.ok()?)))
+                .collect();
+            if answers.is_empty() {
+                return Err(format!("{}: no answers", path.display()));
+            }
+            Some(answers)
+        }
+    };
     fs::create_dir_all(dir.join("runs")).map_err(|e| e.to_string())?;
     let agent = agent();
 
@@ -515,13 +592,17 @@ fn run(args: &[String]) -> Result<()> {
         let key = keys
             .get(&choice.provider)
             .ok_or(format!("no {} key", choice.provider.key_variable()))?;
-        let path = run_file(&dir, choice);
+        let path = run_file(&dir, choice, variant.as_ref().map(|v| v.name.as_str()));
         let done: HashSet<String> = load_answers(&path)
             .into_iter()
             .filter(|a| a.result.is_ok())
             .map(|a| a.dish)
             .collect();
-        let todo: Vec<&Dish> = dishes.iter().filter(|d| !done.contains(&d.id)).collect();
+        let todo: Vec<&Dish> = dishes
+            .iter()
+            .filter(|d| !done.contains(&d.id))
+            .filter(|d| earlier.as_ref().is_none_or(|e| e.contains_key(&d.id)))
+            .collect();
         println!("{}: {} to ask", choice.spec(), todo.len());
         let queue = Mutex::new(todo.into_iter());
         let file = Mutex::new(
@@ -550,8 +631,17 @@ fn run(args: &[String]) -> Result<()> {
                                     continue;
                                 }
                             };
+                        let text = variant.as_ref().map(|v| match &earlier {
+                            Some(earlier) => {
+                                let e = &earlier[&dish.id];
+                                let answer =
+                                    serde_json::json!({ "meal": e.meal, "items": e.items });
+                                v.text.replace("{earlier}", &answer.to_string())
+                            }
+                            None => v.text.clone(),
+                        });
                         let started = Instant::now();
-                        let reply = ask(&agent, choice, key, &image);
+                        let reply = ask(&agent, choice, key, &image, text.as_deref());
                         let answer = Answer {
                             dish: dish.id.clone(),
                             seconds: started.elapsed().as_secs_f64(),
@@ -652,10 +742,7 @@ fn report(args: &[String]) -> Result<()> {
     let half = option(args, "--split").map_or(String::new(), |s| format!(" ({s} half)"));
     let foods = option(args, "--foods").ok_or("give --foods <foods.db>")?;
     let db = FoodDb::open(Path::new(&foods)).map_err(|e| e.to_string())?;
-    let regions = match option(args, "--region").as_deref() {
-        Some("us") => region::US,
-        _ => region::AU,
-    };
+    let regions = regions(args);
     let prices: HashMap<String, (f64, f64)> = options(args, "--price")
         .iter()
         .filter_map(|p| {
@@ -800,12 +887,14 @@ fn report(args: &[String]) -> Result<()> {
         let per_photo = if costs.len() == ok.len() {
             Some(mean(&costs))
         } else {
+            // A model's price also covers its prompt variants.
             prices
                 .iter()
-                .filter_map(|(spec, rates)| {
-                    Some((run_file(&dir, &ModelChoice::parse(spec)?), rates))
+                .filter_map(|(priced, rates)| {
+                    let file = run_file(&dir, &ModelChoice::parse(priced)?, None);
+                    Some((file.file_stem()?.to_string_lossy().to_string(), rates))
                 })
-                .find(|(file, _)| file == path)
+                .find(|(base, _)| spec == *base || spec.starts_with(&format!("{base}__")))
                 .map(|(_, (input, output))| (tokens_in * input + tokens_out * output) / 1e6)
         };
         let dollars =
@@ -827,6 +916,165 @@ fn report(args: &[String]) -> Result<()> {
     }
     print!("{out}");
     fs::write(dir.join("report.md"), out).map_err(|e| e.to_string())
+}
+
+/// The food database regions from `--region`: Australia unless `us`.
+fn regions(args: &[String]) -> u8 {
+    match option(args, "--region").as_deref() {
+        Some("us") => region::US,
+        _ => region::AU,
+    }
+}
+
+/// Each Nutrition5k ingredient's measured energy in kcal per gram, by name.
+fn load_per_gram(dir: &Path) -> Result<HashMap<String, f64>> {
+    let path = dir.join("ingredients.csv");
+    let text = fs::read_to_string(&path)
+        .map_err(|e| format!("{}: {e} (run fetch again)", path.display()))?;
+    let mut reader = csv::Reader::from_reader(text.as_bytes());
+    let mut out = HashMap::new();
+    for record in reader.records() {
+        let r = record.map_err(|e| e.to_string())?;
+        if let (Some(name), Some(kcal)) = (r.get(0), r.get(2).and_then(|v| v.trim().parse().ok())) {
+            out.insert(name.trim().to_string(), kcal);
+        }
+    }
+    Ok(out)
+}
+
+/// What one ingredient name added to the matching error.
+#[derive(Default)]
+struct IngredientError {
+    dishes: usize,
+    grams: f64,
+    /// Calories off, summed over the dishes it is in.
+    kcal_off: f64,
+}
+
+/// Matches each dish's true ingredient names to the food database and
+/// scores the calories against the measured ones: the error the matching
+/// alone adds, and the ingredients that add the most.
+fn matching(args: &[String]) -> Result<()> {
+    let dir = positional(args)?;
+    let dishes = select(load_dishes(&dir)?, args)?;
+    let foods = option(args, "--foods").ok_or("give --foods <foods.db>")?;
+    let db = FoodDb::open(Path::new(&foods)).map_err(|e| e.to_string())?;
+    let regions = regions(args);
+    let per_gram = load_per_gram(&dir)?;
+
+    // Each ingredient name's match: the food's name and kcal per gram.
+    let mut found: HashMap<&str, Option<(String, f64)>> = HashMap::new();
+    for dish in &dishes {
+        for (name, _) in &dish.ingredients {
+            found.entry(name).or_insert_with(|| {
+                let (food, _) = closest_food(&db, name, regions)?;
+                let kcal = food.per_100g.get(Nutrient::Energy)? / 100.0;
+                Some((food.name, kcal))
+            });
+        }
+    }
+
+    let mut by_name: BTreeMap<&str, IngredientError> = BTreeMap::new();
+    let (mut predicted, mut truth) = (Vec::new(), Vec::new());
+    for dish in &dishes {
+        let mut total = 0.0;
+        for (name, grams) in &dish.ingredients {
+            let kcal = found[name.as_str()]
+                .as_ref()
+                .map_or(0.0, |(_, per_gram)| per_gram * grams);
+            total += kcal;
+            let e = by_name.entry(name).or_default();
+            e.dishes += 1;
+            e.grams += grams;
+            if let Some(true_per_gram) = per_gram.get(name) {
+                e.kcal_off += (kcal - true_per_gram * grams).abs();
+            }
+        }
+        predicted.push(total);
+        truth.push(dish.kcal);
+    }
+
+    let unmatched = found.values().filter(|f| f.is_none()).count();
+    let dish_error = errors(&predicted, &truth);
+    let total_off: f64 = by_name.values().map(|e| e.kcal_off).sum();
+    let mut out = format!(
+        "{} dishes, {} ingredient names ({unmatched} unmatched).\n\n\
+         True ingredients and weights, matched by name: {:.0} kcal off; median {:.0}%; \
+         bias {:+.0}%; CCC {:.2}.\n\
+         Ingredient by ingredient (no errors cancelling): {:.0} kcal off per dish.\n\n\
+         | Ingredient | Dishes | Grams | Measured kcal/100 g | Matched food | Its kcal/100 g | kcal off, all dishes |\n\
+         |---|---|---|---|---|---|---|\n",
+        dishes.len(),
+        found.len(),
+        dish_error.mae,
+        dish_error.median_pct,
+        dish_error.bias_pct,
+        dish_error.ccc,
+        total_off / dishes.len().max(1) as f64,
+    );
+    let mut worst: Vec<(&&str, &IngredientError)> = by_name.iter().collect();
+    worst.sort_by(|a, b| b.1.kcal_off.total_cmp(&a.1.kcal_off));
+    let mut csv = String::from(
+        "ingredient,dishes,grams,measured kcal/100 g,matched food,its kcal/100 g,kcal off\n",
+    );
+    for (i, (name, e)) in worst.iter().enumerate() {
+        let measured = per_gram
+            .get(**name)
+            .map_or(String::new(), |k| format!("{:.0}", k * 100.0));
+        let (food, kcal) = match &found[**name] {
+            Some((food, k)) => (food.clone(), format!("{:.0}", k * 100.0)),
+            None => ("no match".to_string(), String::new()),
+        };
+        if i < 30 {
+            out.push_str(&format!(
+                "| {name} | {} | {:.0} | {measured} | {food} | {kcal} | {:.0} |\n",
+                e.dishes, e.grams, e.kcal_off
+            ));
+        }
+        csv.push_str(&format!(
+            "\"{name}\",{},{:.0},{measured},\"{}\",{kcal},{:.0}\n",
+            e.dishes,
+            e.grams,
+            food.replace('"', "'"),
+            e.kcal_off
+        ));
+    }
+    // A model's items where the database and the model disagree most.
+    if let Some(spec) = option(args, "--disagree") {
+        let choice = ModelChoice::parse(&spec).ok_or(format!("bad model {spec:?}"))?;
+        let ids: HashSet<&str> = dishes.iter().map(|d| d.id.as_str()).collect();
+        let mut rows: Vec<(f64, String)> = Vec::new();
+        for answer in load_answers(&run_file(&dir, &choice, None)) {
+            let Ok(estimate) = &answer.result else {
+                continue;
+            };
+            if !ids.contains(answer.dish.as_str()) {
+                continue;
+            }
+            for m in match_items(&db, &estimate.items, regions) {
+                let Some(food) = &m.food else { continue };
+                let db_kcal = m.nutrients().get_or_zero(Nutrient::Energy);
+                rows.push((
+                    (db_kcal - m.item.kcal).abs(),
+                    format!(
+                        "| {} | {:.0} | {:.0} | {} | {:.0} |\n",
+                        m.item.name, m.item.grams, m.item.kcal, food.name, db_kcal
+                    ),
+                ));
+            }
+        }
+        rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+        out.push_str(&format!(
+            "\n{spec}: items where the database and the model disagree most\n\n\
+             | Item | Grams | Model kcal | Matched food | Its kcal |\n|---|---|---|---|---|\n"
+        ));
+        for (_, row) in rows.iter().take(40) {
+            out.push_str(row);
+        }
+    }
+    print!("{out}");
+    fs::write(dir.join("matching.csv"), csv).map_err(|e| e.to_string())?;
+    fs::write(dir.join("matching.md"), out).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

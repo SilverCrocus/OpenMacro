@@ -391,9 +391,19 @@ pub fn request(
     photo: Option<Photo>,
     note: Option<&str>,
 ) -> Request {
+    request_with_text(choice, api_key, photo, &prompt(photo.is_some(), note))
+}
+
+/// The request asking `choice`'s model about a photo with the given
+/// prompt text, such as a prompt being tried out in the eval.
+pub fn request_with_text(
+    choice: &ModelChoice,
+    api_key: &str,
+    photo: Option<Photo>,
+    text: &str,
+) -> Request {
     let photos: Vec<Photo> = photo.into_iter().collect();
-    let text = prompt(photo.is_some(), note);
-    request_for(choice, api_key, &photos, &text, &reply_schema(), "foods")
+    request_for(choice, api_key, &photos, text, &reply_schema(), "foods")
 }
 
 /// The request asking `choice`'s model `text` about `photos`, for a reply

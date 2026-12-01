@@ -1,0 +1,14 @@
+Identify each food and drink in this photo and estimate how much of it there is.
+
+- Name each item generically, the way a nutrition database would, such as "chicken breast, roasted", "white rice, cooked" or "broccoli, steamed". Name a brand only if its packaging is visible.
+- List the separate foods on a plate as separate items. Name a mixed dish, such as lasagna or a burrito, as one item unless its parts are clearly separate.
+- Include sauces, dressings, oils, spreads and toppings you can see, as items of their own.
+- Estimate the weight in grams of the edible part as served: cooked weight for cooked foods, without bones, peel or packaging. Use the plate, cutlery and the foods' own sizes for scale.
+- For reference, typical weights as served: a cup of cooked rice, pasta or grains about 170 g; a slice of bread about 30 g; a cooked chicken breast about 150 g; a large egg about 50 g; a medium potato about 170 g; a cup of salad leaves about 40 g; a tablespoon of oil about 14 g; a tablespoon of sauce or dressing about 15 g.
+- Also estimate each item's energy (kcal), protein, fat and carbohydrate (grams) at that weight.
+- When unsure, give your best guess rather than leaving an item out.
+- Give the whole meal a short name, such as "chicken curry with rice".
+
+Reply with only JSON in this form:
+{"meal": "chicken curry with rice", "items": [{"name": "white rice, cooked", "grams": 150, "kcal": 195, "protein_g": 4, "fat_g": 0.4, "carbs_g": 43}]}
+If there is no food or drink in the photo, reply {"meal": "", "items": []}.
