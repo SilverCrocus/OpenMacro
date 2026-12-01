@@ -631,39 +631,55 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 
 /* Dashboard */
 
-.hero { padding: 20px 18px 18px; }
-.hero-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-.hero-side { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.hero-side-label { font-size: 12px; color: var(--muted); font-weight: 500; }
-.hero-side-num { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.hero-num { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.hero-ring { display: grid; place-items: center; flex-shrink: 0; }
-.hero-ring > * { grid-area: 1 / 1; }
-.hero-ring .ring-track { stroke: var(--surface-3); opacity: 0.6; }
-.hero-ring-label { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.hero-ring-num { font-size: 34px; font-weight: 750; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
-.hero-ring-unit, .hero-ring-label .muted { font-size: 12px; color: var(--muted); font-weight: 500; margin-top: 2px; }
-
-.hero-macros {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--hairline);
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 20px 20px 22px;
 }
-.hero-macro { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.hero-macro-label { font-size: 12px; font-weight: 600; }
-.hero-macro.protein .hero-macro-label { color: var(--protein); }
-.hero-macro.fat .hero-macro-label { color: var(--fat); }
-.hero-macro.carbs .hero-macro-label { color: var(--carbs); }
-.hero-macro-value { font-size: 13px; white-space: nowrap; }
-.hero-macro-value .num { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
-.hero-macro .bar-track { margin-top: 5px; }
-.hero-macro.protein .bar-fill { background-color: var(--protein); }
-.hero-macro.fat .bar-fill { background-color: var(--fat); }
-.hero-macro.carbs .bar-fill { background-color: var(--carbs); }
-.hero-macro.over .bar-fill { background-color: var(--danger); }
+.hero-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.hero-figure { font-size: 54px; font-weight: 800; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+.hero-label { font-size: 14px; font-weight: 500; color: var(--muted); margin-top: 6px; }
+.hero-chip {
+  margin-top: 16px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.hero-chip .num { color: var(--text); font-weight: 650; }
+.hero-ring { display: grid; place-items: center; flex: none; }
+.hero-ring > * { grid-area: 1 / 1; }
+.hero-ring .ring-track { stroke: var(--surface-2); }
+.hero-ring-icon { color: var(--accent); }
+.hero-ring-icon .icon { width: 30px; height: 30px; }
+.hero.over .hero-ring-icon { color: var(--danger); }
+
+/* One small card per macro: amount first, then its ring and symbol. */
+.macro-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.macro-tile { margin: 0; padding: 14px 12px 14px 14px; display: flex; flex-direction: column; }
+.macro-tile-num { font-size: 22px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; white-space: nowrap; }
+.macro-tile-num .unit { font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.macro-tile-label { font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 3px; }
+.macro-tile-ring { display: grid; place-items: center; margin-top: 14px; }
+.macro-tile-ring > * { grid-area: 1 / 1; }
+.macro-tile-icon .icon { width: 20px; height: 20px; }
+.macro-tile.protein .macro-tile-icon { color: var(--protein); }
+.macro-tile.fat .macro-tile-icon { color: var(--fat); }
+.macro-tile.carbs .macro-tile-icon { color: var(--carbs); }
+.macro-tile.over .macro-tile-icon { color: var(--danger); }
+@media (max-width: 360px) {
+  .macro-tile { padding: 12px 10px; }
+  .macro-tile-num { font-size: 19px; }
+  .macro-tile-num .unit { font-size: 11px; }
+}
+
+/* Titles above groups of cards, rather than inside them. */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 24px 4px 12px; }
+.section-head h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.025em; }
 
 .week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 132px; }
 .week-col { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 11px; }
@@ -683,8 +699,10 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .week-col.today .week-bar { opacity: 1; box-shadow: 0 0 18px -2px var(--accent); }
 .week-target { position: absolute; left: 12%; right: 12%; height: 0; border-top: 2px solid var(--text); opacity: 0.35; border-radius: 2px; }
 
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-.tile { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.tile { margin: 0; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* An odd tile out at the end takes the whole row rather than leaving a gap. */
+.tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .tile-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .tile-head h3 { margin: 0; font-size: 13px; flex: 1; min-width: 0; }
 .tile-icon {
@@ -707,8 +725,8 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .tone-protein { --tone: var(--protein); }
 .tone-fat { --tone: var(--fat); }
 .tone-carbs { --tone: var(--carbs); }
-.tile-num { font-size: 26px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.tile-num .unit { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.tile-num { font-size: 24px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile-num .unit { font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 .tile-num { color: var(--tone, var(--text)); }
 .tile .muted { font-size: 12px; }
 .habit { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; }
@@ -788,7 +806,11 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .keypad .key-add { font-size: 15px; font-weight: 650; background: linear-gradient(180deg, var(--accent), var(--accent-2)); color: var(--accent-ink); }
 
 @media (max-width: 380px) {
-  .field-grid, .tiles { grid-template-columns: 1fr; }
+  .field-grid { grid-template-columns: 1fr; }
+}
+/* Two tiles a row on most phones; one only on the narrowest. */
+@media (max-width: 340px) {
+  .tiles { grid-template-columns: 1fr; }
 }
 
 /* Updates */

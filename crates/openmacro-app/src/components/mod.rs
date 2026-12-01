@@ -311,6 +311,26 @@ pub fn Icon(name: &'static str) -> Element {
         "check" => rsx! {
             polyline { points: "20 6 9 17 4 12" }
         },
+        // Protein.
+        "drumstick" => rsx! {
+            path {
+                d: "M9.6 14.4C8.4 10.6 10.4 4.4 15.2 3.6c3.9-.6 6.6 2.7 5.2 6.4-1.3 3.6-7.2 5.6-10.8 4.4z",
+                fill: "currentColor",
+                "fill-opacity": "0.25",
+            }
+            line { x1: "9.6", y1: "14.4", x2: "6.4", y2: "17.6" }
+            circle { cx: "4.9", cy: "17.1", r: "1.5" }
+            circle { cx: "6.9", cy: "19.1", r: "1.5" }
+        },
+        // Carbs.
+        "wheat" => rsx! {
+            line { x1: "12", y1: "21", x2: "12", y2: "8" }
+            ellipse { cx: "12", cy: "4.6", rx: "1.5", ry: "2.4" }
+            ellipse { cx: "9.4", cy: "9.6", rx: "1.5", ry: "2.6", transform: "rotate(-40 9.4 9.6)" }
+            ellipse { cx: "14.6", cy: "9.6", rx: "1.5", ry: "2.6", transform: "rotate(40 14.6 9.6)" }
+            ellipse { cx: "9.4", cy: "14.8", rx: "1.5", ry: "2.6", transform: "rotate(-40 9.4 14.8)" }
+            ellipse { cx: "14.6", cy: "14.8", rx: "1.5", ry: "2.6", transform: "rotate(40 14.6 14.8)" }
+        },
         _ => rsx! {},
     };
     rsx! {
