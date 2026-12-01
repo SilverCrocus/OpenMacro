@@ -1284,3 +1284,19 @@ a.button:active { transform: scale(0.97); }
 /* Ordering lighter: cuisine tips for a place without a menu. */
 .order-tips { margin: 8px 0 10px; padding-left: 20px; display: grid; gap: 8px; }
 .order-tips li { line-height: 1.45; }
+
+/* Snap the menu: photos of a menu, and the dishes AI read from them. */
+.menu-snap { margin: 6px 0 4px; }
+.menu-snap .primary { margin: 4px 0 8px; }
+.menu-photos { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0; }
+.menu-photos img {
+  height: 120px;
+  max-width: 45%;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.menu-dish .chip { flex: none; }
+.menu-dish-desc { white-space: normal; }
+.menu-rest { margin: 10px 0; }
+.menu-rest summary { color: var(--accent); cursor: pointer; padding: 6px 0; }

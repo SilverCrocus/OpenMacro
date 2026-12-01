@@ -1,8 +1,83 @@
 # Eat out near me
 
-**Status:** phases 1 (the list), 2 (the map, filters, search and opening hours) and 3 (more menus and cuisine tips) built in December 2026, on Android and iOS; Snap the menu is still to do. Australia only.
+**Status:** all four phases built in December 2026, on Android and iOS: the list, the map (with filters, search and opening hours), more menus with cuisine tips, and Snap the menu. Snap the menu's accuracy was measured on 1 December 2026: about half of dishes within 20% of the published energy (see [Accuracy results](#accuracy-results)). Australia only.
 
 ## What's built
+
+### Phase 4: Snap the menu
+
+- **Where:** on the page of a place without a menu, between the note that it has none and *Ordering lighter*. Those places' rows in the list say "No nutrition published. Snap the menu to get picks." Without AI set up, the button is *Set up AI to read menus*, which opens More.
+- **Photos:**
+  - Up to 3, from the phone's photo picker. On iPhone it also offers the camera; on Android it offers photos already taken.
+  - Each is scaled to at most 1,600 pixels on its longer side, so small print stays readable.
+  - They're sent only when the user taps *Read the menu*, and only to their own AI service.
+- **Reading:**
+  - `openmacro-ai`'s `menu` module asks for each dish's name, description and course (main, side, starter, dessert or drink).
+  - It also asks for each dish's estimated energy and macros for a restaurant serve. The model isn't told the user's targets.
+  - Drinks, and add-ons on their own, are left out.
+  - Each dish is read on its own, so one without a name or with impossible figures is dropped rather than failing the menu.
+  - If the answer hits the model's length limit, the dishes before the cut are kept, with a note that some may be missing.
+- **Results:** small copies of the photos, how many dishes were read, and the calories and protein left today.
+- **Best for your day:** up to three mains, ranked by the same rules as a chain's suggestions. Each shows "about" energy (rounded to 10) and protein, and its description.
+  - The rest are under "N more dishes", in menu order.
+  - A note says these are estimates from the menu's words, and that restaurant meals often come out bigger than they sound.
+- **Put on plate:** asks AI logging to estimate the dish again from its name, description and the kind of place. Its foods go on the plate to check before logging, as with *Describe*.
+- **Put on plate guards:** an answer that arrives after the plate was logged or discarded, or after *Start again*, is dropped, as in AI logging.
+- **Differences from the plan below:**
+  - Dishes have no tips of their own (see [Not built, and why](#not-built-and-why)).
+  - Breakfasts count as meals at any hour, where a chain's breakfast counts only before 11 am: a menu's words don't say when a dish is served.
+- **Tested:** against a stand-in OpenAI-compatible server (the "Other" service), as no real key was used.
+  - **iOS 27.2 Simulator:** *Set up AI to read menus* opened More, then a menu photo was chosen from the photo library. It read 6 dishes, picked a chicken poke bowl, salmon don and pork belly bao, and *Put on plate* filled the plate and named it after the dish.
+  - **Android 15 emulator:** the same through Android's photo picker and the app's own HTTP requests, including "3 more dishes".
+  - **Web preview:** an unreachable service gave "Couldn't reach the AI service", with *Try again*.
+- **Accuracy check:** `menu-eval` (in `openmacro-ai`, with the `eval` feature) measures this:
+  - It types out each of the 19 chain menus without its figures, asks a model to estimate every dish, and compares the estimates with the chains' figures. Drinks, sauces and items under 20 kcal are left out, as the prompt asks the model to leave them out.
+  - It asks as the app does: free-form JSON for providers whose schemas aren't reliable (OpenRouter, Anthropic and other services).
+  - It reports the share within 10% and 20%, the median error and bias, and the protein error.
+  - It also checks the picks: whether the app's top three from the estimates are still good by the real figures. A good pick is really a meal-sized main, within 10% of the meal's budget, with at least 80% of the protein per calorie of the real third-best pick.
+  - It also records each model's time, tokens and cost per menu.
+  - Against a stand-in server that answers with 85% of each published figure, it matched all 909 dishes and reported that −15% bias, as a check of the tool itself.
+
+    ```bash
+    cargo run --release -p openmacro-ai --features eval --bin menu-eval -- \
+        run crates/openmacro-app/data/chains data/menu-eval --keys ~/.openmacro-eval/keys.env \
+        --model openrouter:google/gemini-3.1-flash-lite
+    cargo run --release -p openmacro-ai --features eval --bin menu-eval -- \
+        report crates/openmacro-app/data/chains data/menu-eval
+    ```
+
+#### Accuracy results
+
+Run on 1 December 2026 over the 19 chain menus (908 dishes, typed out with their figures hidden), through OpenRouter except Claude, which ran on Anthropic's API.
+
+| Model | Dishes matched | Energy within 10% | Within 20% | Median error | Bias | Good picks | Cost per menu |
+|---|---|---|---|---|---|---|---|
+| Gemini 3.8 Flash, low effort | 817 | 34% | **59%** | 16% | +3% | **35 of 54** | $0.011 |
+| Gemini 3.8 Flash | 738 (2 menus cut short) | 34% | 58% | 17% | +1% | 29 of 48 | $0.025 |
+| Gemini 3.1 Flash Lite, low effort | 819 | 31% | 57% | 17% | +5% | 31 of 54 | $0.005 |
+| Gemini 3.1 Flash Lite | 835 | 31% | 56% | 17% | +6% | 28 of 53 | $0.004 |
+| GPT-6 Luna | 781 | 33% | 57% | 16% | +7% | 29 of 51 | $0.0014 |
+| GPT-6 Luna, low effort | 813 | 31% | 55% | 18% | +10% | 30 of 51 | $0.0011 |
+| Gemma 4 26B | 841 | 25% | 46% | 22% | +16% | 29 of 53 | $0.0009 |
+| Claude Haiku 5.5 | 674 | 26% | 48% | 21% | +14% | 19 of 51 | not reported |
+
+- **Accuracy is modest, as the studies below led us to expect.**
+  - The best models put about half of dishes within 20% of the chain's figure, and a third within 10%.
+  - The median dish is 16–17% off. Protein is about 3–4 g off.
+  - That's close enough to tell a 500 kcal bowl from a 1,000 kcal one, which is what choosing needs, and not close enough to log from. So *Put on plate* estimates the dish again, and every figure says "about".
+- **Picks:** with the best models, about 55–65% of the top three are good picks by the real figures.
+- **Bias is upward:** estimates run 1–16% high, unlike diners, who underestimate. That's the safer direction for someone eating less.
+- **Low thinking effort:**
+  - Without it, Gemini 3.8 Flash spent up to 15,000 tokens thinking about one menu and ran out of room on two.
+  - With it, picks were as good or slightly better for the three models tried, and energy accuracy stayed within two points.
+  - Menu reading now asks for low effort unless the user chose one, on OpenRouter and Gemini 3 models.
+- **Cost:** from typed text, about half a cent a menu or less for Gemini 3.1 Flash Lite and GPT-6 Luna, and about 1¢ for Gemini 3.8 Flash at low effort. Photos add their image tokens on top.
+- **Dishes matched:** below 908 mostly because, as the prompt asks, models list one size or protein of a dish (THISBOWL's Regular and Large bowls become one). Claude Haiku merged the most.
+- **What this doesn't show:**
+  - **Reading photos:** the menus were typed, so reading errors aren't included.
+  - **Descriptions:** the chain menus have names only, where most menus have descriptions too.
+  - **Independent places:** models may half-remember these chains' figures, so they could do worse at independent restaurants.
+- **Recommendation:** keep Gemini 3.1 Flash Lite as the default (it's AI logging's default too, and cheapest of the Geminis). Gemini 3.8 Flash at low effort picks best, for about 1¢ a menu.
 
 ### Phase 3: more menus and cuisine tips
 
@@ -69,6 +144,7 @@ The plan below asked for these. They were left out when the phases were built (D
 | Grey pins labelled when selected | Later, maybe | A tap on a grey pin opens the place, so a label first would only add a tap. If it's wanted, show grey pins' names once the map is zoomed right in. |
 | A map strip on a chain branch's page | Dropped | The user arrives from the map, and *Directions* is on the page. A second map would also mean a second WebGL map running on a phone. |
 | Matching branches by Wikidata brand ID | Dropped | Overture's brand field is missing from most Australian branches and sometimes names another business: it made a pizza place a Pizza Hut. Matching by the place's own name, with two targeted rules, finds the branches. |
+| A tip on each dish Snap the menu reads | Later | The model would write the tips, and could quote figures, which the cuisine tips are written never to do. *Ordering lighter* already shows tips for the kind of place on the same page. |
 | A dashboard tile | Open question | It's a choice about the app's entry points, not part of this feature. See [Open questions](#open-questions). |
 
 A map and list of places to eat near the user, showing what to order at each one to fit the rest of the day. Chains whose nutrition we have open their Eat out menu. Other places get ordering tips for their kind of food, and the user can photograph the menu so AI suggests what to order.
@@ -293,7 +369,7 @@ The user photographs the menu (up to 3 photos, or a screenshot of the place's on
 - Diners underestimate restaurant meals by 175 kcal on average, more as meals get bigger ([Block et al., BMJ, 2013](https://pubmed.ncbi.nlm.nih.gov/23704170/)).
 - Meals at independent US restaurants averaged 1,327 kcal ([Urban et al., 2013](https://www.pubmed.gov/23700076/)).
 
-**Before shipping, measure it** like [AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md):
+**Before shipping, measure it** like [AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md). `menu-eval` does this; see the [accuracy results](#accuracy-results).
 - **Test set:** menu pages of chains whose figures we have, with the numbers hidden.
 - **Measure:** compare the model's estimates with the published figures, for each model we recommend.
 - **Check the picks:** confirm the top three are still good choices.
@@ -307,7 +383,7 @@ The user photographs the menu (up to 3 photos, or a screenshot of the place's on
 | Location | Nowhere. Read on the phone, used on the phone, not saved. |
 | Places file | Downloaded whole for Australia (or bundled), so it says nothing about the user. |
 | Map tiles | From OpenFreeMap for the area on screen. Like any online map, their server sees which area is being viewed. The list works without the map. |
-| Menu photos | Only to the user's own AI provider, only when they tap *Snap the menu*. |
+| Menu photos | Only to the user's own AI provider, only when they tap *Read the menu*. |
 
 ## Considered and not used
 

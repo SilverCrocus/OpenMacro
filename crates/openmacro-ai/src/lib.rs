@@ -12,6 +12,7 @@
 
 #[cfg(feature = "foods")]
 pub mod matching;
+pub mod menu;
 
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -374,13 +375,31 @@ pub fn request(
     photo: Option<Photo>,
     note: Option<&str>,
 ) -> Request {
-    let image = photo.map(|p| {
-        (
-            p.mime,
-            base64::engine::general_purpose::STANDARD.encode(p.bytes),
-        )
-    });
+    let photos: Vec<Photo> = photo.into_iter().collect();
     let text = prompt(photo.is_some(), note);
+    request_for(choice, api_key, &photos, &text, &reply_schema(), "foods")
+}
+
+/// The request asking `choice`'s model `text` about `photos`, for a reply
+/// in the form of `schema` (named `schema_name` where the provider wants a
+/// name).
+pub(crate) fn request_for(
+    choice: &ModelChoice,
+    api_key: &str,
+    photos: &[Photo],
+    text: &str,
+    schema: &Value,
+    schema_name: &str,
+) -> Request {
+    let images: Vec<(&str, String)> = photos
+        .iter()
+        .map(|p| {
+            (
+                p.mime,
+                base64::engine::general_purpose::STANDARD.encode(p.bytes),
+            )
+        })
+        .collect();
     match choice.provider {
         Provider::Gemini => {
             let mut config = if choice.free_form {
@@ -388,16 +407,16 @@ pub fn request(
             } else {
                 json!({
                     "responseMimeType": "application/json",
-                    "responseSchema": gemini_schema(&reply_schema()),
+                    "responseSchema": gemini_schema(schema),
                 })
             };
             if let Some(level) = &choice.effort {
                 config["thinkingConfig"] = json!({ "thinkingLevel": level });
             }
-            let mut parts = Vec::new();
-            if let Some((mime, data)) = &image {
-                parts.push(json!({ "inline_data": { "mime_type": mime, "data": data } }));
-            }
+            let mut parts: Vec<Value> = images
+                .iter()
+                .map(|(mime, data)| json!({ "inline_data": { "mime_type": mime, "data": data } }))
+                .collect();
             parts.push(json!({ "text": text }));
             Request {
                 url: format!(
@@ -412,13 +431,15 @@ pub fn request(
             }
         }
         Provider::Anthropic => {
-            let mut content = Vec::new();
-            if let Some((mime, data)) = &image {
-                content.push(json!({
-                    "type": "image",
-                    "source": { "type": "base64", "media_type": mime, "data": data },
-                }));
-            }
+            let mut content: Vec<Value> = images
+                .iter()
+                .map(|(mime, data)| {
+                    json!({
+                        "type": "image",
+                        "source": { "type": "base64", "media_type": mime, "data": data },
+                    })
+                })
+                .collect();
             content.push(json!({ "type": "text", "text": text }));
             Request {
                 url: "https://api.anthropic.com/v1/messages".into(),
@@ -433,19 +454,19 @@ pub fn request(
                 ],
                 body: json!({
                     "model": choice.model,
-                    "max_tokens": 4096,
+                    "max_tokens": 8192,
                     "messages": [{ "role": "user", "content": content }],
                 }),
             }
         }
         Provider::OpenAi | Provider::OpenRouter | Provider::Custom => {
             let mut content = vec![json!({ "type": "text", "text": text })];
-            if let Some((mime, data)) = &image {
-                content.push(json!({
+            content.extend(images.iter().map(|(mime, data)| {
+                json!({
                     "type": "image_url",
                     "image_url": { "url": format!("data:{mime};base64,{data}") },
-                }));
-            }
+                })
+            }));
             let mut body = json!({
                 "model": choice.model,
                 "messages": [{ "role": "user", "content": content }],
@@ -453,7 +474,7 @@ pub fn request(
             if !choice.free_form {
                 body["response_format"] = json!({
                     "type": "json_schema",
-                    "json_schema": { "name": "foods", "strict": true, "schema": reply_schema() },
+                    "json_schema": { "name": schema_name, "strict": true, "schema": schema },
                 });
             }
             let mut headers = Vec::new();
@@ -501,14 +522,14 @@ pub fn error_message(reply: &Value) -> Option<String> {
 }
 
 /// The model's text from a successful reply, and what it cost.
-struct ReplyText {
-    text: String,
+pub(crate) struct ReplyText {
+    pub(crate) text: String,
     input_tokens: u64,
     output_tokens: u64,
     cost_usd: Option<f64>,
 }
 
-fn reply_text(provider: Provider, reply: &Value) -> Result<ReplyText, String> {
+pub(crate) fn reply_text(provider: Provider, reply: &Value) -> Result<ReplyText, String> {
     let n = |v: &Value| v.as_u64().unwrap_or(0);
     match provider {
         Provider::Gemini => {
