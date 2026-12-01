@@ -119,8 +119,11 @@ pub fn Dashboard() -> Element {
         .map(|i| day_totals(&log, today - Duration::days(i)).get_or_zero(Nutrient::Energy))
         .filter(|k| *k > 0.0)
         .collect();
-    let balance = (!logged.is_empty())
-        .then(|| logged.iter().sum::<f64>() / logged.len() as f64 - expenditure);
+    let eaten_avg = (!logged.is_empty()).then(|| logged.iter().sum::<f64>() / logged.len() as f64);
+    let balance = eaten_avg.map(|eaten| eaten - expenditure);
+    // The balance the goal asks for, to set it against.
+    let plan_delta = super::plan::goal_numbers(&state, &coach).daily_delta;
+    let (scale_kcal, balance_at, plan_at) = balance_scale(balance, plan_delta);
 
     // Calories and protein over the last 7 complete days that were logged.
     let recent: Vec<(f64, f64, f64, f64)> = (1..=7)
@@ -240,7 +243,7 @@ pub fn Dashboard() -> Element {
             prefs::weight_symbol()
         )
     });
-    let balance_text = balance.map_or("—".into(), |b| format!("{:+.0}", prefs::energy_value(b)));
+    let balance_text = balance.map_or("—".into(), |b| signed(prefs::energy_value(b)));
     let energy_unit = prefs::energy_symbol();
     let weight_unit = prefs::weight_symbol();
 
@@ -341,6 +344,45 @@ pub fn Dashboard() -> Element {
                 }
             }
         }
+        // What was eaten set against what was burned, on a bar from a
+        // deficit to a surplus, with the plan's mark.
+        Link { to: super::insight::route("energy-balance"), class: "card link-tile energy-card",
+            TileHead { title: "Energy balance", icon: "balance" }
+            div { class: "energy-head",
+                div { class: "tile-num", "{balance_text}" span { class: "unit", " {energy_unit}/day" } }
+                span { class: "muted small", "Last 7 days" }
+            }
+            div { class: "energy-scale",
+                div { class: "energy-track" }
+                div { class: "energy-plan", style: "left: {plan_at:.1}%",
+                    span { "Plan" }
+                }
+                if let Some(at) = balance_at {
+                    div { class: "energy-marker", style: "left: {at:.1}%" }
+                }
+            }
+            div { class: "energy-axis", aria_hidden: "true",
+                span { "−{prefs::energy(scale_kcal)}" }
+                span { "0" }
+                span { "+{prefs::energy(scale_kcal)}" }
+            }
+            div { class: "energy-legend",
+                span {
+                    Icon { name: "utensils" }
+                    "Eating "
+                    b { {eaten_avg.map_or("—".into(), prefs::energy)} }
+                }
+                span {
+                    Icon { name: "flame" }
+                    "Burning "
+                    b { {prefs::energy(expenditure)} }
+                }
+                span { class: "energy-legend-plan",
+                    "Plan "
+                    b { {signed(prefs::energy_value(plan_delta))} }
+                }
+            }
+        }
         div { class: "section-head",
             h2 { "Your progress" }
         }
@@ -356,11 +398,6 @@ pub fn Dashboard() -> Element {
                 div { class: "tile-num", "{trend_text}" span { class: "unit", " {weight_unit}" } }
                 div { class: "muted", "{trend_change_text}" }
                 Sparkline { values: trend_series, class: "trend" }
-            }
-            Link { to: super::insight::route("energy-balance"), class: "card tile link-tile",
-                TileHead { title: "Energy balance", icon: "balance" }
-                div { class: "tile-num", "{balance_text}" span { class: "unit", " {energy_unit}/day" } }
-                div { class: "muted", "Last 7 days, intake − expenditure" }
             }
             Link { to: super::insight::route("macros"), class: "card tile link-tile tone-accent",
                 TileHead { title: "Calories and macros", icon: "pie" }
@@ -441,6 +478,31 @@ pub fn Dashboard() -> Element {
         }
         WeighInCard {}
     }
+}
+
+/// A balance with its sign: "+120", "−463" with a true minus, which sits
+/// level with the digits as a hyphen doesn't, or "0" when it rounds to
+/// nothing rather than "+0".
+fn signed(value: f64) -> String {
+    let rounded = value.round_ties_even();
+    if rounded == 0.0 {
+        "0".into()
+    } else if rounded > 0.0 {
+        format!("+{rounded:.0}")
+    } else {
+        format!("−{:.0}", rounded.abs())
+    }
+}
+
+/// Where the energy balance and the plan's daily change sit on the balance
+/// bar, as percentages from its left (deficit) end, and the energy each end
+/// stands for: at least 500 kcal either side, in steps of 250, with room
+/// around both marks.
+fn balance_scale(balance: Option<f64>, plan: f64) -> (f64, Option<f64>, f64) {
+    let biggest = balance.unwrap_or(0.0).abs().max(plan.abs());
+    let range = ((biggest * 1.25 / 250.0).ceil() * 250.0).max(500.0);
+    let at = |kcal: f64| (50.0 + kcal / range * 50.0).clamp(2.0, 98.0);
+    (range, balance.map(at), at(plan))
 }
 
 /// A tile's symbol and title.
@@ -545,5 +607,30 @@ mod tests {
                 assert_eq!(over, diff < 0.0, "{eaten} of {target}");
             }
         }
+    }
+
+    #[test]
+    fn the_balance_bar_fits_both_marks() {
+        // 463 below expenditure, with a plan of 388 below: ±750 kcal.
+        let (range, balance, plan) = balance_scale(Some(-463.0), -388.0);
+        assert_eq!(range, 750.0);
+        assert!((balance.unwrap() - 19.13).abs() < 0.01);
+        assert!((plan - 24.13).abs() < 0.01);
+        // Nothing logged, maintaining: ±500, the plan in the middle.
+        assert_eq!(balance_scale(None, 0.0), (500.0, None, 50.0));
+        // A surplus sits right of the middle.
+        let (_, balance, _) = balance_scale(Some(200.0), 0.0);
+        assert!(balance.unwrap() > 50.0);
+        // Marks never leave the bar.
+        let (_, balance, _) = balance_scale(Some(-5000.0), 0.0);
+        assert!(balance.unwrap() >= 2.0);
+    }
+
+    #[test]
+    fn balances_read_with_their_sign() {
+        assert_eq!(signed(120.4), "+120");
+        assert_eq!(signed(-463.0), "−463");
+        assert_eq!(signed(0.3), "0");
+        assert_eq!(signed(-0.4), "0");
     }
 }

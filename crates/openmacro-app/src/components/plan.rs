@@ -35,15 +35,17 @@ fn page(section: &str) -> Route {
 
 /// Where the goal stands: today's trend weight, the weekly rate and the
 /// calories a day it means, and roughly how long until the goal.
-struct GoalNumbers {
+pub(super) struct GoalNumbers {
     weight: f64,
     rate: f64,
     weekly_kg: f64,
-    daily_delta: f64,
+    /// The energy a day the goal's rate asks for, below expenditure
+    /// (negative) or above it.
+    pub(super) daily_delta: f64,
     eta: String,
 }
 
-fn goal_numbers(state: &AppState, coach: &CoachSnapshot) -> GoalNumbers {
+pub(super) fn goal_numbers(state: &AppState, coach: &CoachSnapshot) -> GoalNumbers {
     let goal = (state.goal)();
     let weight = coach
         .trend_kg()
