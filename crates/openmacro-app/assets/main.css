@@ -507,13 +507,15 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
   flex: none;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
   background: var(--surface-2);
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1;
 }
+/* Rows with a picture start closer to the edge, to leave the name room. */
+.entry:has(> .food-icon), .plate-item:has(> .food-icon) { padding-left: 10px; }
 
 /* "22P 15F 0C", each in its macro's colour. */
 .macro-tag { font-weight: 600; }
