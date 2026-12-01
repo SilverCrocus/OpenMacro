@@ -1,0 +1,252 @@
+{
+  "note": "Ordering-lighter tips for places to eat without published nutrition, by kind of place (the kinds build-places-db gives). General advice written for OpenMacro; no numbers. See docs/EAT_OUT_NEAR_ME.md.",
+  "groups": [
+    {
+      "kinds": [
+        "Poke & bowls",
+        "Salads",
+        "Healthy",
+        "Polynesian",
+        "Hawaiian"
+      ],
+      "food": "bowls and salads",
+      "tips": [
+        "Pick salmon, tuna, chicken or tofu for protein, rather than crispy or tempura toppings.",
+        "Ask for half rice, half greens.",
+        "Have creamy dressings and spicy mayo on the side."
+      ]
+    },
+    {
+      "kinds": [
+        "Sushi",
+        "Japanese"
+      ],
+      "food": "Japanese food",
+      "tips": [
+        "Sashimi and nigiri have more fish and less rice than rolls.",
+        "Rolls with tempura, cream cheese or mayo are heavier than plain fish or vegetable rolls.",
+        "Ramen broth is salty and rich: leave some of it."
+      ]
+    },
+    {
+      "kinds": [
+        "Thai",
+        "Malaysian",
+        "Indonesian",
+        "Singaporean",
+        "Asian",
+        "Cambodian",
+        "Burmese",
+        "Filipino"
+      ],
+      "food": "Thai and South-East Asian food",
+      "tips": [
+        "Stir-fries, grilled meats and salads such as larb are lighter than curries made with coconut milk.",
+        "Ask for steamed rice rather than fried rice or noodles.",
+        "Deep-fried starters and satay sauce add up quickly."
+      ]
+    },
+    {
+      "kinds": [
+        "Vietnamese"
+      ],
+      "food": "Vietnamese food",
+      "tips": [
+        "Pho, fresh rice paper rolls and salads are good choices.",
+        "In a banh mi, ask for less mayo and pâté.",
+        "Fried spring rolls are much heavier than fresh ones."
+      ]
+    },
+    {
+      "kinds": [
+        "Chinese",
+        "Taiwanese",
+        "Sichuan",
+        "Shanghainese",
+        "Hunan",
+        "Indo-Chinese",
+        "Mongolian",
+        "Xinjiang"
+      ],
+      "food": "Chinese food",
+      "tips": [
+        "Steamed dishes and stir-fries are lighter than battered and deep-fried ones.",
+        "Choose steamed rice over fried rice.",
+        "Sweet sauces such as sweet and sour are sugary: have them on the side."
+      ]
+    },
+    {
+      "kinds": [
+        "Indian",
+        "Nepalese",
+        "Sri Lankan",
+        "Pakistani",
+        "Bangladeshi",
+        "Himalayan",
+        "Afghani",
+        "Tibetan"
+      ],
+      "food": "Indian and South Asian food",
+      "tips": [
+        "Tandoori and tikka dishes are grilled and lean.",
+        "Tomato- or lentil-based curries are lighter than creamy ones like korma or butter chicken.",
+        "Plain rice or roti rather than naan, pilau or fried breads."
+      ]
+    },
+    {
+      "kinds": [
+        "Korean"
+      ],
+      "food": "Korean food",
+      "tips": [
+        "Bibimbap and grilled meat with vegetables make a balanced meal.",
+        "Korean fried chicken is heavy: share it.",
+        "Fill up on the vegetable side dishes."
+      ]
+    },
+    {
+      "kinds": [
+        "Mexican",
+        "Latin American",
+        "Brazilian",
+        "Peruvian",
+        "Colombian",
+        "Argentine",
+        "South American",
+        "Cuban",
+        "Venezuelan",
+        "Chilean",
+        "Salvadoran",
+        "Panamanian",
+        "Caribbean"
+      ],
+      "food": "Mexican and Latin American food",
+      "tips": [
+        "A bowl or soft tacos rather than nachos, quesadillas or fried shells.",
+        "Go easy on cheese and sour cream; add salsa and beans instead.",
+        "Grilled chicken, fish or beans for protein."
+      ]
+    },
+    {
+      "kinds": [
+        "Burgers",
+        "Fast food",
+        "Chicken",
+        "Comfort food",
+        "Southern American",
+        "Cajun",
+        "Soul Food"
+      ],
+      "food": "burgers and fast food",
+      "tips": [
+        "One patty, grilled chicken if it's offered, and no extra cheese.",
+        "Leave off creamy sauces and bacon.",
+        "Small fries, or a side salad instead."
+      ]
+    },
+    {
+      "kinds": [
+        "Kebabs",
+        "Middle Eastern",
+        "Lebanese",
+        "Turkish",
+        "Greek",
+        "Mediterranean",
+        "Persian",
+        "Israeli",
+        "Syrian",
+        "Arabian",
+        "Egyptian",
+        "Moroccan",
+        "Falafel",
+        "Halal"
+      ],
+      "food": "Middle Eastern and Mediterranean food",
+      "tips": [
+        "A plate of grilled meat or falafel with salad and hummus.",
+        "Ask for less garlic sauce; chilli, tabouli or yoghurt are lighter.",
+        "Breads soaked in oil, gozleme and pide add up quickly."
+      ]
+    },
+    {
+      "kinds": [
+        "Pizza",
+        "Italian"
+      ],
+      "food": "Italian food",
+      "tips": [
+        "Thin crust with vegetables or lean meat, and no extra cheese.",
+        "Tomato-based pasta sauces are lighter than creamy ones.",
+        "Start with a salad, and share the garlic bread."
+      ]
+    },
+    {
+      "kinds": [
+        "Café",
+        "Bakery",
+        "Sandwiches"
+      ],
+      "food": "café food",
+      "tips": [
+        "Eggs, smoked salmon or a salad rather than pastries and banana bread.",
+        "On toast, skip the extra butter.",
+        "Large milky coffees add up: try a smaller size or lighter milk."
+      ]
+    },
+    {
+      "kinds": [
+        "Fish & chips",
+        "Seafood"
+      ],
+      "food": "seafood",
+      "tips": [
+        "Grilled fish rather than battered.",
+        "Share the chips, or have salad instead.",
+        "Calamari is often fried: ask for it grilled."
+      ]
+    },
+    {
+      "kinds": [
+        "Pub",
+        "Steak & BBQ",
+        "Australian",
+        "British",
+        "Schnitzel",
+        "Irish",
+        "German",
+        "Austrian",
+        "Scottish",
+        "Bistro"
+      ],
+      "food": "pub food",
+      "tips": [
+        "Grilled steak, chicken or fish with salad or vegetables.",
+        "Swap chips for salad or vegetables.",
+        "Have gravy and creamy sauces on the side."
+      ]
+    },
+    {
+      "kinds": [
+        "Juice & smoothies",
+        "Bubble tea",
+        "Desserts",
+        "Açaí bowls"
+      ],
+      "food": "drinks and treats",
+      "tips": [
+        "Smoothies and juices are mostly sugar: choose a small size.",
+        "With bubble tea, less sugar and no pearls make it much lighter.",
+        "A drink can have as much energy as a meal, so count it."
+      ]
+    },
+    {
+      "kinds": [],
+      "food": "any meal out",
+      "tips": [
+        "Grilled, steamed or baked rather than fried.",
+        "Have sauces and dressings on the side.",
+        "Fill half the plate with vegetables or salad."
+      ]
+    }
+  ]
+}

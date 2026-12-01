@@ -21,6 +21,26 @@ gradle_dependencies = ["androidx.health.connect:connect-client:1.1.0-beta01"]
 [android.application]
 theme = "@style/Theme.AppCompat.NoActionBar"
 
-# Barcode scanning uses the camera through the web view.
+# scripts/ios-app.sh sets what dx can't: the icon, the launch screen,
+# iPhone only, portrait only and iOS 15 or later.
+[ios.plist]
+# Exports and backups go to the app's Documents folder, which this shows in
+# the Files app as OpenMacro under On My iPhone.
+UIFileSharingEnabled = true
+LSSupportsOpeningDocumentsInPlace = true
+# The app only uses the encryption built into iOS (HTTPS), which is exempt
+# from export paperwork.
+ITSAppUsesNonExemptEncryption = false
+# Eat out near me reads the location through the web view, which needs this
+# for iOS to ask.
+NSLocationWhenInUseUsageDescription = "OpenMacro uses your location to find places to eat near you. It stays on this iPhone."
+
+# Apps built with the iOS 27 SDK must use the scene life cycle: one scene,
+# which tao attaches the app's window to (see vendor/README.md).
+[ios.plist.UIApplicationSceneManifest]
+UIApplicationSupportsMultipleScenes = false
+
+# Barcode scanning and AI photos use the camera through the web view. Android
+# lists its permissions in its own manifest, so this text is for iOS.
 [permissions.camera]
-description = "Scan food barcodes"
+description = "OpenMacro uses the camera to scan food barcodes and to take photos of meals for AI logging."

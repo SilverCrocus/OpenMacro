@@ -12,15 +12,18 @@ OpenMacro searches one SQLite file, `foods.db`, built from public datasets by th
 
 The credit text is stored in the database (`meta.attribution`) and shown in the app under **More → Food database**.
 
-**Open Food Facts licence:** under the ODbL, the bundled `foods.db` is a derived database and must be offered under the ODbL too. The app's code stays MIT.
+**Open Food Facts licence:** under the ODbL, the bundled `foods.db` is a derived database and must be offered under the ODbL too. The app's code has its own licence; see [LICENSE](../LICENSE).
 
 ## Fast-food chain menus
 
 The **Eat out** tab (and search) has the menus of Australian fast-food chains. They aren't in `foods.db`: each chain is one JSON file in [`crates/openmacro-app/data/chains/`](../crates/openmacro-app/data/chains), built into the app.
 
-- **Chains:** Domino's, Grill'd, Guzman y Gomez, Hungry Jack's, KFC, McDonald's, Nando's, Oporto, Pizza Hut, Red Rooster, Schnitz, Subway and Zambrero. Taco Bell isn't included because it publishes no nutrition in Australia, and Mad Mex because it publishes figures for its sides only.
+- **Chains:** Betty's Burgers, Boost Juice, Domino's, Grill'd, Guzman y Gomez, Hungry Jack's, KFC, McDonald's, Nando's, Oporto, Pizza Hut, Red Rooster, Roll'd, Schnitz, Soul Origin, Subway, Sushi Hub, THISBOWL and Zambrero.
+  - **Left out:** Taco Bell publishes no nutrition in Australia. Mad Mex's nutrition calculator builds meals from parts, and its preset meals leave out the filling, so there are no standard items to list; several of its ingredients' figures also fail the energy check below.
+  - **Sold singly:** Sushi Hub's hand rolls and nigiri are listed one at a time, so a suggestion is several of them, as pizza is by the slice. Sushi Hub's page doesn't say what each figure covers: hand rolls and nigiri are read as one each, and anything bigger, such as its tamagoyaki, as one serve.
+  - **No meals:** Boost Juice is drinks and snacks, so it's in search and has a menu, but gets no meal suggestions.
 - **Source:** each chain's own published nutrition information (its website or the nutrition guide it links to). Every file records the page or PDF and its date, and the app shows them under the chain's menu. These figures aren't openly licensed like the datasets above. They're the chains' public nutrition facts, kept with their source.
-- **Values:** per serve, as published: energy in kJ, protein, fat, saturated fat, carbohydrate, sugars, fibre and sodium. Available carbohydrate has fibre added back, as for the AFCD. Most chains don't publish fibre (only GYG and Subway do), so for the rest the carbohydrate is available carbohydrate, slightly under the total. A serve whose weight isn't published is logged by the serve only (no grams), and copying it to a custom food asks for its weight. Grill'd prints no serve weights, but its panels give each figure per serve and per 100 g, so its weights are worked out from the two (energy, cross-checked against protein or fat).
+- **Values:** per serve, as published: energy in kJ, protein, fat, saturated fat, carbohydrate, sugars, fibre and sodium. Available carbohydrate has fibre added back, as for the AFCD. Only some chains publish fibre (GYG and Subway, and for some items Grill'd, Boost Juice and Roll'd), so for the rest the carbohydrate is available carbohydrate, slightly under the total. A serve whose weight isn't published is logged by the serve only (no grams), and copying it to a custom food asks for its weight. Grill'd prints no serve weights, but its panels give each figure per serve and per 100 g, so its weights are worked out from the two (energy, cross-checked against protein or fat).
 - **Leave off:** an item's `leave_off` lists what a customer can ask to leave off it (mayo and other creamy sauces, cheese, bacon, sour cream, guacamole, butter, sweet sauces, dressings). The list comes from the chain's own product description, ingredient list or build. The app offers these as toggles on the item, and logs the item without them under its own id (`…~no-mayo`).
   - **Chain figures:** a part's figures are the chain's own where it publishes them, in the file's `parts` with their source. Some come from the chain's add-on or remove options, or from the difference between two items that differ only by that part.
   - **Energy only:** where a chain publishes only a part's energy, the rest is filled in from a typical serve of that kind, scaled to that energy.
@@ -43,6 +46,26 @@ The **Eat out** tab (and search) has the menus of Australian fast-food chains. T
 - **What's left out:** limited-time items, anything whose figures don't add up (the energy must be within about 15% of 17 kJ/g protein + 37 kJ/g fat + 17 kJ/g carbohydrate + 8 kJ/g fibre), and anything whose figures disagree with another the chain publishes, such as the kJ on its menu.
 - **Suggestions:** meal-sized orders that fit the calories left today, with the most protein per calorie first. See ALGORITHMS.md §7.
 - **Updating:** menus change. To refresh a chain, update its items from the chain's current guide, keeping each item's `id`, and update `source.published` and `source.accessed`.
+
+## Places to eat (`places.db`)
+
+Eat out near me searches a second SQLite file, `places.db`: Australia's places to eat from [Overture Maps](https://docs.overturemaps.org/guides/places/) (CDLA-Permissive-2.0; credit "Overture Maps Foundation"), with opening hours and vegetarian tags from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL; credit "© OpenStreetMap contributors"). It isn't committed to git either:
+
+```bash
+pip install duckdb
+python3 scripts/places/extract-overture.py 2026-11-18.0
+curl -L -o data/raw/places/australia-latest.osm.pbf \
+    https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
+python3 scripts/places/extract-osm.py data/raw/places/australia-latest.osm.pbf
+cargo run --release -p openmacro-foods --features import --bin build-places-db -- \
+    data/raw/places/overture-au.csv data/places.db --release 2026-11-18.0 \
+    --osm data/raw/places/osm-au.csv
+cp data/places.db crates/openmacro-app/assets/places.db
+```
+
+- **Overture:** the extract reads only Australia's part of Overture's files from their public bucket and takes about a minute.
+- **OpenStreetMap:** Geofabrik's Australia extract is about 1 GB; reading its food places takes seconds. `--osm` is optional: without it, places have no hours.
+- **Licence:** with OpenStreetMap's hours in it, `places.db` is a derived database under the ODbL, as `foods.db` is. The app credits both sources under **More → Food database**, and the build steps above recreate it. Then build the app with `--features bundled-places` (the Android and iOS scripts add it when the file is there). What's kept, how places get their kind and how chain branches are matched are in [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md) and `crates/openmacro-foods/src/import/places.rs`.
 
 ## Building `foods.db`
 

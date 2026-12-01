@@ -6,6 +6,7 @@ mod back;
 mod backup;
 mod barcode;
 mod components;
+mod cuisine_tips;
 mod custom_food;
 mod eat_out;
 mod export;
@@ -14,7 +15,9 @@ mod foods;
 #[cfg(not(target_arch = "wasm32"))]
 mod health;
 mod keypad;
+mod near_filter;
 mod persist;
+mod places;
 mod prefs;
 mod routes;
 mod seed;
@@ -94,6 +97,10 @@ fn App() -> Element {
     // The full food database, installed from the app bundle on first launch.
     let foods = use_resource(food_search::open_bundled);
     use_context_provider(|| foods);
+
+    // Places to eat near the user, installed from the app bundle on first use.
+    let places = use_resource(places::open_bundled);
+    use_context_provider(|| places);
 
     // Display preferences: load once, then apply and save on every change.
     use_hook(move || {

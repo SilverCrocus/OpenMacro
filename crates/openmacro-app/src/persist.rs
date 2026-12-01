@@ -1,6 +1,6 @@
 //! Saving the user's data on the device.
 //!
-//! Native builds (Android, desktop) write to a SQLite database in the app's
+//! Native builds (Android, iOS, desktop) write to a SQLite database in the app's
 //! private data folder through `openmacro-store`. The web preview has no
 //! SQLite, so it keeps everything in memory and every method is a no-op.
 
@@ -19,7 +19,12 @@ use crate::state::Data;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::Persistence;
 #[cfg(all(not(target_arch = "wasm32"), feature = "bundled-foods"))]
-pub use native::{data_dir, no_backup_dir};
+pub use native::data_dir;
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(feature = "bundled-foods", feature = "bundled-places")
+))]
+pub use native::no_backup_dir;
 #[cfg(target_arch = "wasm32")]
 pub use web::Persistence;
 
@@ -413,12 +418,29 @@ mod native {
 
     /// A private folder that Android's automatic backup skips, for large
     /// files the app can recreate (the bundled food database).
-    #[cfg(all(target_os = "android", feature = "bundled-foods"))]
+    #[cfg(all(
+        target_os = "android",
+        any(feature = "bundled-foods", feature = "bundled-places")
+    ))]
     pub fn no_backup_dir() -> Option<PathBuf> {
         context_dir("getNoBackupFilesDir")
     }
 
-    #[cfg(all(not(target_os = "android"), feature = "bundled-foods"))]
+    /// On iOS, the app's Caches folder, which backups skip. iOS may empty it
+    /// when the phone runs low on space; the database is then copied again
+    /// the next time the app opens.
+    #[cfg(all(
+        target_os = "ios",
+        any(feature = "bundled-foods", feature = "bundled-places")
+    ))]
+    pub fn no_backup_dir() -> Option<PathBuf> {
+        home().map(|home| home.join("Library/Caches/openmacro"))
+    }
+
+    #[cfg(all(
+        not(any(target_os = "android", target_os = "ios")),
+        any(feature = "bundled-foods", feature = "bundled-places")
+    ))]
     pub fn no_backup_dir() -> Option<PathBuf> {
         data_dir()
     }
@@ -430,9 +452,44 @@ mod native {
         context_dir("getNoBackupFilesDir")
     }
 
-    #[cfg(not(target_os = "android"))]
+    /// On iOS, a folder in the app's data that's excluded from iCloud and
+    /// computer backups.
+    #[cfg(target_os = "ios")]
+    fn secrets_dir() -> Option<PathBuf> {
+        let dir = data_dir()?.join("secrets");
+        std::fs::create_dir_all(&dir).ok()?;
+        exclude_from_backup(&dir);
+        Some(dir)
+    }
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn secrets_dir() -> Option<PathBuf> {
         data_dir()
+    }
+
+    /// Marks `path` (and, for a folder, everything in it) as not to be
+    /// backed up.
+    #[cfg(target_os = "ios")]
+    fn exclude_from_backup(path: &std::path::Path) {
+        use objc2::runtime::AnyObject;
+        use objc2_foundation::{NSNumber, NSString, NSURL, NSURLIsExcludedFromBackupKey};
+
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+        let yes = NSNumber::numberWithBool(true);
+        let value: &AnyObject = &yes;
+        // SAFETY: the backup key's value is an NSNumber holding a bool, and
+        // the key is a static the Foundation framework defines.
+        let result =
+            unsafe { url.setResourceValue_forKey_error(Some(value), NSURLIsExcludedFromBackupKey) };
+        if let Err(e) = result {
+            warn!("could not exclude {} from backups: {e:?}", path.display());
+        }
+    }
+
+    /// The app's own container on iOS (its sandbox).
+    #[cfg(target_os = "ios")]
+    fn home() -> Option<PathBuf> {
+        std::env::var_os("HOME").map(PathBuf::from)
     }
 
     /// A folder from one of the Context's `File`-returning getters.
@@ -460,8 +517,15 @@ mod native {
         Some(PathBuf::from(path))
     }
 
+    /// The app's private data folder: on iOS, Application Support in its
+    /// container, which iCloud and computer backups include.
+    #[cfg(target_os = "ios")]
+    pub fn data_dir() -> Option<PathBuf> {
+        home().map(|home| home.join("Library/Application Support/openmacro"))
+    }
+
     /// The app's private data folder.
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub fn data_dir() -> Option<PathBuf> {
         std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)

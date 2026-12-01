@@ -74,7 +74,8 @@ pub fn More() -> Element {
                 value: ai,
             }
         }
-        if cfg!(not(target_arch = "wasm32")) {
+        // Apple Health isn't connected yet, so iOS has no Connections.
+        if cfg!(not(any(target_arch = "wasm32", target_os = "ios"))) {
             h3 { class: "list-heading", "Connections" }
             div { class: "list-group",
                 ListRow {
@@ -288,6 +289,11 @@ fn FoodDatabase() -> Element {
         (food_search::food_count(db), food_search::attribution(db))
     };
     let region = (state.region)();
+    let places_db = use_context::<Resource<Option<crate::places::PlacesDatabase>>>();
+    let places_credit = {
+        let guard = places_db.read();
+        crate::places::attribution(guard.as_ref().and_then(Option::as_ref))
+    };
 
     rsx! {
         section { class: "card",
@@ -313,6 +319,12 @@ fn FoodDatabase() -> Element {
                     "Using built-in sample foods. Builds with the bundled database include USDA FoodData Central, the Australian Food Composition Database (FSANZ) and Open Food Facts."
                 }
             }
+            p { class: "muted small",
+                match places_credit {
+                    Some(credit) => rsx! { "Places to eat near you: {credit}." },
+                    None => rsx! { "Places to eat near you: a sample from Overture Maps Foundation, overturemaps.org; opening hours © OpenStreetMap contributors (ODbL)." },
+                }
+            }
         }
     }
 }
@@ -329,6 +341,8 @@ fn DataSettings() -> Element {
             h2 { "Data" }
             p { class: "muted small",
                 match &saved_at {
+                    // An iPhone app's folder is a long, meaningless path.
+                    Some(_) if cfg!(target_os = "ios") => rsx! { "Saved on this iPhone." },
                     Some(path) => rsx! { "Saved on this device: {path}" },
                     None => rsx! { "Not saved: this preview keeps data in memory until you close it." },
                 }
@@ -370,7 +384,7 @@ fn AboutApp() -> Element {
             h2 { "About" }
             super::update::UpdateCheck {}
             p { class: "muted small",
-                "An independent, open-source nutrition tracker. Not affiliated with any commercial app."
+                "An independent nutrition tracker, built in the open. Not affiliated with any commercial app."
             }
             a { href: "https://github.com/SilverCrocus/OpenMacro", target: "_blank", "github.com/SilverCrocus/OpenMacro" }
         }
@@ -411,11 +425,16 @@ fn BackupData() -> Element {
     let mut outcome = use_signal(|| None::<Result<String, String>>);
     let mut pending = use_signal(|| None::<BackupFile>);
     let pending_summary = pending.read().as_ref().map(BackupFile::summary);
+    let cloud = if cfg!(target_os = "ios") {
+        "iCloud Drive"
+    } else {
+        "Google Drive"
+    };
 
     rsx! {
         h3 { class: "section-title", "Backup" }
         p { class: "muted small",
-            "Save everything to one file: food log, weigh-ins, check-ins, your foods and recipes, favorites and settings. Keep it somewhere safe, such as Google Drive, to restore on a new phone."
+            "Save everything to one file: food log, weigh-ins, check-ins, your foods and recipes, favorites and settings. Keep it somewhere safe, such as {cloud}, to restore on a new phone."
         }
         div { class: "button-row",
             button {

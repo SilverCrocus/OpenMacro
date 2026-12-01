@@ -21,8 +21,11 @@ research/private/
 data/raw/
 # Nutrition5k photos and model answers for food-photo-eval
 data/nutrition5k/
+# Model answers for menu-eval
+data/menu-eval/
 data/*.db
 crates/openmacro-app/assets/foods.db
+crates/openmacro-app/assets/places.db
 
 # HyperFrames working files for the promo video
 promo/tour/.hyperframes/

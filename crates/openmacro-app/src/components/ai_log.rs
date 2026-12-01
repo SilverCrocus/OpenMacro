@@ -117,7 +117,7 @@ struct Round {
 static ROUND: GlobalSignal<Round> = Signal::global(Round::default);
 
 /// The JPEG bytes in a data URL.
-fn jpeg_bytes(data_url: &str) -> Option<Vec<u8>> {
+pub(super) fn jpeg_bytes(data_url: &str) -> Option<Vec<u8>> {
     let data = data_url.split_once(",")?.1;
     base64::engine::general_purpose::STANDARD.decode(data).ok()
 }

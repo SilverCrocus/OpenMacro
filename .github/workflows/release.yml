@@ -10,6 +10,8 @@ permissions:
 
 env:
   DX_VERSION: 0.7.10
+  # The Overture Maps release places.db is built from; update it to refresh places.
+  OVERTURE_RELEASE: 2026-11-18.0
 
 jobs:
   android:
@@ -68,6 +70,28 @@ jobs:
           cargo run --release -p openmacro-foods --features import --bin build-food-db -- data/raw data/foods.db
           cp data/foods.db crates/openmacro-app/assets/foods.db
 
+      # Eat out near me: Australia's places to eat, from a pinned Overture
+      # Maps release, with opening hours from Geofabrik's daily OpenStreetMap
+      # extract. See docs/EAT_OUT_NEAR_ME.md.
+      - name: Build the places database
+        run: |
+          pip install --quiet duckdb
+          python3 scripts/places/extract-overture.py "$OVERTURE_RELEASE"
+          # Geofabrik replaces the file daily: take its checksum first, and
+          # try again if the file changed while downloading.
+          OSM=https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
+          for attempt in 1 2 3; do
+            curl -sSfL -o data/raw/places/australia-latest.osm.pbf.md5 "$OSM.md5"
+            curl -sSfL -o data/raw/places/australia-latest.osm.pbf "$OSM"
+            (cd data/raw/places && md5sum -c australia-latest.osm.pbf.md5) && break
+            [ "$attempt" = 3 ] && exit 1
+          done
+          python3 scripts/places/extract-osm.py data/raw/places/australia-latest.osm.pbf
+          cargo run --release -p openmacro-foods --features import --bin build-places-db -- \
+            data/raw/places/overture-au.csv data/places.db --release "$OVERTURE_RELEASE" \
+            --osm data/raw/places/osm-au.csv
+          cp data/places.db crates/openmacro-app/assets/places.db
+
       - name: Install the Android platform Health Connect compiles against
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" > /dev/null
 
@@ -113,6 +137,6 @@ jobs:
             echo "---"
             echo "Install \`openmacro-$VERSION-arm64-v8a.apk\` on phones. Installed copies update themselves from here."
             echo
-            echo "Food data: USDA FoodData Central (CC0), Australian Food Composition Database (FSANZ, CC BY 4.0), Open Food Facts contributors (ODbL)."
+            echo "Food data: USDA FoodData Central (CC0), Australian Food Composition Database (FSANZ, CC BY 4.0), Open Food Facts contributors (ODbL). Places to eat: Overture Maps Foundation (CDLA-Permissive-2.0), release $OVERTURE_RELEASE."
           } >> notes.md
           gh release create "$GITHUB_REF_NAME" --title "OpenMacro $VERSION" --notes-file notes.md dist/*

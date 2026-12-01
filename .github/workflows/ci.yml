@@ -19,3 +19,16 @@ jobs:
       - run: cargo test
       - name: Check the web build
         run: cargo check -p openmacro-app --target wasm32-unknown-unknown
+
+  ios:
+    # The iOS-only code (storage folders, backups, exports) only compiles
+    # for iOS, so check it there. macOS runners come with Xcode.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: aarch64-apple-ios-sim
+      - name: Check the iOS build
+        run: cargo clippy -p openmacro-app --target aarch64-apple-ios-sim --no-default-features --features mobile -- -D warnings

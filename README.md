@@ -5,7 +5,7 @@
 <h1 align="center">OpenMacro</h1>
 
 <p align="center">
-  <b>The open-source nutrition coach.</b><br>
+  <b>The nutrition coach built in the open.</b><br>
   Calorie and macro targets that adapt to your body, logging in seconds (even from a photo),<br>
   and your data stays on your phone.
 </p>
@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/SilverCrocus/OpenMacro/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/SilverCrocus/OpenMacro?label=release&color=4fd1a5"></a>
   <a href="https://github.com/SilverCrocus/OpenMacro/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/SilverCrocus/OpenMacro/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
+  <a href="LICENSE"><img alt="PolyForm Noncommercial license" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue"></a>
   <img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white">
   <img alt="Made with Rust" src="https://img.shields.io/badge/made%20with-Rust-dea584?logo=rust&logoColor=white">
   <a href="https://github.com/SilverCrocus/OpenMacro/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/SilverCrocus/OpenMacro?style=flat&color=f2c14e"></a>
@@ -35,12 +35,12 @@
 
 ## Why OpenMacro?
 
-Most calorie apps give you a target from a formula and leave it there. OpenMacro **works out what you actually burn** from what you eat and how your weight changes, and updates your targets every week. It's the same evidence-based approach as the best paid coaching apps, but free and open.
+Most calorie apps give you a target from a formula and leave it there. OpenMacro **works out what you actually burn** from what you eat and how your weight changes, and updates your targets every week. It's the same evidence-based approach as the best paid coaching apps, but free, and built in the open.
 
 - 🎯 **Coaching that adapts.** Your expenditure is estimated from your own data, with a weekly check-in that adjusts calories and macros to your goal: lose, maintain or gain.
 - ⚡ **Fast logging.** Search 58,000 foods, scan barcodes, reuse recipes and recent foods, copy whole meals, or snap a photo and let AI fill in the plate.
 - 🔒 **Yours.** No account, no subscription, no ads, no tracking. Your data lives on your phone and works offline, with backups, CSV export and Health Connect sync.
-- 🛠️ **Open.** MIT licensed and written in Rust. Read how every number is calculated in [the algorithms doc](docs/ALGORITHMS.md).
+- 🛠️ **Open.** The source code is public and written in Rust. Read how every number is calculated in [the algorithms doc](docs/ALGORITHMS.md).
 
 ## See it in 40 seconds
 
@@ -125,7 +125,7 @@ Contributions are very welcome, whether code, design, docs, food data or bug rep
 - **What's next:** the [roadmap](docs/ROADMAP.md) lists what's planned.
 - **Building and releasing:** see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-Built with [Rust](https://www.rust-lang.org) and [Dioxus](https://dioxuslabs.com), with SQLite for storage.
+Built with [Rust](https://www.rust-lang.org) and [Dioxus](https://dioxuslabs.com), with SQLite for storage. The Eat out map uses [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause) with tiles from [OpenFreeMap](https://openfreemap.org) (© OpenMapTiles, data from OpenStreetMap).
 
 ## Clean-room policy
 
@@ -137,4 +137,9 @@ OpenMacro gives general nutrition information, not medical advice.
 
 ## License
 
-The code is under the MIT license; see [LICENSE](LICENSE). The food database has its own licences: USDA (public domain), FSANZ (CC BY 4.0) and Open Food Facts (ODbL). See [docs/FOOD_DATA.md](docs/FOOD_DATA.md).
+The code is under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+- **Noncommercial use:** you can read, run, change and share it for personal or other noncommercial use, and charities, schools and public bodies can use it too.
+- **Commercial use isn't allowed:** for example, selling it or an app built from it.
+- **Earlier versions:** code released earlier under the MIT license stays under that license.
+
+The food database has its own licences: USDA (public domain), FSANZ (CC BY 4.0) and Open Food Facts (ODbL). See [docs/FOOD_DATA.md](docs/FOOD_DATA.md).
