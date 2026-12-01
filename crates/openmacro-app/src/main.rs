@@ -10,6 +10,7 @@ mod cuisine_tips;
 mod custom_food;
 mod eat_out;
 mod export;
+mod food_icon;
 mod food_search;
 mod foods;
 #[cfg(not(target_arch = "wasm32"))]

@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 use openmacro_core::expenditure::DayStatus;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 
-use super::{Icon, MacroStrip, Ring, hour_label, macro_tags};
+use super::{Icon, MacroStrip, Ring, food_icon, hour_label, macro_tags};
 use crate::state::{
     AppState, CoachSnapshot, Copying, LogEntry, current_hour, day_totals, today, week_start,
 };
@@ -335,6 +335,7 @@ fn MealRow(name: String, entries: Vec<LogEntry>) -> Element {
     rsx! {
         div { class: if open() { "meal open" } else { "meal" },
             div { class: "entry meal-head",
+                {food_icon(&name)}
                 button {
                     class: "entry-main entry-open",
                     aria_expanded: open(),
@@ -404,6 +405,7 @@ fn EntryRow(entry: LogEntry) -> Element {
     let kcal = crate::prefs::energy(entry.nutrients.get_or_zero(Nutrient::Energy));
     rsx! {
         div { class: "entry",
+            {food_icon(&entry.name)}
             button {
                 class: "entry-main entry-open",
                 aria_label: "Edit {entry.name}",

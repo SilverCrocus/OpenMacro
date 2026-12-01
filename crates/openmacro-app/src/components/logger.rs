@@ -8,7 +8,7 @@ use openmacro_core::nutrients::{
     KCAL_PER_G_CARBS, KCAL_PER_G_FAT, KCAL_PER_G_PROTEIN, Nutrient, NutrientProfile,
 };
 
-use super::{Icon, fmt1, hour_label, macro_tags};
+use super::{Icon, fmt1, food_icon, hour_label, macro_tags};
 use crate::back::use_back_handler;
 use crate::food_search::{self, Database, FoundFood};
 use crate::foods::plate_item;
@@ -316,6 +316,7 @@ fn PlateView(items: Vec<PlateItem>, meal: Option<String>, on_edit: EventHandler<
             }
             for (index , item) in items.into_iter().enumerate() {
                 div { key: "{index}", class: "plate-item", style: "--i: {index}",
+                    {food_icon(&item.name)}
                     button {
                         class: "entry-main entry-open",
                         aria_label: "Change the amount of {item.name}",
@@ -434,6 +435,7 @@ pub(super) fn ResultSection(
                     let (open, add) = (food.clone(), food.clone());
                     rsx! {
                         li { key: "{title}{i}", class: "result",
+                            {food_icon(&food.name)}
                             button { class: "result-main", onclick: move |_| on_select.call((*open).clone()),
                                 div { class: "entry-name", "{food.name}" }
                                 div { class: "entry-sub", {default_summary(&food)} }

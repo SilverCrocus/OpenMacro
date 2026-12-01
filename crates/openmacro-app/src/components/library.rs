@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 use openmacro_core::food::{Food, FoodSource};
 use openmacro_core::nutrients::Nutrient;
 
-use super::{Icon, macro_tags};
+use super::{Icon, food_icon, macro_tags};
 use crate::back::use_back_handler;
 use crate::custom_food::{self, Basis, Input, LabelStyle};
 use crate::food_search::FoodRegion;
@@ -131,6 +131,7 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                     let change = food.clone();
                     rsx! {
                         li { key: "{food.id}", class: "result",
+                            {food_icon(&food.name)}
                             button { class: "result-main", onclick: move |_| on_select.call(open.clone()),
                                 div { class: "entry-name", "{food.name}" }
                                 div { class: "entry-sub", {summary} }
