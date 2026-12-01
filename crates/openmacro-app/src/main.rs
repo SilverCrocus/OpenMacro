@@ -20,6 +20,7 @@ mod persist;
 mod places;
 mod prefs;
 mod routes;
+mod second_opinion;
 mod seed;
 mod state;
 mod updater;
@@ -89,6 +90,8 @@ fn App() -> Element {
 
     // The AI service and key for logging from photos.
     ai::use_ai_settings(state);
+    // Second opinions still to apply to logged meals.
+    second_opinion::use_second_opinions(state);
 
     // Sharing with other health apps through Health Connect (Android only).
     #[cfg(not(target_arch = "wasm32"))]

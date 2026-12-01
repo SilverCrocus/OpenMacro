@@ -1,6 +1,6 @@
 //! Screens and shared UI pieces.
 
-mod ai_log;
+pub mod ai_log;
 mod chart;
 mod checkin;
 mod copy;
@@ -19,6 +19,7 @@ mod near_map;
 mod plan;
 mod recipe;
 mod scan;
+pub mod toast;
 mod update;
 
 pub use dashboard::Dashboard;
@@ -70,6 +71,7 @@ pub fn Shell() -> Element {
             if let Some(copying) = copying {
                 copy::CopySheet { copying }
             }
+            toast::ToastView {}
         }
     }
 }

@@ -281,7 +281,7 @@ mixture.
 - **Use a database food for an item when the matcher finds one,** for its
   vitamins and minerals, and the model's own estimate otherwise.
 - **For a second opinion, ask Gemini 4 Carbon fresh, alongside Flash
-  Lite,** and replace Flash Lite's answer with Carbon's rather than
+  Lite** (the app's *Second opinion* setting does this), and replace Flash Lite's answer with Carbon's rather than
   averaging them (a median of the two was less accurate than Carbon
   alone). Asking only for meals Flash Lite puts over 250 kcal would keep
   about two thirds of the gain for half the cost.

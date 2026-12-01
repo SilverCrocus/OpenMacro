@@ -556,12 +556,14 @@ impl AppState {
 
     /// Moves everything on the plate into the log at the plate's date and hour.
     pub fn log_plate(mut self) {
-        let (date, hour, items, meal) = {
+        let (number, date, hour, items, meal) = {
             let mut plate = self.plate.write();
+            let number = plate.number;
             plate.open = false;
             plate.number = plate.number.wrapping_add(1);
             let meal = plate.meal.take();
             (
+                number,
                 plate.date,
                 plate.hour,
                 std::mem::take(&mut plate.items),
@@ -583,8 +585,20 @@ impl AppState {
                 meal: meal.clone(),
             })
             .collect();
-        self.insert_entries(entries);
+        let logged = self.insert_entries(entries);
         self.selected_date.set(date);
+        // A second opinion still on its way now updates the logged meal.
+        crate::second_opinion::plate_logged(self, number, &logged);
+    }
+
+    /// Replaces the logged entries with ids in `remove` by `add`, such as a
+    /// meal's foods by a second opinion's, and returns the new entries.
+    pub fn replace_entries(mut self, remove: &[i64], add: Vec<LogEntry>) -> Vec<LogEntry> {
+        for id in remove {
+            self.persist.read().delete_entry(*id);
+        }
+        self.log.write().retain(|e| !remove.contains(&e.id));
+        self.insert_entries(add)
     }
 
     /// Logs copies of `entries` on `date`, at `hour` or at their own times,
@@ -605,7 +619,8 @@ impl AppState {
     }
 
     /// Saves new entries, giving each its id, and adds them to the log.
-    fn insert_entries(mut self, mut entries: Vec<LogEntry>) {
+    /// Returns them with their ids.
+    fn insert_entries(mut self, mut entries: Vec<LogEntry>) -> Vec<LogEntry> {
         for entry in &mut entries {
             entry.id = match self.persist.read().insert_entry(entry) {
                 Some(id) => id,
@@ -616,7 +631,8 @@ impl AppState {
                 }
             };
         }
-        self.log.write().extend(entries);
+        self.log.write().extend(entries.iter().cloned());
+        entries
     }
 
     /// Saves a food the user created and returns it with its id.

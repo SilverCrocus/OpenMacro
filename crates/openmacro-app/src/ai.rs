@@ -27,6 +27,13 @@ pub struct AiSettings {
     pub model: String,
     /// The API's address, for an OpenAI-compatible service.
     pub base_url: String,
+    /// A slower, more accurate model on the same service, asked about each
+    /// photo as well; its answer replaces the first one when it arrives.
+    /// Empty when off.
+    pub second_model: String,
+    /// Ask the second model only when the first answer is over
+    /// [`BIG_MEAL_KCAL`], where it gains the most.
+    pub second_big_only: bool,
 }
 
 impl Default for AiSettings {
@@ -35,9 +42,15 @@ impl Default for AiSettings {
             provider: Provider::Gemini,
             model: Provider::Gemini.default_model().to_string(),
             base_url: String::new(),
+            second_model: String::new(),
+            second_big_only: false,
         }
     }
 }
+
+/// Meals over this many kcal by the first answer are where a second
+/// opinion gains the most (docs/AI_PHOTO_EVAL.md).
+pub const BIG_MEAL_KCAL: f64 = 250.0;
 
 pub static SETTINGS: GlobalSignal<AiSettings> = Signal::global(AiSettings::default);
 /// The API key, if the user has saved one.
@@ -78,17 +91,51 @@ pub fn set_key(state: AppState, key: Option<String>) {
     *KEY.write() = key;
 }
 
-/// The chosen model and the key to use with it.
-fn chosen() -> (ModelChoice, String) {
-    let settings = SETTINGS.peek().clone();
-    let key = KEY.peek().clone().unwrap_or_default();
-    let choice = ModelChoice::new(settings.provider, &settings.model, Some(&settings.base_url));
-    (choice, key)
+/// The model chosen for logging.
+pub fn first_choice() -> ModelChoice {
+    let settings = SETTINGS.peek();
+    ModelChoice::new(settings.provider, &settings.model, Some(&settings.base_url))
 }
 
-/// Sends `request` to the chosen service and returns its successful reply,
-/// or what went wrong in words.
-async fn call(request: &Request, choice: &ModelChoice) -> Result<Value, String> {
+/// The model for second opinions, if one is chosen and AI logging is set
+/// up. It uses the same service and key as the first.
+pub fn second_choice() -> Option<ModelChoice> {
+    if !ready() {
+        return None;
+    }
+    let settings = SETTINGS.peek();
+    let model = settings.second_model.trim();
+    (!model.is_empty() && model != settings.model.trim())
+        .then(|| ModelChoice::new(settings.provider, model, Some(&settings.base_url)))
+}
+
+/// The saved key.
+fn key() -> String {
+    KEY.peek().clone().unwrap_or_default()
+}
+
+/// A request that failed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Failed {
+    /// What went wrong, in words.
+    pub message: String,
+    /// The key was refused or the account is out of credit, so asking
+    /// again won't help until the user does something.
+    pub refused: bool,
+}
+
+impl From<String> for Failed {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            refused: false,
+        }
+    }
+}
+
+/// Sends `request` to `choice`'s service and returns its successful reply,
+/// or what went wrong.
+async fn call(request: &Request, choice: &ModelChoice) -> Result<Value, Failed> {
     let (status, text) = send(request).await?;
     let service = choice.provider.label();
     let reply: Value = serde_json::from_str(&text).map_err(|_| {
@@ -99,27 +146,41 @@ async fn call(request: &Request, choice: &ModelChoice) -> Result<Value, String> 
         }
     })?;
     if status != 200 {
-        return Err(failure(status, openmacro_ai::error_message(&reply), choice));
+        return Err(Failed {
+            message: failure(status, openmacro_ai::error_message(&reply), choice),
+            refused: matches!(status, 401..=403),
+        });
     }
     Ok(reply)
 }
 
 /// Asks the chosen model about a JPEG photo, a description, or both.
 pub async fn estimate(photo: Option<Vec<u8>>, note: String) -> Result<Estimate, String> {
-    let (choice, key) = chosen();
+    estimate_with(&first_choice(), photo, note)
+        .await
+        .map_err(|f| f.message)
+}
+
+/// Asks `choice` about a JPEG photo, a description, or both, with the
+/// saved key.
+pub async fn estimate_with(
+    choice: &ModelChoice,
+    photo: Option<Vec<u8>>,
+    note: String,
+) -> Result<Estimate, Failed> {
     let photo = photo.as_deref().map(|bytes| Photo {
         bytes,
         mime: "image/jpeg",
     });
-    let request = openmacro_ai::request(&choice, &key, photo, Some(&note));
-    let reply = call(&request, &choice).await?;
-    openmacro_ai::parse(choice.provider, &reply)
+    let request = openmacro_ai::request(choice, &key(), photo, Some(&note));
+    let reply = call(&request, choice).await?;
+    Ok(openmacro_ai::parse(choice.provider, &reply)?)
 }
 
 /// Asks the chosen model to read a menu from JPEG photos (the first
 /// [`MAX_PHOTOS`](openmacro_ai::menu::MAX_PHOTOS) are sent).
 pub async fn read_menu(photos: Vec<Vec<u8>>) -> Result<Menu, String> {
-    let (choice, key) = chosen();
+    let choice = first_choice();
     let photos: Vec<Photo> = photos
         .iter()
         .map(|bytes| Photo {
@@ -127,8 +188,8 @@ pub async fn read_menu(photos: Vec<Vec<u8>>) -> Result<Menu, String> {
             mime: "image/jpeg",
         })
         .collect();
-    let request = openmacro_ai::menu::menu_request(&choice, &key, &photos, None);
-    let reply = call(&request, &choice).await?;
+    let request = openmacro_ai::menu::menu_request(&choice, &key(), &photos, None);
+    let reply = call(&request, &choice).await.map_err(|f| f.message)?;
     openmacro_ai::menu::parse_menu(choice.provider, &reply)
 }
 
