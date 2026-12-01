@@ -252,10 +252,7 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
   color: var(--accent-ink);
   font-weight: 650;
   padding: 11px 20px;
-  box-shadow: 0 6px 18px -6px var(--accent);
 }
-
-.primary:disabled { box-shadow: none; }
 .primary.wide { width: 100%; padding: 15px; margin-top: 12px; }
 .danger { background: var(--danger); border-color: var(--danger); color: #1a0505; font-weight: 650; }
 .link-btn { background: none; border: none; color: var(--accent); padding: 4px 0; display: inline-flex; align-items: center; gap: 4px; }
@@ -327,7 +324,9 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
   background: linear-gradient(180deg, var(--accent), var(--accent-2));
   border: none;
   color: var(--accent-ink);
-  box-shadow: 0 6px 18px -4px var(--accent);
+  /* A plain lift, not a glow: the dashboard's ring is the one thing that
+     glows. */
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45);
 }
 
 .tab-add .icon { width: 24px; height: 24px; stroke-width: 2.5; }
@@ -352,7 +351,8 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 /* A light sheen over the top of every arc, whatever its colour. The
    gradient and the glow filter are drawn once, in RingDefs. */
 .ring-sheen { stroke: url(#ring-sheen); transition: stroke-dasharray 0.6s var(--ease-out); }
-.ring.glow .ring-fill, .ring.hit .ring-fill { filter: url(#ring-glow); }
+/* Only the dashboard's ring glows, so it's the one thing that does. */
+.ring.glow .ring-fill { filter: url(#ring-glow); }
 /* On a light page the glow only blurs the edge. */
 :root[data-theme="light"] .ring .ring-fill { filter: none; }
 @media (prefers-color-scheme: light) {
@@ -861,7 +861,7 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
   border-radius: 999px;
   transition: height 0.3s;
 }
-.week-col.today .week-bar { opacity: 1; box-shadow: 0 0 18px -2px var(--accent); }
+.week-col.today .week-bar { opacity: 1; }
 .week-target { position: absolute; left: 12%; right: 12%; height: 0; border-top: 2px solid var(--text); opacity: 0.35; border-radius: 2px; }
 
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }

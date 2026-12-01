@@ -2,7 +2,7 @@
 
 use chrono::Duration;
 use dioxus::prelude::*;
-use openmacro_core::expenditure::EstimateStatus;
+use openmacro_core::expenditure::{DayStatus, EstimateStatus};
 use openmacro_core::nutrients::Nutrient;
 
 use super::{Count, Icon, Ring, Sparkline, fmt0};
@@ -114,13 +114,35 @@ pub fn Dashboard() -> Element {
         .map(|t| t.trend_kg)
         .collect();
 
-    // Energy balance over the last 7 complete days that were logged.
-    let logged: Vec<f64> = (1..=7)
-        .map(|i| day_totals(&log, today - Duration::days(i)).get_or_zero(Nutrient::Energy))
-        .filter(|k| *k > 0.0)
+    // Energy balance over the last 7 complete days, counted as the
+    // expenditure estimate and its insight page count them: partly logged
+    // days are left out, fasted days are 0, and each day is set against that
+    // day's expenditure. Eaten and burned are each day's, averaged.
+    let statuses = state.day_status.read();
+    let week_balance: Vec<(f64, f64)> = (1..=7)
+        .map(|i| today - Duration::days(i))
+        .filter_map(|date| {
+            let eaten = match statuses.get(&date).copied().unwrap_or_default() {
+                DayStatus::Partial => return None,
+                DayStatus::Fasted => 0.0,
+                DayStatus::Normal => Some(day_totals(&log, date).get_or_zero(Nutrient::Energy))
+                    .filter(|k| *k > 0.0)?,
+            };
+            let burned = coach
+                .expenditure
+                .iter()
+                .find(|p| p.date == date)
+                .map_or(expenditure, |p| p.kcal);
+            Some((eaten, burned))
+        })
         .collect();
-    let eaten_avg = (!logged.is_empty()).then(|| logged.iter().sum::<f64>() / logged.len() as f64);
-    let balance = eaten_avg.map(|eaten| eaten - expenditure);
+    drop(statuses);
+    let days = week_balance.len() as f64;
+    let eaten_avg = (days > 0.0).then(|| week_balance.iter().map(|d| d.0).sum::<f64>() / days);
+    let burned_avg = (days > 0.0)
+        .then(|| week_balance.iter().map(|d| d.1).sum::<f64>() / days)
+        .unwrap_or(expenditure);
+    let balance = eaten_avg.map(|eaten| eaten - burned_avg);
     // The balance the goal asks for, to set it against.
     let plan_delta = super::plan::goal_numbers(&state, &coach).daily_delta;
     let (scale_kcal, balance_at, plan_at) = balance_scale(balance, plan_delta);
@@ -375,7 +397,7 @@ pub fn Dashboard() -> Element {
                 span {
                     Icon { name: "flame" }
                     "Burning "
-                    b { {prefs::energy(expenditure)} }
+                    b { {prefs::energy(burned_avg)} }
                 }
                 span { class: "energy-legend-plan",
                     "Plan "

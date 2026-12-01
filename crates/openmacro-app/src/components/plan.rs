@@ -164,7 +164,7 @@ pub fn Plan() -> Element {
                 span { class: "plan-eta", "{eta_line}" }
             }
             div { class: "hero-ring",
-                Ring { fraction: countdown, size: 96, tone: "glow" }
+                Ring { fraction: countdown, size: 96 }
                 span { class: "hero-ring-icon", Icon { name: "calendar-check" } }
             }
         }
