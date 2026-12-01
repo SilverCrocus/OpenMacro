@@ -219,6 +219,7 @@ fn Suggested(chain: String, picks: Vec<Pick>, on_select: EventHandler<Food>) -> 
                     let tip = tip(item);
                     rsx! {
                         li { key: "{food.id}", class: "result",
+                            {super::food_icon(&food.name)}
                             button { class: "result-main", onclick: move |_| on_select.call(open.clone()),
                                 div { class: "entry-name", "{food.name}" }
                                 div { class: "entry-sub", {amount_summary(&food, amount)} }

@@ -574,6 +574,13 @@ pub fn macro_line(n: &NutrientProfile) -> String {
     )
 }
 
+/// A food's picture at the start of its row in a list (see `food_icon`).
+pub fn food_icon(name: &str) -> Element {
+    rsx! {
+        span { class: "food-icon", aria_hidden: "true", {crate::food_icon::food_icon(name)} }
+    }
+}
+
 /// [`macro_line`] with each macro in its own colour, for lists of foods.
 pub fn macro_tags(n: &NutrientProfile) -> Element {
     rsx! {
