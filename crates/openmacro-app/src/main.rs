@@ -65,9 +65,9 @@ fn first_paint() -> dioxus::mobile::Config {
         .unwrap_or_default()
         .theme;
     let background = match theme {
-        prefs::Theme::Light => (0xf3, 0xf4, 0xf7, 0xff),
+        prefs::Theme::Light => (0xf2, 0xf2, 0xf6, 0xff),
         // System could be either, so it's dark like the splash screen.
-        prefs::Theme::Dark | prefs::Theme::System => (0x0a, 0x0b, 0x0e, 0xff),
+        prefs::Theme::Dark | prefs::Theme::System => (0x00, 0x00, 0x00, 0xff),
     };
     dioxus::mobile::Config::new()
         .with_custom_head(format!(
@@ -157,7 +157,7 @@ fn App() -> Element {
     rsx! {
         document::Title { "OpenMacro" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" }
-        document::Meta { name: "theme-color", content: "#0a0b0e" }
+        document::Meta { name: "theme-color", content: "#000000" }
         // On Android the stylesheet is in the page's own head (see first_paint).
         if cfg!(not(feature = "mobile")) {
             document::Style { {font_face()} }

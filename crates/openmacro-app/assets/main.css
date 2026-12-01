@@ -1,12 +1,14 @@
 :root {
-  --bg: #0a0b0e;
-  --surface: #14161b;
-  --surface-2: #1d2027;
-  --surface-3: #282c35;
-  --border: rgba(255, 255, 255, 0.07);
-  --hairline: rgba(255, 255, 255, 0.05);
-  --text: #f2f4f7;
-  --muted: #8d94a1;
+  /* A black page with cards lifted off it by their colour alone, no
+     borders: the bento look of Cal AI and Apple Fitness. */
+  --bg: #000000;
+  --surface: #141519;
+  --surface-2: #1f2127;
+  --surface-3: #2b2e36;
+  --border: rgba(255, 255, 255, 0.08);
+  --hairline: rgba(255, 255, 255, 0.06);
+  --text: #f5f6f8;
+  --muted: #8e94a0;
   /* Bowl blue, from the app icon. Calories share the accent. */
   --accent: #6f8dff;
   --accent-2: #5873f5;
@@ -25,11 +27,11 @@
   --trend: #c58bff;
   --water: #22d3ee;
   --badge-ink: #1a0d05;
-  --tabbar-bg: rgba(24, 26, 32, 0.82);
-  --tab-active: rgba(255, 255, 255, 0.07);
-  --card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  --tabbar-bg: rgba(28, 29, 34, 0.84);
+  --tab-active: rgba(255, 255, 255, 0.08);
+  --card-shadow: none;
   --float-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
-  --radius: 22px;
+  --radius: 20px;
   --radius-sm: 14px;
   --tabbar-h: 64px;
   --tabbar-gap: 12px;
@@ -39,10 +41,10 @@
 }
 
 :root[data-theme="light"] {
-  --bg: #f3f4f7;
+  --bg: #f2f2f6;
   --surface: #ffffff;
-  --surface-2: #eff1f5;
-  --surface-3: #e3e6ec;
+  --surface-2: #eff0f4;
+  --surface-3: #e3e5eb;
   --border: rgba(16, 24, 40, 0.08);
   --hairline: rgba(16, 24, 40, 0.06);
   --text: #12151a;
@@ -65,17 +67,17 @@
   --badge-ink: #ffffff;
   --tabbar-bg: rgba(255, 255, 255, 0.86);
   --tab-active: rgba(16, 24, 40, 0.06);
-  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 14px rgba(16, 24, 40, 0.05);
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 2px 12px rgba(16, 24, 40, 0.04);
   --float-shadow: 0 10px 30px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.06);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] {
-    --bg: #f3f4f7;
+    --bg: #f2f2f6;
     --surface: #ffffff;
-    --surface-2: #eff1f5;
-    --surface-3: #e3e6ec;
+    --surface-2: #eff0f4;
+    --surface-3: #e3e5eb;
     --border: rgba(16, 24, 40, 0.08);
     --hairline: rgba(16, 24, 40, 0.06);
     --text: #12151a;
@@ -98,7 +100,7 @@
     --badge-ink: #ffffff;
     --tabbar-bg: rgba(255, 255, 255, 0.86);
     --tab-active: rgba(16, 24, 40, 0.06);
-    --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 14px rgba(16, 24, 40, 0.05);
+    --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 2px 12px rgba(16, 24, 40, 0.04);
     --float-shadow: 0 10px 30px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.06);
     color-scheme: light;
   }
@@ -160,7 +162,7 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 
 a { color: var(--accent); }
 
-h1 { font-size: 30px; line-height: 1.1; margin: 0; letter-spacing: -0.03em; font-weight: 750; }
+h1 { font-size: 32px; line-height: 1.1; margin: 0; letter-spacing: -0.035em; font-weight: 800; }
 h2 { font-size: 17px; margin: 0 0 12px; font-weight: 650; letter-spacing: -0.01em; }
 h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 
@@ -185,21 +187,6 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
   margin: 0 auto;
   min-height: 100vh;
   position: relative;
-}
-
-/* A soft wash of the accent behind the top of every screen. */
-.app::before {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 720px;
-  height: 420px;
-  background: radial-gradient(70% 70% at 50% 0%, var(--glow), transparent 70%);
-  pointer-events: none;
-  z-index: 0;
 }
 
 .content {
@@ -229,7 +216,6 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--hairline);
   border-radius: var(--radius);
   box-shadow: var(--card-shadow);
   padding: 18px;
@@ -360,6 +346,11 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
    gradient and the glow filter are drawn once, in RingDefs. */
 .ring-sheen { stroke: url(#ring-sheen); transition: stroke-dasharray 0.6s var(--ease-out); }
 .ring.glow .ring-fill, .ring.hit .ring-fill { filter: url(#ring-glow); }
+/* On a light page the glow only blurs the edge. */
+:root[data-theme="light"] .ring .ring-fill { filter: none; }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] .ring .ring-fill { filter: none; }
+}
 
 /* The week's days: on target, under it, nothing logged, and still to come.
    Over target is red, as everywhere. */
@@ -485,7 +476,6 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
   align-items: center;
   gap: 10px;
   background: var(--surface);
-  border: 1px solid var(--hairline);
   box-shadow: var(--card-shadow);
   border-radius: 16px;
   padding: 12px 6px 12px 14px;
@@ -717,7 +707,7 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .tone-protein { --tone: var(--protein); }
 .tone-fat { --tone: var(--fat); }
 .tone-carbs { --tone: var(--carbs); }
-.tile-num { font-size: 26px; font-weight: 750; letter-spacing: -0.03em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tile-num { font-size: 26px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .tile-num .unit { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 .tile-num { color: var(--tone, var(--text)); }
 .tile .muted { font-size: 12px; }
@@ -1108,7 +1098,6 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .list-heading { font-size: 13px; font-weight: 600; color: var(--muted); margin: 18px 4px 8px; }
 .list-group {
   background: var(--surface);
-  border: 1px solid var(--hairline);
   border-radius: var(--radius);
   box-shadow: var(--card-shadow);
   overflow: hidden;
