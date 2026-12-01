@@ -91,18 +91,25 @@ pub fn FoodLog() -> Element {
             MacroStrip { totals, target }
         }
         div { class: "day-status",
-            span { class: "muted", "Day is" }
-            for (value , label) in [
-                (DayStatus::Normal, "Logged normally"),
-                (DayStatus::Partial, "Partially logged"),
-                (DayStatus::Fasted, "Fasted"),
-            ]
-            {
-                button {
-                    key: "{label}",
-                    class: if status == value { "chip active" } else { "chip" },
-                    onclick: move |_| state.set_day_status(selected, value),
-                    "{label}"
+            // One control: how fully the day was logged, which decides how
+            // the expenditure estimate counts it.
+            div {
+                class: "segmented day-status-options",
+                role: "group",
+                aria_label: "How this day was logged",
+                for (value , label) in [
+                    (DayStatus::Normal, "Fully logged"),
+                    (DayStatus::Partial, "Partly logged"),
+                    (DayStatus::Fasted, "Fasted"),
+                ]
+                {
+                    button {
+                        key: "{label}",
+                        class: if status == value { "active" },
+                        aria_pressed: status == value,
+                        onclick: move |_| state.set_day_status(selected, value),
+                        "{label}"
+                    }
                 }
             }
             if !entries.is_empty() {
@@ -110,7 +117,8 @@ pub fn FoodLog() -> Element {
                     let day = entries.clone();
                     rsx! {
                         button {
-                            class: "chip copy-day",
+                            class: "icon-btn copy-day",
+                            aria_label: "Copy day",
                             onclick: move |_| {
                                 state
                                     .copying
@@ -122,7 +130,6 @@ pub fn FoodLog() -> Element {
                                     )
                             },
                             Icon { name: "copy" }
-                            "Copy day"
                         }
                     }
                 }

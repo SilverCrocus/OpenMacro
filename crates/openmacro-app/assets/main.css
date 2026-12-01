@@ -407,26 +407,35 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .sticky-head .page-header { margin-bottom: 8px; }
 .sticky-head .week-strip { margin-bottom: 8px; }
 
+/* The day's energy and macros, as one card under the week. */
 .macro-strip {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+  gap: 12px;
   width: 100%;
-  padding: 2px 0 0;
-  background: none;
+  padding: 12px 14px 13px;
+  background: var(--surface);
   border: none;
-  border-radius: 0;
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
   text-align: left;
 }
 
-.macro-cell-text { display: flex; align-items: baseline; gap: 3px; font-size: 12px; white-space: nowrap; overflow: hidden; }
-.macro-cell-text .num { font-weight: 650; font-size: 13px; }
-.macro-letter { font-weight: 750; }
+.macro-cell-text { display: flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+.macro-cell-text .num { font-weight: 800; font-size: 14px; letter-spacing: -0.02em; }
+.macro-icon { display: grid; flex: none; }
+.macro-icon .icon { width: 14px; height: 14px; stroke-width: 2.2; }
+/* On narrow phones the target drops under the amount so nothing is cut. */
+@media (max-width: 360px) {
+  .macro-strip { gap: 8px; padding: 10px 10px 11px; }
+  .macro-cell-text { flex-wrap: wrap; row-gap: 0; }
+  .macro-cell-text .muted { flex-basis: 100%; font-size: 10px; }
+}
 .macro-cell .bar-track { height: 5px; margin-top: 6px; }
-.macro-cell.kcal .macro-letter { color: var(--kcal); }
-.macro-cell.protein .macro-letter { color: var(--protein); }
-.macro-cell.fat .macro-letter { color: var(--fat); }
-.macro-cell.carbs .macro-letter { color: var(--carbs); }
+.macro-cell.kcal .macro-icon { color: var(--kcal); }
+.macro-cell.protein .macro-icon { color: var(--protein); }
+.macro-cell.fat .macro-icon { color: var(--fat); }
+.macro-cell.carbs .macro-icon { color: var(--carbs); }
 .macro-cell.kcal .bar-fill { background-color: var(--kcal); }
 .macro-cell.protein .bar-fill { background-color: var(--protein); }
 .macro-cell.fat .bar-fill { background-color: var(--fat); }
@@ -457,7 +466,13 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .segmented.even.two-rows { flex-wrap: wrap; border-radius: 20px; }
 .segmented.even.two-rows button { flex: 1 0 30%; white-space: nowrap; }
 
-.day-status { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; }
+.day-status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+/* Fully logged, partly logged or fasted, as one segmented control. */
+.day-status-options { display: flex; flex-wrap: nowrap; flex: 1; min-width: 0; }
+.day-status-options button { flex: 1; padding: 7px 4px; white-space: nowrap; }
+@media (max-width: 360px) {
+  .day-status-options button { font-size: 12px; }
+}
 
 .timeline { border-left: 2px solid var(--hairline); margin-left: 34px; }
 
@@ -641,6 +656,8 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .hero-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .hero-figure { font-size: 54px; font-weight: 800; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
 .hero-label { font-size: 14px; font-weight: 500; color: var(--muted); margin-top: 6px; }
+.hero-eyebrow { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.hero-unit { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--muted); }
 .hero-chip {
   margin-top: 16px;
   padding: 6px 11px;
@@ -748,14 +765,29 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .day-toggle { padding: 8px 0; }
 .day-toggle.active { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
 
-.plan-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; height: 220px; }
-.plan-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; text-align: center; }
-.plan-kcal { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.plan-stack { width: 70%; display: flex; flex-direction: column; gap: 2px; border-radius: 8px; overflow: hidden; min-height: 8px; }
+.plan-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 168px; }
+.plan-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; text-align: center; }
+.plan-kcal { font-size: 10px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.plan-day { font-size: 12px; font-weight: 500; color: var(--muted); }
+/* Each macro its own rounded block, stacked with a little air between. */
+.plan-stack { width: 52%; display: flex; flex-direction: column; gap: 3px; min-height: 8px; }
+.plan-stack .seg { border-radius: 6px; min-height: 4px; }
 .plan-stack .seg.protein { background: var(--protein); }
 .plan-stack .seg.fat { background: var(--fat); }
 .plan-stack .seg.carbs { background: var(--carbs); }
-.plan-col .small { font-size: 9px; line-height: 1.2; }
+/* The chart's key, with each macro's grams a day. */
+.plan-legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+.plan-legend-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.plan-legend-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.plan-legend-label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
+.plan-legend-value { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .explain { padding-left: 20px; margin: 0 0 8px; display: grid; gap: 8px; font-size: 14px; color: var(--muted); }
 .explain strong { color: var(--text); font-weight: 600; }
@@ -1037,8 +1069,8 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .sheet-short .sheet-body { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 .copy-names { margin-top: 0; }
 .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.copy-day { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
-.copy-day .icon { width: 14px; height: 14px; }
+.copy-day { flex: none; width: 38px; height: 38px; color: var(--muted); }
+.copy-day .icon { width: 17px; height: 17px; }
 .hour-copy { margin-left: 0; color: var(--muted); }
 .chart-dashed { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.7; }
 .chart-level { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 4; }
@@ -1163,22 +1195,11 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 /* A page opened from a row already has the section's name as its title. */
 .subpage > .card:first-child > h2:first-child { display: none; }
 
-/* Plan: the next check-in and the goal at a glance. */
-.plan-summary { display: flex; align-items: center; gap: 18px; }
-.plan-summary.due {
-  border-color: var(--accent-soft);
-  background: radial-gradient(120% 140% at 0% 0%, var(--accent-soft), transparent 60%), var(--surface);
-}
-.summary-ring { display: grid; place-items: center; flex: none; }
-.summary-ring > * { grid-area: 1 / 1; }
-.summary-ring .ring { filter: drop-shadow(0 0 12px var(--glow)); }
-.summary-ring .ring-track { stroke: var(--surface-3); opacity: 0.6; }
-.summary-ring-label { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
-.summary-ring-num { font-size: 26px; font-weight: 750; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.summary-ring-label .muted { font-size: 12px; }
-.summary-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.summary-title { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
-.summary-goal { margin-top: 6px; color: var(--trend); font-weight: 650; font-variant-numeric: tabular-nums; }
+/* Plan: the next check-in and the goal at a glance, in the dashboard's
+   hero (see .hero). */
+.plan-hero.due { background: radial-gradient(120% 140% at 0% 0%, var(--accent-soft), transparent 60%), var(--surface); }
+.plan-goal { color: var(--trend); font-weight: 650; font-variant-numeric: tabular-nums; }
+.plan-eta { font-size: 12px; color: var(--muted); margin: 6px 0 0 2px; }
 
 .action-chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px; }
 .action-chip {
