@@ -137,6 +137,6 @@ jobs:
             echo "---"
             echo "Install \`openmacro-$VERSION-arm64-v8a.apk\` on phones. Installed copies update themselves from here."
             echo
-            echo "Food data: USDA FoodData Central (CC0), Australian Food Composition Database (FSANZ, CC BY 4.0), Open Food Facts contributors (ODbL). Places to eat: Overture Maps Foundation (CDLA-Permissive-2.0), release $OVERTURE_RELEASE."
+            echo "Food data: USDA FoodData Central (CC0), Australian Food Composition Database (FSANZ, CC BY 4.0), Open Food Facts contributors (ODbL). Places to eat: Overture Maps Foundation (CDLA-Permissive-2.0), release $OVERTURE_RELEASE, with opening hours © OpenStreetMap contributors (ODbL)."
           } >> notes.md
           gh release create "$GITHUB_REF_NAME" --title "OpenMacro $VERSION" --notes-file notes.md dist/*

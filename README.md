@@ -142,4 +142,4 @@ The code is under the [PolyForm Noncommercial License 1.0.0](LICENSE).
 - **Commercial use isn't allowed:** for example, selling it or an app built from it.
 - **Earlier versions:** code released earlier under the MIT license stays under that license.
 
-The food database has its own licences: USDA (public domain), FSANZ (CC BY 4.0) and Open Food Facts (ODbL). See [docs/FOOD_DATA.md](docs/FOOD_DATA.md).
+The food database has its own licences: USDA (public domain), FSANZ (CC BY 4.0) and Open Food Facts (ODbL). So do the places to eat: Overture Maps (CDLA-Permissive-2.0), with opening hours from OpenStreetMap (ODbL). See [docs/FOOD_DATA.md](docs/FOOD_DATA.md).
