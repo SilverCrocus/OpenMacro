@@ -15,7 +15,8 @@
   --glow: rgba(111, 141, 255, 0.12);
   --danger: #ff5d5d;
   --danger-soft: rgba(255, 93, 93, 0.14);
-  --success: #3ddc97;
+  /* On target is the brand blue, so it never reads as carbs' green. */
+  --success: var(--accent);
   --kcal: var(--accent);
   --protein: #f472b6;
   --fat: #ffd23f;
@@ -53,7 +54,7 @@
   --glow: rgba(51, 85, 230, 0.08);
   --danger: #d23f3f;
   --danger-soft: rgba(210, 63, 63, 0.1);
-  --success: #16935a;
+  --success: var(--accent);
   --kcal: var(--accent);
   --protein: #db2777;
   --fat: #b7860b;
@@ -86,7 +87,7 @@
     --glow: rgba(51, 85, 230, 0.08);
     --danger: #d23f3f;
     --danger-soft: rgba(210, 63, 63, 0.1);
-    --success: #16935a;
+    --success: var(--accent);
     --kcal: var(--accent);
     --protein: #db2777;
     --fat: #b7860b;
@@ -168,6 +169,14 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .pad { padding: 4px 0; margin: 4px 0; }
 .error { color: var(--danger); margin: 6px 0; }
 .num { font-variant-numeric: tabular-nums; }
+
+/* A whole number that glides to each new value instead of jumping (see
+   Count). The figure is a CSS counter driven by --num, so without
+   @property it still shows, just without the motion. */
+@property --num { syntax: "<integer>"; inherits: false; initial-value: 0; }
+.count { counter-reset: count var(--num); transition: --num 0.8s var(--ease-out); }
+.count::after { content: counter(count); content: counter(count) / ""; }
+.count.from { animation: count-from 1.1s var(--ease-out); }
 
 /* Layout */
 
@@ -339,12 +348,28 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 
 /* Rings and charts */
 
+.ring { overflow: visible; }
+.ring-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .ring-track { stroke: var(--surface-2); }
 .ring-fill { stroke: var(--accent); transition: stroke-dasharray 0.6s var(--ease-out); }
 .ring.protein .ring-fill { stroke: var(--protein); }
 .ring.fat .ring-fill { stroke: var(--fat); }
 .ring.carbs .ring-fill { stroke: var(--carbs); }
 .ring .ring-fill.over { stroke: var(--danger); }
+/* A light sheen over the top of every arc, whatever its colour. The
+   gradient and the glow filter are drawn once, in RingDefs. */
+.ring-sheen { stroke: url(#ring-sheen); transition: stroke-dasharray 0.6s var(--ease-out); }
+.ring.glow .ring-fill, .ring.hit .ring-fill { filter: url(#ring-glow); }
+
+/* The week's days: on target, under it, nothing logged, and still to come.
+   Over target is red, as everywhere. */
+.ring.hit .ring-fill { stroke: var(--success); }
+.ring.under .ring-fill, .ring.under .ring-sheen { opacity: 0.5; }
+.ring.empty .ring-track { stroke-dasharray: 3.75 2.5; }
+.ring.future .ring-track { opacity: 0.45; }
+.day-ring { display: grid; place-items: center; }
+.day-ring > * { grid-area: 1 / 1; }
+.day-ring .icon { width: 12px; height: 12px; stroke-width: 3; color: var(--success); animation: pop 0.4s var(--ease-spring) both; }
 
 .spark { width: 100%; height: 44px; margin-top: 10px; display: block; overflow: visible; }
 .spark.exp { color: var(--exp); }
@@ -411,13 +436,19 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .macro-cell.protein .macro-letter { color: var(--protein); }
 .macro-cell.fat .macro-letter { color: var(--fat); }
 .macro-cell.carbs .macro-letter { color: var(--carbs); }
-.macro-cell.kcal .bar-fill { background: var(--kcal); }
-.macro-cell.protein .bar-fill { background: var(--protein); }
-.macro-cell.fat .bar-fill { background: var(--fat); }
-.macro-cell.carbs .bar-fill { background: var(--carbs); }
-.macro-cell.over .bar-fill { background: var(--danger); }
+.macro-cell.kcal .bar-fill { background-color: var(--kcal); }
+.macro-cell.protein .bar-fill { background-color: var(--protein); }
+.macro-cell.fat .bar-fill { background-color: var(--fat); }
+.macro-cell.carbs .bar-fill { background-color: var(--carbs); }
+.macro-cell.over .bar-fill { background-color: var(--danger); }
 .bar-track { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-.bar-fill { height: 100%; border-radius: 999px; transition: width 0.5s var(--ease-out); }
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  /* A sheen towards the tip, over each bar's own colour. */
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, 0.28));
+  transition: width 0.5s var(--ease-out);
+}
 
 .segmented {
   display: inline-flex;
@@ -463,6 +494,12 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .entry-main { flex: 1; min-width: 0; }
 .entry-name { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .entry-sub { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* "22P 15F 0C", each in its macro's colour. */
+.macro-tag { font-weight: 600; }
+.macro-tag.protein { color: var(--protein); }
+.macro-tag.fat { color: var(--fat); }
+.macro-tag.carbs { color: var(--carbs); }
 .entry-kcal { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
 
 /* A meal: several entries logged together, shown as one row. */
@@ -612,7 +649,6 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .hero-num { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .hero-ring { display: grid; place-items: center; flex-shrink: 0; }
 .hero-ring > * { grid-area: 1 / 1; }
-.hero-ring .ring { filter: drop-shadow(0 0 14px var(--glow)); }
 .hero-ring .ring-track { stroke: var(--surface-3); opacity: 0.6; }
 .hero-ring-label { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .hero-ring-num { font-size: 34px; font-weight: 750; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
@@ -634,10 +670,10 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .hero-macro-value { font-size: 13px; white-space: nowrap; }
 .hero-macro-value .num { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
 .hero-macro .bar-track { margin-top: 5px; }
-.hero-macro.protein .bar-fill { background: var(--protein); }
-.hero-macro.fat .bar-fill { background: var(--fat); }
-.hero-macro.carbs .bar-fill { background: var(--carbs); }
-.hero-macro.over .bar-fill { background: var(--danger); }
+.hero-macro.protein .bar-fill { background-color: var(--protein); }
+.hero-macro.fat .bar-fill { background-color: var(--fat); }
+.hero-macro.carbs .bar-fill { background-color: var(--carbs); }
+.hero-macro.over .bar-fill { background-color: var(--danger); }
 
 .week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 132px; }
 .week-col { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 11px; }
@@ -645,8 +681,16 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .week-col.today .week-label { color: var(--text); font-weight: 700; }
 .week-bar-area { position: relative; flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .week-track { position: absolute; inset: 0 22%; border-radius: 999px; background: var(--surface-2); opacity: 0.6; }
-.week-bar { position: relative; width: 56%; background: var(--kcal); opacity: 0.7; border-radius: 999px; transition: height 0.3s; }
-.week-col.today .week-bar { opacity: 1; background: linear-gradient(180deg, var(--accent), var(--accent-2)); box-shadow: 0 0 16px -2px var(--accent); }
+.week-bar {
+  position: relative;
+  width: 56%;
+  background: var(--kcal);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, white), var(--accent-2));
+  opacity: 0.55;
+  border-radius: 999px;
+  transition: height 0.3s;
+}
+.week-col.today .week-bar { opacity: 1; box-shadow: 0 0 18px -2px var(--accent); }
 .week-target { position: absolute; left: 12%; right: 12%; height: 0; border-top: 2px solid var(--text); opacity: 0.35; border-radius: 2px; }
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
@@ -994,7 +1038,7 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .swatch.intake { background: var(--kcal); }
 .macro-chips .chip { min-width: 0; }
 .goal-progress { margin-top: 14px; }
-.goal-fill { background: var(--trend); }
+.goal-fill { background-color: var(--trend); }
 .tile-progress { margin: 8px 0 6px; }
 
 /* Plate */
@@ -1042,9 +1086,9 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .standing.under { color: var(--fat); }
 .standing.met { color: var(--success); }
 .standing.over { color: var(--danger); }
-.bar-fill.standing-low, .bar-fill.standing-over { background: var(--danger); }
-.bar-fill.standing-under { background: var(--fat); }
-.bar-fill.standing-met { background: var(--success); }
+.bar-fill.standing-low, .bar-fill.standing-over { background-color: var(--danger); }
+.bar-fill.standing-under { background-color: var(--fat); }
+.bar-fill.standing-met { background-color: var(--success); }
 .nutrient-sources { list-style: none; margin: 0 0 10px; padding: 10px 14px; background: var(--surface-2); border-radius: 14px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .nutrient-sources li { display: flex; justify-content: space-between; gap: 8px; }
 .standing.none { color: var(--muted); }
@@ -1052,7 +1096,7 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .field-grid.three { grid-template-columns: 1fr 1fr 1fr; }
 .hour-total { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .see-more { margin: 4px 0 8px; }
-.water-fill { background: var(--water); }
+.water-fill { background-color: var(--water); }
 .water-buttons { display: flex; gap: 6px; }
 .water-buttons .chip { flex: 1; }
 .notice { background: var(--surface-2); background: color-mix(in srgb, var(--fat) 10%, var(--surface)); border: 1px solid var(--fat); border-color: color-mix(in srgb, var(--fat) 30%, transparent); padding: 12px 14px; border-radius: 14px; font-size: 14px; }
@@ -1178,6 +1222,7 @@ a.action-chip:active { transform: scale(0.97); }
 @keyframes pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
 @keyframes flash { from { color: var(--accent); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes count-from { from { --num: var(--from); } }
 @keyframes burst {
   0% { opacity: 0; transform: rotate(var(--angle)) translateY(-28px) scale(0.4); }
   15% { opacity: 1; }
@@ -1189,8 +1234,8 @@ a.action-chip:active { transform: scale(0.97); }
 .sheet { animation: sheet-up 0.38s var(--ease-out); }
 
 /* Rings, bars and charts fill in when a screen opens, then glide to new values. */
-.ring-fill { animation: ring-draw 0.9s var(--ease-out); }
-.hero-ring .ring-fill { animation-duration: 1.1s; }
+.ring-fill, .ring-sheen { animation: ring-draw 0.9s var(--ease-out); }
+.hero-ring .ring-fill, .hero-ring .ring-sheen { animation-duration: 1.1s; }
 .bar-fill { transform-origin: left; animation: grow-x 0.7s var(--ease-out); }
 .week-bar, .plan-stack { transform-origin: bottom; animation: grow-y 0.7s var(--ease-out) both; }
 .week-col:nth-child(2) .week-bar, .plan-col:nth-child(2) .plan-stack { animation-delay: 35ms; }
@@ -1205,6 +1250,8 @@ a.action-chip:active { transform: scale(0.97); }
 /* Food added to the plate slides in, the running total flashes, and the +
    button's count pops. Logged food settles into the day. */
 .plate-item { animation: slide-in 0.3s var(--ease-out); }
+/* The AI's foods arrive one after another, as if it's finding them. */
+.plate.staggered .plate-item { animation-delay: calc(min(var(--i, 0), 8) * 45ms); animation-fill-mode: both; }
 .sheet-total { animation: flash 0.9s ease-out; }
 .tab-add-badge { animation: pop 0.4s var(--ease-spring); }
 .hour-entries > *, .meal-items > * { animation: rise-in 0.3s var(--ease-out); }

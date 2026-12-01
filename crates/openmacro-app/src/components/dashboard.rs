@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 use openmacro_core::expenditure::EstimateStatus;
 use openmacro_core::nutrients::Nutrient;
 
-use super::{Icon, Ring, Sparkline, fmt0};
+use super::{Count, Icon, Ring, Sparkline, fmt0};
 use crate::prefs;
 use crate::state::{AppState, CoachSnapshot, day_totals, today, week_start};
 
@@ -73,6 +73,11 @@ pub fn Dashboard() -> Element {
         prefs::energy_value(today_target),
     );
     let left_word = if is_over { "over" } else { "left" };
+    // The figures count as the ring draws: eaten up from nothing, and what's
+    // left down from the target.
+    let left_value: i64 = left_text.parse().unwrap_or_default();
+    let eaten_value = prefs::energy_value(today_kcal).round_ties_even() as i64;
+    let target_value = prefs::energy_value(today_target).round_ties_even() as i64;
 
     // Expenditure tile.
     let expenditure = coach.expenditure_kcal();
@@ -269,12 +274,14 @@ pub fn Dashboard() -> Element {
             div { class: "hero-top",
                 div { class: "hero-side",
                     span { class: "hero-side-label", "Eaten" }
-                    span { class: "hero-side-num", {prefs::energy(today_kcal)} }
+                    span { class: "hero-side-num", Count { value: eaten_value, from: 0 } }
                 }
                 div { class: "hero-ring",
-                    Ring { fraction: today_kcal / today_target.max(1.0), size: 148 }
+                    Ring { fraction: today_kcal / today_target.max(1.0), size: 148, tone: "glow" }
                     div { class: "hero-ring-label",
-                        span { class: "hero-ring-num", "{left_text}" }
+                        span { class: "hero-ring-num",
+                            Count { value: left_value, from: if is_over { 0 } else { target_value } }
+                        }
                         span { class: "hero-ring-unit", "{energy_unit} {left_word}" }
                     }
                 }

@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 use openmacro_core::expenditure::DayStatus;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 
-use super::{Icon, MacroStrip, Ring, hour_label, macro_line};
+use super::{Icon, MacroStrip, Ring, hour_label, macro_tags};
 use crate::state::{
     AppState, CoachSnapshot, Copying, LogEntry, current_hour, day_totals, today, week_start,
 };
@@ -25,11 +25,13 @@ pub fn FoodLog() -> Element {
         .copied()
         .unwrap_or_default();
 
-    let week: Vec<(NaiveDate, f64)> = (0..7)
+    let now = today();
+    let week: Vec<(NaiveDate, f64, &'static str)> = (0..7)
         .map(|i| {
             let date = start + Duration::days(i);
             let eaten = day_totals(&log, date).get_or_zero(Nutrient::Energy);
-            (date, eaten / coach.target_for(date).kcal.max(1.0))
+            let fraction = eaten / coach.target_for(date).kcal.max(1.0);
+            (date, fraction, day_tone(date, now, fraction))
         })
         .collect();
     let totals = day_totals(&log, selected);
@@ -69,14 +71,19 @@ pub fn FoodLog() -> Element {
                 }
             }
             div { class: "week-strip",
-                for (date , fraction) in week {
+                for (date , fraction , tone) in week {
                     button {
                         key: "{date}",
                         class: if date == selected { "day-pill selected" } else { "day-pill" },
                         aria_label: date.format("%A %-d %B").to_string(),
                         onclick: move |_| state.selected_date.set(date),
                         span { class: "dow", {date.format("%a").to_string()} }
-                        Ring { fraction, size: 30 }
+                        span { class: "day-ring",
+                            Ring { fraction, size: 30, tone }
+                            if tone == "hit" {
+                                Icon { name: "check" }
+                            }
+                        }
                         span { class: "dom", "{date.day()}" }
                     }
                 }
@@ -317,7 +324,6 @@ fn MealRow(name: String, entries: Vec<LogEntry>) -> Element {
     let totals: NutrientProfile = entries.iter().map(|e| &e.nutrients).sum();
     let kcal = crate::prefs::energy(totals.get_or_zero(Nutrient::Energy));
     let count = entries.len();
-    let summary = format!("{count} items · {}", macro_line(&totals));
     let ids: Vec<i64> = entries.iter().map(|e| e.id).collect();
     rsx! {
         div { class: if open() { "meal open" } else { "meal" },
@@ -328,7 +334,7 @@ fn MealRow(name: String, entries: Vec<LogEntry>) -> Element {
                     aria_label: if open() { "Hide the foods in {name}" } else { "Show the foods in {name}" },
                     onclick: move |_| open.set(!open()),
                     div { class: "entry-name", "{name}" }
-                    div { class: "entry-sub", "{summary}" }
+                    div { class: "entry-sub", "{count} items · " {macro_tags(&totals)} }
                 }
                 div { class: "entry-kcal", "{kcal}" }
                 span { class: "meal-chevron", Icon { name: "right" } }
@@ -368,13 +374,27 @@ fn MealRow(name: String, entries: Vec<LogEntry>) -> Element {
     }
 }
 
+/// How a day's ring in the week strip looks: `hit` within 90% to 105% of
+/// its target, `under` a past day short of it, `empty` with nothing logged,
+/// or `future`. Over target needs no tone: [`Ring`] turns red by itself.
+fn day_tone(date: NaiveDate, today: NaiveDate, fraction: f64) -> &'static str {
+    if fraction <= 0.0 {
+        if date > today { "future" } else { "empty" }
+    } else if (0.9..=1.05).contains(&fraction) {
+        "hit"
+    } else if fraction < 0.9 && date < today {
+        "under"
+    } else {
+        ""
+    }
+}
+
 #[component]
 fn EntryRow(entry: LogEntry) -> Element {
     let mut state = use_context::<AppState>();
     let id = entry.id;
     let open = entry.clone();
     let kcal = crate::prefs::energy(entry.nutrients.get_or_zero(Nutrient::Energy));
-    let macros = macro_line(&entry.nutrients);
     rsx! {
         div { class: "entry",
             button {
@@ -382,7 +402,7 @@ fn EntryRow(entry: LogEntry) -> Element {
                 aria_label: "Edit {entry.name}",
                 onclick: move |_| state.editing.set(Some(open.clone())),
                 div { class: "entry-name", "{entry.name}" }
-                div { class: "entry-sub", "{entry.amount} · {macros}" }
+                div { class: "entry-sub", "{entry.amount} · " {macro_tags(&entry.nutrients)} }
             }
             div { class: "entry-kcal", "{kcal}" }
             button {
@@ -475,5 +495,24 @@ mod tests {
     fn no_gaps_at_the_edges_when_the_ends_have_food() {
         let entries = [at(1, 6), at(2, 23)];
         assert_eq!(shape(&slots(&entries, 6, 23)), ["6[1]", "7-22", "23[2]"]);
+    }
+
+    #[test]
+    fn day_rings_show_how_each_day_went() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+        let past = today - Duration::days(1);
+        let next = today + Duration::days(1);
+        assert_eq!(day_tone(past, today, 0.0), "empty");
+        assert_eq!(day_tone(today, today, 0.0), "empty");
+        assert_eq!(day_tone(next, today, 0.0), "future");
+        assert_eq!(day_tone(past, today, 0.5), "under");
+        // Today isn't over yet, so it's not short of its target.
+        assert_eq!(day_tone(today, today, 0.5), "");
+        assert_eq!(day_tone(past, today, 0.9), "hit");
+        assert_eq!(day_tone(today, today, 1.05), "hit");
+        // Over target: the ring turns red by itself.
+        assert_eq!(day_tone(past, today, 1.2), "");
+        // Food logged ahead of time shows like any other day.
+        assert_eq!(day_tone(next, today, 0.4), "");
     }
 }
