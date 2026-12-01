@@ -77,14 +77,14 @@ impl Provider {
     }
 
     /// A good model to start with: small, quick and cheap. Gemini 3.1 Flash
-    /// Lite did best in our comparison (docs/AI_PHOTO_EVAL.md).
+    /// Lite was the best value in our comparison (docs/AI_PHOTO_EVAL.md).
     pub fn default_model(self) -> &'static str {
         self.models().first().map_or("", |(id, _)| id)
     }
 
-    /// Small models to choose from, as (model name, description), the
-    /// recommended one first. All did well in docs/AI_PHOTO_EVAL.md; any
-    /// other model can still be named.
+    /// Models to choose from, as (model name, description), the
+    /// recommended one first. All were measured in docs/AI_PHOTO_EVAL.md;
+    /// any other model can still be named.
     pub fn models(self) -> &'static [(&'static str, &'static str)] {
         match self {
             Provider::Gemini => &[
@@ -92,7 +92,10 @@ impl Provider {
                     "gemini-3.1-flash-lite",
                     "Gemini 3.1 Flash Lite (recommended)",
                 ),
-                ("gemini-3.8-flash", "Gemini 3.8 Flash: as accurate, slower"),
+                (
+                    "gemini-3.8-flash",
+                    "Gemini 3.8 Flash: a little more accurate",
+                ),
                 ("gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite"),
             ],
             Provider::OpenRouter => &[
@@ -102,7 +105,11 @@ impl Provider {
                 ),
                 (
                     "google/gemini-3.8-flash",
-                    "Gemini 3.8 Flash: as accurate, slower",
+                    "Gemini 3.8 Flash: a little more accurate",
+                ),
+                (
+                    "google/gemini-4-carbon",
+                    "Gemini 4 Carbon: most accurate, slow and pricier",
                 ),
                 (
                     "google/gemma-4-26b-a4b-it",
@@ -112,14 +119,23 @@ impl Provider {
                 ("openai/gpt-6-luna", "GPT-6 Luna"),
             ],
             Provider::OpenAi => &[("gpt-6-luna", "GPT-6 Luna (recommended)")],
-            Provider::Anthropic => &[("claude-haiku-5-5", "Claude Haiku 5.5 (recommended)")],
+            Provider::Anthropic => &[
+                ("claude-haiku-5-5", "Claude Haiku 5.5 (recommended)"),
+                (
+                    "claude-sonnet-5-5",
+                    "Claude Sonnet 5.5: more accurate, 10× the price",
+                ),
+            ],
             Provider::Custom => &[],
         }
     }
 
     /// Whether replies reliably follow an enforced JSON schema. Through
     /// OpenRouter and other OpenAI-compatible services that depends on the
-    /// model, so there the prompt alone asks for JSON.
+    /// model, so there the prompt alone asks for JSON. Claude can take a
+    /// schema too, but Claude Sonnet 5.5 answered it with placeholder items
+    /// (`"name": "x", "grams": 0`) for 2 of 5 photos in November 2026, and
+    /// answered all 5 properly without one.
     pub fn enforces_schema(self) -> bool {
         matches!(self, Provider::Gemini | Provider::OpenAi)
     }
@@ -143,12 +159,12 @@ pub struct ModelChoice {
     /// The provider's model name, e.g. `gemini-3.8-flash`.
     pub model: String,
     /// Reasoning effort where the model supports it (Gemini's thinking
-    /// level, OpenAI's reasoning effort), e.g. "low". `None` uses the
-    /// model's default.
+    /// level, OpenAI's reasoning effort, Claude's effort), e.g. "low".
+    /// `None` uses the model's default.
     pub effort: Option<String>,
     /// Ask for JSON in the prompt only, without enforcing a schema. Some
-    /// models answer an enforced schema badly through OpenRouter (Claude
-    /// with placeholder items, Qwen by repeating the schema).
+    /// models answer an enforced schema badly (Claude with placeholder
+    /// items, Qwen through OpenRouter by repeating the schema).
     #[serde(default)]
     pub free_form: bool,
     /// The API's address for [`Provider::Custom`], e.g.
@@ -441,22 +457,37 @@ pub(crate) fn request_for(
                 })
                 .collect();
             content.push(json!({ "type": "text", "text": text }));
+            // Thinking counts toward max_tokens, so leave it room.
+            let mut body = json!({
+                "model": choice.model,
+                "max_tokens": 16000,
+                "messages": [{ "role": "user", "content": content }],
+            });
+            let mut config = serde_json::Map::new();
+            if !choice.free_form {
+                config.insert(
+                    "format".into(),
+                    json!({ "type": "json_schema", "schema": schema }),
+                );
+            }
+            if let Some(effort) = &choice.effort {
+                config.insert("effort".into(), json!(effort));
+            }
+            if !config.is_empty() {
+                body["output_config"] = Value::Object(config);
+            }
             Request {
                 url: "https://api.anthropic.com/v1/messages".into(),
                 headers: vec![
                     ("x-api-key".into(), api_key.into()),
-                    ("anthropic-version".into(), "2023-06-01".into()),
+                    ("anthropic-version".into(), "2026-10-21".into()),
                     // Allows the call from a web page (the web preview).
                     (
                         "anthropic-dangerous-direct-browser-access".into(),
                         "true".into(),
                     ),
                 ],
-                body: json!({
-                    "model": choice.model,
-                    "max_tokens": 8192,
-                    "messages": [{ "role": "user", "content": content }],
-                }),
+                body,
             }
         }
         Provider::OpenAi | Provider::OpenRouter | Provider::Custom => {
@@ -556,6 +587,19 @@ pub(crate) fn reply_text(provider: Provider, reply: &Value) -> Result<ReplyText,
             })
         }
         Provider::Anthropic => {
+            match reply["stop_reason"].as_str() {
+                Some("refusal") => {
+                    let why = reply["stop_details"]["explanation"]
+                        .as_str()
+                        .or(reply["stop_details"]["category"].as_str())
+                        .unwrap_or("no reason given");
+                    return Err(format!("Claude declined to answer ({why})."));
+                }
+                Some("max_tokens") => {
+                    return Err("Claude's answer was cut off before it finished.".into());
+                }
+                _ => {}
+            }
             let text = reply["content"]
                 .as_array()
                 .ok_or("Claude gave no answer.")?
@@ -608,11 +652,17 @@ pub fn parse_answer(text: &str) -> Result<(Option<String>, Vec<Item>), String> {
         .meal
         .map(|m| m.trim().to_string())
         .filter(|m| !m.is_empty());
-    let items = reply
+    let listed = reply.items.len();
+    let items: Vec<Item> = reply
         .items
         .into_iter()
         .filter(|i| !i.name.trim().is_empty() && i.grams.is_finite() && i.grams > 0.0)
         .collect();
+    // Only placeholders, such as {"name": "x", "grams": 0}: a failed
+    // answer, not a photo without food (that is an empty list).
+    if listed > 0 && items.is_empty() {
+        return Err("The answer listed no usable foods. Try again.".into());
+    }
     Ok((meal, items))
 }
 
@@ -730,6 +780,25 @@ mod tests {
             claude.body["messages"][0]["content"][0]["source"]["data"],
             "AQID"
         );
+        let config = &claude.body["output_config"];
+        assert_eq!(config["format"]["type"], "json_schema");
+        assert_eq!(config["format"]["schema"]["required"][1], "items");
+        assert!(config.get("effort").is_none());
+        let claude_low = request(
+            &ModelChoice::parse("anthropic:claude-sonnet-5-5@low+freeform").unwrap(),
+            "k",
+            None,
+            Some("an apple"),
+        );
+        assert_eq!(claude_low.body["output_config"]["effort"], "low");
+        assert!(claude_low.body["output_config"].get("format").is_none());
+        let claude_plain = request(
+            &ModelChoice::parse("anthropic:claude-haiku-5-5+freeform").unwrap(),
+            "k",
+            None,
+            Some("an apple"),
+        );
+        assert!(claude_plain.body.get("output_config").is_none());
 
         let routed = request(
             &ModelChoice::parse("openrouter:google/gemini-3.8-flash@low").unwrap(),
@@ -784,6 +853,7 @@ mod tests {
         assert!(text.ends_with("The meal: two eggs on toast"));
 
         assert!(!ModelChoice::new(Provider::Gemini, "gemini-3.1-flash-lite", None).free_form);
+        assert!(ModelChoice::new(Provider::Anthropic, "claude-sonnet-5-5", None).free_form);
         let gemini = request(
             &ModelChoice::new(Provider::Gemini, "gemini-3.1-flash-lite", None),
             "k",
@@ -832,6 +902,27 @@ mod tests {
             Some(0.00042)
         );
 
+        let refused = json!({
+            "content": [],
+            "stop_reason": "refusal",
+            "stop_details": { "type": "refusal", "category": "cyber", "explanation": null },
+            "usage": { "input_tokens": 500, "output_tokens": 0 },
+        });
+        assert_eq!(
+            parse(Provider::Anthropic, &refused).unwrap_err(),
+            "Claude declined to answer (cyber)."
+        );
+        let cut_off = json!({
+            "content": [{ "type": "text", "text": "{\"items\": [" }],
+            "stop_reason": "max_tokens",
+            "usage": { "input_tokens": 500, "output_tokens": 16000 },
+        });
+        assert!(
+            parse(Provider::Anthropic, &cut_off)
+                .unwrap_err()
+                .contains("cut off")
+        );
+
         let error = json!({ "error": { "message": "API key not valid" } });
         assert_eq!(
             parse(Provider::Gemini, &error).unwrap_err(),
@@ -848,6 +939,11 @@ mod tests {
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].kcal, 0.0);
         assert!(parse_items("no food here").is_err());
+        assert!(
+            parse_answer(r#"{"items":[{"name":"x","grams":0,"kcal":0}],"meal":"x"}"#)
+                .unwrap_err()
+                .contains("no usable foods")
+        );
         let (meal, items) =
             parse_answer(r#"{"meal": " beef curry with rice ", "items": []}"#).unwrap();
         assert_eq!(meal.as_deref(), Some("beef curry with rice"));

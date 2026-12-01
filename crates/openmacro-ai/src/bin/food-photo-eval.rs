@@ -3,16 +3,22 @@
 //! were measured.
 //!
 //! ```text
-//! food-photo-eval fetch <dir> [--count 100]
+//! food-photo-eval fetch <dir> [--count 500]
 //! food-photo-eval models [--keys <file>] [--filter <text>]
-//! food-photo-eval run <dir> --model provider:model[@effort]... [--keys <file>] [--jobs 4] [--limit n]
-//! food-photo-eval report <dir> --foods <foods.db> [--region au|us] [--price spec=in,out]...
+//! food-photo-eval run <dir> --model provider:model[@effort]... [--keys <file>] [--jobs 4] [--split tune|holdout] [--limit n]
+//! food-photo-eval report <dir> --foods <foods.db> [--region au|us] [--split tune|holdout] [--limit n] [--price spec=in,out]...
 //! ```
 //!
 //! API keys come from the environment or a file of `KEY=value` lines
 //! (GEMINI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY). Answers are saved
 //! in `<dir>/runs`, so a rerun only asks about photos not yet answered,
 //! and reports (say, after improving the matching) cost nothing.
+//!
+//! The dishes are in a fixed random order, so the first n of them (`--limit`)
+//! are a fair sample and a larger fetch keeps the smaller one's dishes. Each
+//! dish is also in one of two halves: tune prompts and settings on `tune`,
+//! and judge the result once on `holdout`, so the score isn't flattered by
+//! changes fitted to the photos it is measured on.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -32,6 +38,9 @@ const BUCKET: &str = "https://storage.googleapis.com/nutrition5k_dataset/nutriti
 const LISTING: &str = "https://storage.googleapis.com/storage/v1/b/nutrition5k_dataset/o";
 
 type Result<T> = std::result::Result<T, String>;
+
+/// Photos a user logs in a month, for the cost per user: 3 a day.
+const PHOTOS_PER_MONTH: u32 = 90;
 
 /// A dish with its measured totals.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -155,14 +164,57 @@ fn parse_metadata(text: &str) -> Result<Vec<Dish>> {
     Ok(dishes)
 }
 
-/// Downloads an evenly spread sample of test-split dishes that have an
-/// overhead photo, with their measured nutrition.
+/// A hash of `text` that never changes between runs or Rust versions
+/// (FNV-1a, then mixed so every bit depends on every byte).
+fn stable_hash(text: &str) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in text.bytes() {
+        h ^= u64::from(byte);
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    h = (h ^ (h >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    h = (h ^ (h >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    h ^ (h >> 31)
+}
+
+/// Which half a dish is in: "tune" or "holdout".
+fn split_of(id: &str) -> &'static str {
+    if stable_hash(&format!("split:{id}")) % 2 == 0 {
+        "tune"
+    } else {
+        "holdout"
+    }
+}
+
+/// The dishes to use: those in `--split` (if given), then the first
+/// `--limit` of them.
+fn select(dishes: Vec<Dish>, args: &[String]) -> Result<Vec<Dish>> {
+    let split = option(args, "--split");
+    if split
+        .as_deref()
+        .is_some_and(|s| s != "tune" && s != "holdout")
+    {
+        return Err("--split must be tune or holdout".into());
+    }
+    let limit: usize = option(args, "--limit")
+        .map(|n| n.parse().map_err(|_| "--limit must be a number"))
+        .transpose()?
+        .unwrap_or(usize::MAX);
+    Ok(dishes
+        .into_iter()
+        .filter(|d| split.as_deref().is_none_or(|s| split_of(&d.id) == s))
+        .take(limit)
+        .collect())
+}
+
+/// Downloads a random sample of test-split dishes that have an overhead
+/// photo, with their measured nutrition, in a fixed random order.
 fn fetch(args: &[String]) -> Result<()> {
     let dir = positional(args)?;
     let count: usize = option(args, "--count")
         .map(|c| c.parse().map_err(|_| "--count must be a number"))
         .transpose()?
-        .unwrap_or(100);
+        .unwrap_or(500);
     let agent = agent();
 
     let mut dishes: HashMap<String, Dish> = HashMap::new();
@@ -218,17 +270,19 @@ fn fetch(args: &[String]) -> Result<()> {
         // Nearly empty plates make percentage errors meaningless.
         .filter(|d| d.kcal >= 30.0)
         .collect();
-    candidates.sort_by(|a, b| a.id.cmp(&b.id));
+    // A fixed random order: any first n are a fair sample, and the same
+    // for every --count.
+    candidates.sort_by_key(|d| (stable_hash(&d.id), d.id.clone()));
     if candidates.is_empty() {
         return Err("no dishes found".into());
     }
     let count = count.min(candidates.len());
-    let sample: Vec<Dish> = (0..count)
-        .map(|i| candidates[i * candidates.len() / count].clone())
-        .collect();
+    let sample: Vec<Dish> = candidates[..count].iter().map(|d| (*d).clone()).collect();
+    let tune = sample.iter().filter(|d| split_of(&d.id) == "tune").count();
     println!(
-        "{} test dishes with overhead photos; sampling {count}",
-        candidates.len()
+        "{} test dishes with overhead photos; sampling {count} ({tune} tune, {} holdout)",
+        candidates.len(),
+        count - tune
     );
 
     let images = dir.join("images");
@@ -295,7 +349,7 @@ fn models(args: &[String]) -> Result<()> {
                 .get("https://api.anthropic.com/v1/models")
                 .query("limit", "100")
                 .header("x-api-key", key)
-                .header("anthropic-version", "2023-06-01"),
+                .header("anthropic-version", "2026-10-21"),
             Provider::OpenAi => agent
                 .get("https://api.openai.com/v1/models")
                 .header("authorization", format!("Bearer {key}")),
@@ -440,16 +494,13 @@ fn ask(agent: &ureq::Agent, choice: &ModelChoice, key: &str, image: &[u8]) -> Re
 /// Asks each model about every photo not yet answered.
 fn run(args: &[String]) -> Result<()> {
     let dir = positional(args)?;
-    let dishes = load_dishes(&dir)?;
+    // E.g. only the first few photos, to try a model first.
+    let dishes = select(load_dishes(&dir)?, args)?;
     let keys = keys(args)?;
     let jobs: usize = option(args, "--jobs")
         .and_then(|j| j.parse().ok())
         .unwrap_or(4)
         .max(1);
-    // Only the first n dishes, e.g. to try a model on a few photos first.
-    let limit: usize = option(args, "--limit")
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(usize::MAX);
     let choices = options(args, "--model")
         .iter()
         .map(|s| ModelChoice::parse(s).ok_or(format!("bad model {s:?}")))
@@ -470,11 +521,7 @@ fn run(args: &[String]) -> Result<()> {
             .filter(|a| a.result.is_ok())
             .map(|a| a.dish)
             .collect();
-        let todo: Vec<&Dish> = dishes
-            .iter()
-            .take(limit)
-            .filter(|d| !done.contains(&d.id))
-            .collect();
+        let todo: Vec<&Dish> = dishes.iter().filter(|d| !done.contains(&d.id)).collect();
         println!("{}: {} to ask", choice.spec(), todo.len());
         let queue = Mutex::new(todo.into_iter());
         let file = Mutex::new(
@@ -598,10 +645,11 @@ fn errors(pred: &[f64], truth: &[f64]) -> Errors {
 /// Scores every saved run against the measured values.
 fn report(args: &[String]) -> Result<()> {
     let dir = positional(args)?;
-    let dishes: HashMap<String, Dish> = load_dishes(&dir)?
+    let dishes: HashMap<String, Dish> = select(load_dishes(&dir)?, args)?
         .into_iter()
         .map(|d| (d.id.clone(), d))
         .collect();
+    let half = option(args, "--split").map_or(String::new(), |s| format!(" ({s} half)"));
     let foods = option(args, "--foods").ok_or("give --foods <foods.db>")?;
     let db = FoodDb::open(Path::new(&foods)).map_err(|e| e.to_string())?;
     let regions = match option(args, "--region").as_deref() {
@@ -629,12 +677,13 @@ fn report(args: &[String]) -> Result<()> {
 
     let mut out = String::new();
     out.push_str(&format!(
-        "Nutrition5k overhead photos, {} dishes; foods matched with the {} region.\n\n",
+        "Nutrition5k overhead photos, {} dishes{half}; foods matched with the {} region. \
+         Per user per month assumes {PHOTOS_PER_MONTH} photos (3 a day).\n\n",
         dishes.len(),
         if regions == region::US { "US" } else { "AU" }
     ));
-    out.push_str("| Model | Answered | Calories: model | Calories: database | Weight | Protein / fat / carbs (model) | Protein / fat / carbs (database) | Matched | Time | Tokens in / out | Per 1,000 photos |\n");
-    out.push_str("|---|---|---|---|---|---|---|---|---|---|---|\n");
+    out.push_str("| Model | Answered | Calories: model | Calories: database | Weight | Protein / fat / carbs (model) | Protein / fat / carbs (database) | Matched | Time | Tokens in / out | Per 1,000 photos | Per user per month |\n");
+    out.push_str("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
 
     for path in &runs {
         let spec = path.file_stem().unwrap().to_string_lossy().to_string();
@@ -651,7 +700,7 @@ fn report(args: &[String]) -> Result<()> {
             .collect();
         if ok.is_empty() {
             out.push_str(&format!(
-                "| {spec} | 0/{} | | | | | | | | | |\n",
+                "| {spec} | 0/{} | | | | | | | | | | |\n",
                 latest.len()
             ));
             continue;
@@ -747,30 +796,23 @@ fn report(args: &[String]) -> Result<()> {
                 .collect::<Vec<_>>(),
         );
         let costs: Vec<f64> = ok.iter().filter_map(|(_, _, e)| e.cost_usd).collect();
-        let cost = if costs.len() == ok.len() {
-            // What the provider billed.
-            Some(format!("${:.2}", mean(&costs) * 1000.0))
+        // What the provider billed, or else tokens at the --price rates.
+        let per_photo = if costs.len() == ok.len() {
+            Some(mean(&costs))
         } else {
-            None
+            prices
+                .iter()
+                .filter_map(|(spec, rates)| {
+                    Some((run_file(&dir, &ModelChoice::parse(spec)?), rates))
+                })
+                .find(|(file, _)| file == path)
+                .map(|(_, (input, output))| (tokens_in * input + tokens_out * output) / 1e6)
         };
-        let cost = cost
-            .or_else(|| {
-                prices
-                    .iter()
-                    .filter_map(|(spec, rates)| {
-                        Some((run_file(&dir, &ModelChoice::parse(spec)?), rates))
-                    })
-                    .find(|(file, _)| file == path)
-                    .map(|(_, (input, output))| {
-                        format!(
-                            "${:.2}",
-                            (tokens_in * input + tokens_out * output) / 1e6 * 1000.0
-                        )
-                    })
-            })
-            .unwrap_or_default();
+        let dollars =
+            |scale: f64| per_photo.map_or(String::new(), |c| format!("${:.2}", c * scale));
+        let (cost, monthly) = (dollars(1000.0), dollars(PHOTOS_PER_MONTH as f64));
         out.push_str(&format!(
-            "| {spec} | {}/{} | {} | {} | {:.0} g off; median {:.0}%; bias {:+.0}% | {} | {} | {:.0}% | {seconds:.1} s | {tokens_in:.0} / {tokens_out:.0} | {cost} |\n",
+            "| {spec} | {}/{} | {} | {} | {:.0} g off; median {:.0}%; bias {:+.0}% | {} | {} | {:.0}% | {seconds:.1} s | {tokens_in:.0} / {tokens_out:.0} | {cost} | {monthly} |\n",
             ok.len(),
             latest.len(),
             kcal_text(&kcal_model),
@@ -802,6 +844,35 @@ mod tests {
         assert_eq!(dishes[0].fat, 12.3);
         assert_eq!(dishes[0].protein, 18.6);
         assert_eq!(dishes[0].ingredients[1], ("white rice".to_string(), 8.5));
+    }
+
+    #[test]
+    fn halves_are_fixed_and_about_even() {
+        // Pinned: changing the hash would reshuffle saved samples and halves.
+        assert_eq!(stable_hash("dish_1558028990"), 0x4a96_7584_1ca7_7eda);
+        assert_eq!(split_of("dish_1558028990"), "holdout");
+        let ids: Vec<String> = (0..1000)
+            .map(|i| format!("dish_{}", 1_558_000_000 + i))
+            .collect();
+        let tune = ids.iter().filter(|id| split_of(id) == "tune").count();
+        assert!((450..=550).contains(&tune), "{tune} of 1000 in tune");
+
+        let dish = |id: &str| Dish {
+            id: id.into(),
+            kcal: 100.0,
+            grams: 100.0,
+            protein: 0.0,
+            fat: 0.0,
+            carbs: 0.0,
+            ingredients: vec![],
+        };
+        let dishes: Vec<Dish> = ids.iter().take(40).map(|id| dish(id)).collect();
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let tuned = select(dishes.clone(), &args(&["--split", "tune", "--limit", "5"])).unwrap();
+        assert_eq!(tuned.len(), 5);
+        assert!(tuned.iter().all(|d| split_of(&d.id) == "tune"));
+        assert_eq!(select(dishes.clone(), &args(&[])).unwrap().len(), 40);
+        assert!(select(dishes, &args(&["--split", "test"])).is_err());
     }
 
     #[test]
