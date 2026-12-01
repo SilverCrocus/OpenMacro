@@ -24,6 +24,7 @@ mod routes;
 mod second_opinion;
 mod seed;
 mod state;
+mod streak;
 mod updater;
 
 use dioxus::prelude::*;

@@ -45,6 +45,8 @@ pub fn Dashboard() -> Element {
         .then(|| prefs::energy(week_logged.iter().sum::<f64>() / week_logged.len() as f64));
 
     let today_totals = day_totals(&log, today);
+    // Days in a row with food logged, shown by the title.
+    let streak = crate::streak::logging_streak(&log, &state.day_status.read(), today);
     let today_targets = coach.target_for(today);
     let today_kcal = today_totals.get_or_zero(Nutrient::Energy);
     let today_target = today_targets.kcal;
@@ -250,6 +252,15 @@ pub fn Dashboard() -> Element {
             div { class: "page-title",
                 span { class: "eyebrow", "{date_text}" }
                 h1 { "Dashboard" }
+            }
+            if streak > 0 {
+                span {
+                    class: "streak-chip",
+                    role: "img",
+                    aria_label: if streak == 1 { "Logged 1 day in a row" } else { "Logged {streak} days in a row" },
+                    Icon { name: "flame" }
+                    span { "{streak}" }
+                }
             }
         }
         super::update::UpdateCard {}

@@ -1,6 +1,7 @@
 //! Screens and shared UI pieces.
 
 pub mod ai_log;
+pub mod celebrate;
 mod chart;
 mod checkin;
 mod copy;
@@ -72,6 +73,7 @@ pub fn Shell() -> Element {
                 copy::CopySheet { copying }
             }
             toast::ToastView {}
+            celebrate::Celebrations {}
             RingDefs {}
         }
     }
