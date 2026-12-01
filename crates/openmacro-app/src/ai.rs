@@ -6,6 +6,7 @@
 //! they chose, with their own key. The key is kept out of backups.
 
 use dioxus::prelude::*;
+use openmacro_ai::menu::Menu;
 use openmacro_ai::{Estimate, Item, ModelChoice, Photo, Provider, Request};
 use openmacro_core::food::{Amount, Food, FoodSource, Serving};
 use openmacro_core::nutrients::NutrientProfile;
@@ -108,6 +109,11 @@ pub fn second_choice() -> Option<ModelChoice> {
         .then(|| ModelChoice::new(settings.provider, model, Some(&settings.base_url)))
 }
 
+/// The saved key.
+fn key() -> String {
+    KEY.peek().clone().unwrap_or_default()
+}
+
 /// A request that failed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Failed {
@@ -127,27 +133,10 @@ impl From<String> for Failed {
     }
 }
 
-/// Asks the chosen model about a JPEG photo, a description, or both.
-pub async fn estimate(photo: Option<Vec<u8>>, note: String) -> Result<Estimate, String> {
-    estimate_with(&first_choice(), photo, note)
-        .await
-        .map_err(|f| f.message)
-}
-
-/// Asks `choice` about a JPEG photo, a description, or both, with the
-/// saved key.
-pub async fn estimate_with(
-    choice: &ModelChoice,
-    photo: Option<Vec<u8>>,
-    note: String,
-) -> Result<Estimate, Failed> {
-    let key = KEY.peek().clone().unwrap_or_default();
-    let photo = photo.as_deref().map(|bytes| Photo {
-        bytes,
-        mime: "image/jpeg",
-    });
-    let request = openmacro_ai::request(choice, &key, photo, Some(&note));
-    let (status, text) = send(&request).await?;
+/// Sends `request` to `choice`'s service and returns its successful reply,
+/// or what went wrong.
+async fn call(request: &Request, choice: &ModelChoice) -> Result<Value, Failed> {
+    let (status, text) = send(request).await?;
     let service = choice.provider.label();
     let reply: Value = serde_json::from_str(&text).map_err(|_| {
         if status == 200 {
@@ -162,7 +151,46 @@ pub async fn estimate_with(
             refused: matches!(status, 401..=403),
         });
     }
+    Ok(reply)
+}
+
+/// Asks the chosen model about a JPEG photo, a description, or both.
+pub async fn estimate(photo: Option<Vec<u8>>, note: String) -> Result<Estimate, String> {
+    estimate_with(&first_choice(), photo, note)
+        .await
+        .map_err(|f| f.message)
+}
+
+/// Asks `choice` about a JPEG photo, a description, or both, with the
+/// saved key.
+pub async fn estimate_with(
+    choice: &ModelChoice,
+    photo: Option<Vec<u8>>,
+    note: String,
+) -> Result<Estimate, Failed> {
+    let photo = photo.as_deref().map(|bytes| Photo {
+        bytes,
+        mime: "image/jpeg",
+    });
+    let request = openmacro_ai::request(choice, &key(), photo, Some(&note));
+    let reply = call(&request, choice).await?;
     Ok(openmacro_ai::parse(choice.provider, &reply)?)
+}
+
+/// Asks the chosen model to read a menu from JPEG photos (the first
+/// [`MAX_PHOTOS`](openmacro_ai::menu::MAX_PHOTOS) are sent).
+pub async fn read_menu(photos: Vec<Vec<u8>>) -> Result<Menu, String> {
+    let choice = first_choice();
+    let photos: Vec<Photo> = photos
+        .iter()
+        .map(|bytes| Photo {
+            bytes,
+            mime: "image/jpeg",
+        })
+        .collect();
+    let request = openmacro_ai::menu::menu_request(&choice, &key(), &photos, None);
+    let reply = call(&request, &choice).await.map_err(|f| f.message)?;
+    openmacro_ai::menu::parse_menu(choice.provider, &reply)
 }
 
 /// The meal's name: the model's, or else its first foods'.

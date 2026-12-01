@@ -34,6 +34,14 @@ jni = "0.21"
 ndk-context = "0.1"
 tokio = { version = "1", features = ["time"] }
 
+# Foundation, to keep the AI key out of iCloud and computer backups, and
+# Core Location, for the position Eat out near me looks from.
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSError", "NSString", "NSURL", "NSValue"] }
+objc2-core-location = { version = "0.3", default-features = false, features = ["std", "CLLocation", "CLLocationManager", "CLLocationManagerDelegate"] }
+futures-channel = "0.3"
+
 [features]
 default = ["web"]
 web = ["dioxus/web"]
@@ -41,3 +49,5 @@ desktop = ["dioxus/desktop"]
 mobile = ["dioxus/mobile"]
 # Bundle assets/foods.db (built with `build-food-db`) into the app.
 bundled-foods = []
+# Bundle assets/places.db (built with `build-places-db`) for Eat out near me.
+bundled-places = []

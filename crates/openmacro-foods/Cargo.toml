@@ -22,3 +22,7 @@ import = ["dep:chrono", "dep:calamine", "dep:csv", "dep:flate2"]
 [[bin]]
 name = "build-food-db"
 required-features = ["import"]
+
+[[bin]]
+name = "build-places-db"
+required-features = ["import"]

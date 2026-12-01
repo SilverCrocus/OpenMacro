@@ -1237,3 +1237,101 @@ a.action-chip:active { transform: scale(0.97); }
   .done-circle, .done-tick { stroke-dashoffset: 0; }
   .done-spark { display: none; }
 }
+
+/* Eat out: Chains or Near me, and a place's details. */
+.eat-out-mode { margin: 2px 0 10px; }
+.near-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 0 10px; }
+.near-suburb { margin-top: 16px; }
+.place-meta { color: var(--muted); font-size: 13px; margin: -6px 0 12px; }
+.place-actions { margin-bottom: 14px; }
+a.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+}
+a.button:active { transform: scale(0.97); }
+
+/* Eat out near me's map. MapLibre draws the pins; only the "you" dot is a
+   page element. */
+.near-map-wrap { position: relative; margin: 4px 0 6px; }
+#near-map {
+  height: 36vh;
+  min-height: 220px;
+  max-height: 340px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.near-map-buttons {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.near-map-buttons .icon-btn { background: var(--surface); box-shadow: var(--float-shadow); }
+.map-you {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--water);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--water) 25%, transparent);
+}
+/* MapLibre's compact credit, in the app's colours. */
+#near-map .maplibregl-ctrl-attrib { background: var(--surface); color: var(--muted); }
+#near-map .maplibregl-ctrl-attrib a { color: var(--muted); }
+#near-map .maplibregl-ctrl-attrib-button { background-color: var(--surface-3); }
+
+/* Near me's search and chips. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.near-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 0 14px;
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+.near-search input { flex: 1; min-width: 0; border: none; background: transparent; padding: 10px 0; }
+.near-search input:focus { outline: none; }
+.near-chips { margin-bottom: 10px; }
+.near-left { margin: -4px 0 10px; }
+.place-hours { margin-top: -8px; }
+
+/* Ordering lighter: cuisine tips for a place without a menu. */
+.order-tips { margin: 8px 0 10px; padding-left: 20px; display: grid; gap: 8px; }
+.order-tips li { line-height: 1.45; }
+
+/* Snap the menu: photos of a menu, and the dishes AI read from them. */
+.menu-snap { margin: 6px 0 4px; }
+.menu-snap .primary { margin: 4px 0 8px; }
+.menu-photos { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0; }
+.menu-photos img {
+  height: 120px;
+  max-width: 45%;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.menu-dish .chip { flex: none; }
+.menu-dish-desc { white-space: normal; }
+.menu-rest { margin: 10px 0; }
+.menu-rest summary { color: var(--accent); cursor: pointer; padding: 6px 0; }
