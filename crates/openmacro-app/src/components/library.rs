@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 use openmacro_core::food::{Food, FoodSource};
 use openmacro_core::nutrients::Nutrient;
 
-use super::{Icon, macro_line};
+use super::{Icon, macro_tags};
 use crate::back::use_back_handler;
 use crate::custom_food::{self, Basis, Input, LabelStyle};
 use crate::food_search::FoodRegion;
@@ -114,14 +114,16 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                     let summary = {
                         let amount = food.default_amount();
                         match (food.nutrients_for(amount), amount_label(&food, amount)) {
-                            (Some(n), Some(label)) => format!(
-                                "{}{} · {} · {}",
-                                if food.source == FoodSource::Recipe { "Recipe · " } else { "" },
-                                crate::prefs::energy_text(n.get_or_zero(Nutrient::Energy)),
-                                macro_line(&n),
-                                label
-                            ),
-                            _ => String::new(),
+                            (Some(n), Some(label)) => rsx! {
+                                if food.source == FoodSource::Recipe {
+                                    "Recipe · "
+                                }
+                                {crate::prefs::energy_text(n.get_or_zero(Nutrient::Energy))}
+                                " · "
+                                {macro_tags(&n)}
+                                " · {label}"
+                            },
+                            _ => rsx! {},
                         }
                     };
                     let id = food.id.clone();
@@ -131,7 +133,7 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                         li { key: "{food.id}", class: "result",
                             button { class: "result-main", onclick: move |_| on_select.call(open.clone()),
                                 div { class: "entry-name", "{food.name}" }
-                                div { class: "entry-sub", "{summary}" }
+                                div { class: "entry-sub", {summary} }
                                 if let Some(brand) = &food.brand {
                                     div { class: "entry-origin", "{brand}" }
                                 }

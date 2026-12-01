@@ -8,7 +8,7 @@ use openmacro_core::nutrients::{
     KCAL_PER_G_CARBS, KCAL_PER_G_FAT, KCAL_PER_G_PROTEIN, Nutrient, NutrientProfile,
 };
 
-use super::{Icon, fmt1, hour_label, macro_line};
+use super::{Icon, fmt1, hour_label, macro_tags};
 use crate::back::use_back_handler;
 use crate::food_search::{self, Database, FoundFood};
 use crate::foods::plate_item;
@@ -299,13 +299,9 @@ fn PlateActions(
 fn PlateView(items: Vec<PlateItem>, meal: Option<String>, on_edit: EventHandler<usize>) -> Element {
     let state = use_context::<AppState>();
     let totals: NutrientProfile = items.iter().map(|i| &i.nutrients).sum();
-    let summary = format!(
-        "{} · {}",
-        prefs::energy_text(totals.get_or_zero(Nutrient::Energy)),
-        macro_line(&totals)
-    );
+    let energy = prefs::energy_text(totals.get_or_zero(Nutrient::Energy));
     rsx! {
-        section { class: "plate",
+        section { class: if super::ai_log::answered() { "plate staggered" } else { "plate" },
             div { class: "plate-head",
                 h3 { class: "plate-title",
                     if (state.recipe_edit)().is_some() {
@@ -316,17 +312,17 @@ fn PlateView(items: Vec<PlateItem>, meal: Option<String>, on_edit: EventHandler<
                         "Plate"
                     }
                 }
-                span { class: "muted", "{summary}" }
+                span { class: "muted", "{energy} · " {macro_tags(&totals)} }
             }
             for (index , item) in items.into_iter().enumerate() {
-                div { key: "{index}", class: "plate-item",
+                div { key: "{index}", class: "plate-item", style: "--i: {index}",
                     button {
                         class: "entry-main entry-open",
                         aria_label: "Change the amount of {item.name}",
                         disabled: item.food_id.is_none(),
                         onclick: move |_| on_edit.call(index),
                         div { class: "entry-name", "{item.name}" }
-                        div { class: "entry-sub", {format!("{} · {}", item.amount, macro_line(&item.nutrients))} }
+                        div { class: "entry-sub", "{item.amount} · " {macro_tags(&item.nutrients)} }
                     }
                     div { class: "entry-kcal", {prefs::energy(item.nutrients.get_or_zero(Nutrient::Energy))} }
                     button {
@@ -465,25 +461,23 @@ pub(super) fn ResultSection(
 }
 
 /// "155 kcal · 13P 11F 1C · 1 large (50 g)"
-fn default_summary(food: &Food) -> String {
+fn default_summary(food: &Food) -> Element {
     amount_summary(food, food.default_amount())
 }
 
 /// [`default_summary`] for another amount, such as "3 slice".
-pub(super) fn amount_summary(food: &Food, amount: Amount) -> String {
+pub(super) fn amount_summary(food: &Food, amount: Amount) -> Element {
     match (
         food.nutrients_for(amount),
         crate::foods::amount_label(food, amount),
     ) {
-        (Some(n), Some(label)) => {
-            format!(
-                "{} · {} · {}",
-                prefs::energy_text(n.get_or_zero(Nutrient::Energy)),
-                macro_line(&n),
-                label
-            )
-        }
-        _ => String::new(),
+        (Some(n), Some(label)) => rsx! {
+            {prefs::energy_text(n.get_or_zero(Nutrient::Energy))}
+            " · "
+            {macro_tags(&n)}
+            " · {label}"
+        },
+        _ => rsx! {},
     }
 }
 

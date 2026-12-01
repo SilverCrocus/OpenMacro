@@ -440,6 +440,13 @@ pub fn pending() -> bool {
     }
 }
 
+/// Whether the plate holds the AI's latest answer, so its foods can arrive
+/// one after another rather than all at once. It peeks: the answer changes
+/// the plate too, which redraws it, and typing a correction shouldn't.
+pub fn answered() -> bool {
+    ROUND.peek().phase == Phase::Added
+}
+
 /// The footer's button for what [`pending`] found.
 #[component]
 pub fn PendingAction() -> Element {

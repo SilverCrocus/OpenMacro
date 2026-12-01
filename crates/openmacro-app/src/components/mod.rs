@@ -72,6 +72,7 @@ pub fn Shell() -> Element {
                 copy::CopySheet { copying }
             }
             toast::ToastView {}
+            RingDefs {}
         }
     }
 }
@@ -307,6 +308,9 @@ pub fn Icon(name: &'static str) -> Element {
             path { d: "M5 5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5z" }
             path { d: "M5 19.5A2.5 2.5 0 0 0 7.5 22H19v-5" }
         },
+        "check" => rsx! {
+            polyline { points: "20 6 9 17 4 12" }
+        },
         _ => rsx! {},
     };
     rsx! {
@@ -324,7 +328,8 @@ pub fn Icon(name: &'static str) -> Element {
 }
 
 /// A progress ring; `fraction` of 1.0 is a full circle. `tone` colours it
-/// (`protein`, `fat`, `carbs`); without one it uses the accent.
+/// (`protein`, `fat`, `carbs`) or styles it (`glow`, and the day states in
+/// the food log); without one it uses the accent.
 #[component]
 pub fn Ring(fraction: f64, size: u32, #[props(default)] tone: &'static str) -> Element {
     let pct = fraction.clamp(0.0, 1.0) * 100.0;
@@ -337,18 +342,74 @@ pub fn Ring(fraction: f64, size: u32, #[props(default)] tone: &'static str) -> E
         svg { class: "ring {tone}", width: "{size}", height: "{size}", "viewBox": "0 0 36 36",
             circle { class: "ring-track", cx: "18", cy: "18", r: "15.9155", fill: "none", "stroke-width": "3.5" }
             if pct >= 0.5 {
-                circle {
-                class,
-                cx: "18",
-                cy: "18",
-                r: "15.9155",
-                fill: "none",
-                "stroke-width": "3.5",
-                "stroke-dasharray": "{pct} 100",
-                "stroke-linecap": "round",
-                transform: "rotate(-90 18 18)",
+                {arc(class, pct)}
+                {arc("ring-sheen", pct)}
             }
+        }
+    }
+}
+
+/// A ring's arc from the top, `pct` of the way round.
+fn arc(class: &'static str, pct: f64) -> Element {
+    rsx! {
+        circle {
+            class,
+            cx: "18",
+            cy: "18",
+            r: "15.9155",
+            fill: "none",
+            "stroke-width": "3.5",
+            "stroke-dasharray": "{pct} 100",
+            "stroke-linecap": "round",
+            transform: "rotate(-90 18 18)",
+        }
+    }
+}
+
+/// The sheen gradient and glow filter that every [`Ring`] uses, drawn once
+/// so their ids are unique on the page.
+#[component]
+fn RingDefs() -> Element {
+    rsx! {
+        svg { class: "ring-defs", width: "0", height: "0", "aria-hidden": "true",
+            defs {
+                // Lighter at the top of the ring. The arcs are turned a
+                // quarter anticlockwise, so right to left here is top to
+                // bottom on screen.
+                linearGradient { id: "ring-sheen", x1: "1", y1: "0", x2: "0", y2: "0",
+                    stop { offset: "0", "stop-color": "#fff", "stop-opacity": "0.4" }
+                    stop { offset: "0.6", "stop-color": "#fff", "stop-opacity": "0" }
+                }
+                // A soft glow in the arc's own colour.
+                filter { id: "ring-glow", x: "-50%", y: "-50%", width: "200%", height: "200%",
+                    feGaussianBlur { "in": "SourceGraphic", "stdDeviation": "1.2", result: "blur" }
+                    feComponentTransfer { "in": "blur", result: "glow",
+                        feFuncA { r#type: "linear", slope: "0.7" }
+                    }
+                    feMerge {
+                        feMergeNode { "in": "glow" }
+                        feMergeNode { "in": "SourceGraphic" }
+                    }
+                }
             }
+        }
+    }
+}
+
+/// A whole number that glides to each new value rather than jumping. With
+/// `from`, it also counts from there when it first appears, alongside a
+/// ring drawing in. See `.count` in main.css.
+#[component]
+pub fn Count(value: i64, from: Option<i64>) -> Element {
+    let style = match from {
+        Some(from) => format!("--num: {value}; --from: {from}"),
+        None => format!("--num: {value}"),
+    };
+    // The figure on screen is CSS generated content, hidden from screen
+    // readers, so they read this copy instead.
+    rsx! {
+        span { class: if from.is_some() { "count from" } else { "count" }, style,
+            span { class: "visually-hidden", "{value}" }
         }
     }
 }
@@ -495,6 +556,17 @@ pub fn macro_line(n: &NutrientProfile) -> String {
         fmt0(n.get_or_zero(Nutrient::Fat)),
         fmt0(n.get_or_zero(Nutrient::Carbs))
     )
+}
+
+/// [`macro_line`] with each macro in its own colour, for lists of foods.
+pub fn macro_tags(n: &NutrientProfile) -> Element {
+    rsx! {
+        span { class: "macro-tag protein", {fmt0(n.get_or_zero(Nutrient::Protein))} "P" }
+        " "
+        span { class: "macro-tag fat", {fmt0(n.get_or_zero(Nutrient::Fat))} "F" }
+        " "
+        span { class: "macro-tag carbs", {fmt0(n.get_or_zero(Nutrient::Carbs))} "C" }
+    }
 }
 
 #[cfg(test)]
