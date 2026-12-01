@@ -425,11 +425,12 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .macro-cell-text .num { font-weight: 800; font-size: 14px; letter-spacing: -0.02em; }
 .macro-icon { display: grid; flex: none; }
 .macro-icon .icon { width: 14px; height: 14px; stroke-width: 2.2; }
-/* On narrow phones the target drops under the amount so nothing is cut. */
+/* The target sits under the amount, so a full day ("1799 /1894",
+   "147 /120") is never cut off. */
+.macro-cell-text { flex-wrap: wrap; row-gap: 0; }
+.macro-cell-text .muted { flex-basis: 100%; font-size: 10px; }
 @media (max-width: 360px) {
   .macro-strip { gap: 8px; padding: 10px 10px 11px; }
-  .macro-cell-text { flex-wrap: wrap; row-gap: 0; }
-  .macro-cell-text .muted { flex-basis: 100%; font-size: 10px; }
 }
 .macro-cell .bar-track { height: 5px; margin-top: 6px; }
 .macro-cell.kcal .macro-icon { color: var(--kcal); }
