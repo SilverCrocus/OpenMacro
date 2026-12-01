@@ -139,9 +139,11 @@ pub fn Dashboard() -> Element {
     drop(statuses);
     let days = week_balance.len() as f64;
     let eaten_avg = (days > 0.0).then(|| week_balance.iter().map(|d| d.0).sum::<f64>() / days);
-    let burned_avg = (days > 0.0)
-        .then(|| week_balance.iter().map(|d| d.1).sum::<f64>() / days)
-        .unwrap_or(expenditure);
+    let burned_avg = if days > 0.0 {
+        week_balance.iter().map(|d| d.1).sum::<f64>() / days
+    } else {
+        expenditure
+    };
     let balance = eaten_avg.map(|eaten| eaten - burned_avg);
     // The balance the goal asks for, to set it against.
     let plan_delta = super::plan::goal_numbers(&state, &coach).daily_delta;
