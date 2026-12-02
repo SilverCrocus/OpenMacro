@@ -51,6 +51,9 @@ pub fn Logger() -> Element {
     let mut saving_recipe = use_signal(|| false);
     // A memo, so typing a correction only re-renders the sheet when this flips.
     let ai_has_pending = use_memo(super::ai_log::pending);
+    // The full-screen camera, over the sheet (see camera.rs).
+    let mut camera = use_signal(|| None::<super::camera::Mode>);
+    let camera_open = use_context_provider(|| super::camera::CameraOpen(camera));
 
     let plate = state.plate.read().clone();
     let plate_kcal = plate.totals().get_or_zero(Nutrient::Energy);
@@ -174,6 +177,12 @@ pub fn Logger() -> Element {
                                 onclick: move |_| {
                                     detail.set(None);
                                     tab.set(value);
+                                    // The AI and Scan tabs go straight to the camera.
+                                    match value {
+                                        Tab::Ai if crate::ai::ready() => camera_open.show(super::camera::Mode::Meal),
+                                        Tab::Scan => camera_open.show(super::camera::Mode::Barcode),
+                                        _ => {}
+                                    }
                                 },
                                 Icon { name: tab_icon(value) }
                                 "{value.label()}"
@@ -262,6 +271,20 @@ pub fn Logger() -> Element {
                         }
                     }
                 }
+            }
+        }
+        if camera().is_some() {
+            super::camera::CameraScreen {
+                on_detail: move |food| {
+                    camera.set(None);
+                    tab.set(Tab::Scan);
+                    detail.set(Some(food));
+                },
+                on_create: move |code| {
+                    camera.set(None);
+                    new_barcode.set(Some(code));
+                    tab.set(Tab::Library);
+                },
             }
         }
     }

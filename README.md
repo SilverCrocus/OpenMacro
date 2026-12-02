@@ -90,7 +90,7 @@ Most calorie apps give you a target from a formula and leave it there. OpenMacro
 
 ## AI logging
 
-Take a photo of your meal and, if you like, add what the camera can't see ("cooked in butter", "about 200 g of rice") before it's sent. Or just describe it ("two eggs on toast with butter"). The AI lists the foods with their weights and puts them on your plate to check before you log. If something's wrong, tell it in plain words, such as "it was a peanut curry, not chickpea", and it looks again.
+Take a photo of your meal in the full-screen camera, where the viewfinder is your day's calorie ring, and, if you like, add what the camera can't see ("cooked in butter", "about 200 g of rice"). Or just describe it ("two eggs on toast with butter"). The AI lists the foods with their weights, and the ring fills with the meal's protein, fat and carbs after what you've already eaten. They go on your plate to check before you log. If something's wrong, tell it in plain words, such as "it was a peanut curry, not chickpea", and it looks again. The same camera scans barcodes.
 
 **Fast, then more accurate.** Turn on a *second opinion* and OpenMacro also asks a slower, more accurate model, such as Gemini 4 Carbon, about each photo. You see the quick answer straight away; the second one replaces it about 15 seconds later, even if you've already logged the meal, unless you've changed it. You can undo it, and it can be limited to bigger meals, where it helps most.
 
