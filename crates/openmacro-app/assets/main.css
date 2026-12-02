@@ -1007,30 +1007,10 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .update-notes { white-space: pre-line; font-size: 13px; color: var(--muted); margin: 8px 0; }
 .update-card .primary { margin-top: 8px; }
 
-/* Barcode scanning */
+/* Barcode scanning: the Scan tab (the camera itself is below). */
 
-.scan-view {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: #000;
-}
-.scan-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.scan-guide {
-  position: absolute;
-  left: 12%;
-  right: 12%;
-  top: 32%;
-  bottom: 32%;
-  border: 2px solid var(--accent);
-  border-radius: 12px;
-  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
-}
-.scan-torch { position: absolute; right: 10px; bottom: 10px; background: rgba(0, 0, 0, 0.5); }
-.scan-torch.active { background: var(--accent); }
 .scan-message { min-height: 2.6em; }
+.manual-barcode-label { margin: 10px 0 6px; }
 
 /* AI logging */
 .ai-view {
@@ -1041,22 +1021,9 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
   background: #000;
   margin-bottom: 12px;
 }
-.ai-view video, .ai-view img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ai-view img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* The photo being sent is shown whole, not cropped to the frame. */
 .ai-view img { object-fit: contain; }
-.ai-shutter {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  width: 64px;
-  height: 64px;
-  padding: 0;
-  border-radius: 50%;
-  border: 4px solid rgba(255, 255, 255, 0.9);
-  background: rgba(255, 255, 255, 0.35);
-}
-.ai-shutter:active { background: rgba(255, 255, 255, 0.8); }
 .ai-note textarea {
   font: inherit;
   color: var(--text);
@@ -1469,6 +1436,501 @@ a.action-chip:active { transform: scale(0.97); }
 .gap-add .icon { width: 15px; height: 15px; }
 .gap-add:active { background: var(--surface); color: var(--text); }
 
+/* The camera: full screen over the logging sheet (see camera.rs). It's dark
+   whatever the theme, so the photo and the ring read. In meal mode the
+   viewfinder is the day's calorie ring. */
+
+.cam {
+  --accent: #6f8dff;
+  --accent-2: #5873f5;
+  --accent-ink: #0a1240;
+  --accent-soft: rgba(111, 141, 255, 0.18);
+  --text: #f5f6f8;
+  --muted: #a3a9b5;
+  --surface: #141519;
+  --surface-2: #1f2127;
+  --surface-3: #2b2e36;
+  --protein: #f472b6;
+  --fat: #ffd23f;
+  --carbs: #3ddc97;
+  --danger: #ff5d5d;
+  --glass: rgba(20, 21, 25, 0.58);
+  /* The ring's size and where its centre sits, the same in every step, so
+     it stays over the food in the photo. */
+  --ring: min(78vw, 44vh, 400px);
+  --ring-y: 43%;
+  color-scheme: dark;
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  background: #000;
+  color: var(--text);
+  animation: fade-in 0.2s ease-out;
+}
+.cam-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.cam-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 20%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.85));
+}
+.cam .icon { width: 20px; height: 20px; }
+
+.cam-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 2;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cam-round {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: none;
+  border: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #fff;
+}
+.cam-round.on { background: var(--fat); color: #1a1405; }
+.cam-round.big { width: 52px; height: 52px; }
+.cam-round.big .icon { width: 22px; height: 22px; }
+.cam-round.solid { background: var(--surface-2); }
+.cam-round-space { width: 44px; flex: none; }
+.cam-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cam-pill .icon { width: 15px; height: 15px; flex: none; }
+.cam-title .icon { color: var(--accent); }
+.cam-title span { overflow: hidden; text-overflow: ellipsis; }
+.cam-when { padding-right: 10px; }
+.cam-when select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+.cam-when select:focus { outline: none; }
+.cam-when:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* The viewfinder: the ring (or the barcode frame), with the photo dimmed
+   around it. */
+.cam-stage {
+  position: absolute;
+  left: 50%;
+  top: var(--ring-y);
+  z-index: 1;
+  width: var(--ring);
+  height: var(--ring);
+  transform: translate(-50%, -50%);
+}
+.cam-hole {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+  transition: box-shadow 0.45s var(--ease-out);
+}
+.cam-stage.asking .cam-hole { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.62); }
+.cam-stage.answered .cam-hole { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.72); }
+.cam-ring-veil {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  animation: fade-in 0.45s ease-out both;
+}
+.cam-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  /* A faint shadow keeps the ring readable over a pale plate. */
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.55));
+}
+.cam-ring-svg circle { fill: none; }
+.cam-ring-track { stroke: rgba(255, 255, 255, 0.4); stroke-width: 2.2; }
+.cam-ring-svg.dim .cam-ring-track { stroke: rgba(255, 255, 255, 0.14); }
+.cam-arc {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  animation: cam-arc 0.9s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 0.22s + 0.1s);
+}
+.answer .cam-ring-track { stroke: rgba(255, 255, 255, 0.14); stroke-width: 4; }
+.answer .cam-arc { stroke-width: 4; stroke-linecap: butt; }
+.cam-arc.earlier { stroke: rgba(255, 255, 255, 0.4); }
+.cam-arc.protein { stroke: var(--protein); }
+.cam-arc.fat { stroke: var(--fat); }
+.cam-arc.carbs { stroke: var(--carbs); }
+.cam-left {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  height: 30px;
+  padding: 0 12px;
+  gap: 4px;
+  background: rgba(10, 11, 14, 0.8);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.82);
+}
+.cam-left .num { color: var(--accent); font-weight: 700; }
+.cam-left.over .num { color: var(--danger); }
+
+/* While the AI looks, a light runs round the ring. */
+.cam-comet { animation: cam-spin 1.5s linear infinite; filter: drop-shadow(0 0 3px rgba(111, 141, 255, 0.9)); }
+.cam-comet circle { stroke: var(--accent); stroke-width: 2.4; }
+.cam-comet-head { stroke: #b4c3ff !important; stroke-dasharray: 10 300; stroke-dashoffset: -40; stroke-linecap: round; }
+.cam-comet-tail { stroke-dasharray: 24 300; stroke-dashoffset: -16; opacity: 0.55; }
+.cam-comet-tail.far { stroke-dasharray: 16 300; stroke-dashoffset: 0; opacity: 0.2; }
+
+/* The answer: the meal's energy in the middle, its biggest foods around. */
+.cam-centre {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+.cam-kcal {
+  font-size: clamp(44px, 15vw, 68px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  animation: rise-in 0.5s 0.3s var(--ease-out) both;
+}
+.cam-unit { font-size: 14px; color: var(--muted); animation: fade-in 0.4s 0.4s both; }
+.cam-after {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  margin-top: 10px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(111, 141, 255, 0.24);
+  color: #d0d9ff;
+  font-size: 12px;
+  font-weight: 650;
+  animation: rise-in 0.4s 0.9s var(--ease-out) both;
+}
+.cam-after.over { background: rgba(255, 93, 93, 0.16); color: var(--danger); }
+.cam-chip {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(20, 21, 25, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 13px;
+  white-space: nowrap;
+  animation: cam-chip-in 0.45s var(--ease-spring) both;
+  animation-delay: calc(0.9s + var(--i, 0) * 0.09s);
+}
+.cam-chip-name { font-weight: 600; }
+.cam-chip-kcal { color: var(--muted); }
+.cam-chip.tl { left: -5%; top: -7%; }
+.cam-chip.tr { right: -5%; top: -7%; }
+.cam-chip.bl { left: -5%; bottom: -7%; }
+.cam-chip.br { right: -5%; bottom: -7%; }
+
+/* Barcode mode: a wide frame with a sweeping line. */
+.cam-stage.barcode { height: calc(var(--ring) * 0.58); }
+.cam-frame {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  border-radius: 24px;
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.45);
+  transition: border-color 0.2s;
+}
+.cam-frame.found { border-color: var(--accent); }
+.cam-laser {
+  width: 86%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent) 20%, #fff 50%, var(--accent) 80%, transparent);
+  box-shadow: 0 0 14px 4px rgba(111, 141, 255, 0.45);
+  animation: cam-laser 1.6s ease-in-out infinite alternate;
+}
+.cam-frame-note { position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); height: 32px; font-size: 13px; }
+.cam-tick { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
+.cam .cam-tick .icon { width: 13px; height: 13px; stroke-width: 3; }
+
+/* Under the viewfinder: hints, the modes, the shutter row, and cards. */
+.cam-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 0 16px calc(env(safe-area-inset-bottom) + 18px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.cam-hint { margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.82); text-align: center; }
+.cam-note {
+  max-width: 100%;
+  height: 34px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #fff;
+  font-size: 13px;
+}
+.cam-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cam .cam-note .icon { width: 15px; height: 15px; color: var(--accent); }
+.cam-modes { display: flex; gap: 4px; }
+.cam-modes button {
+  position: relative;
+  min-height: 40px;
+  padding: 0 14px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.cam-modes button.active { color: #fff; }
+.cam-modes button.active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cam-row { width: 100%; max-width: 360px; display: flex; align-items: center; justify-content: space-between; }
+.cam-side {
+  width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.82);
+}
+.cam-shutter {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  padding: 0;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+}
+.cam-shutter::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.12s;
+}
+.cam-shutter:active:not(:disabled) { transform: none; }
+.cam-shutter:active:not(:disabled)::after { transform: scale(0.86); }
+.cam-scanning {
+  width: 80px;
+  height: 80px;
+  box-sizing: border-box;
+  border: 4px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  animation: ai-pulse 1.6s ease-in-out infinite;
+}
+.cam .cam-scanning .icon { width: 28px; height: 28px; }
+
+.cam-card {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: rise-in 0.3s var(--ease-out);
+}
+.cam-card p { margin: 0; }
+.cam-buttons { width: 100%; display: flex; align-items: center; gap: 10px; }
+.cam-buttons > button:not(.cam-round) { flex: 1; min-height: 52px; padding: 0 12px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.cam-buttons > .primary { flex: 1.3; font-weight: 700; }
+.cam-buttons.even > .primary { flex: 1; }
+.cam-buttons.wide { max-width: 420px; }
+.cam-product-head { display: flex; align-items: center; gap: 12px; }
+.cam-product-icon { width: 44px; height: 44px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
+.cam-product-name { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cam .cam-dismiss { align-self: flex-start; width: 36px; height: 36px; margin: -6px -6px 0 0; }
+.cam-product-title { font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cam-product-numbers { display: flex; align-items: baseline; justify-content: space-between; }
+.cam-product-kcal { font-size: 32px; font-weight: 750; letter-spacing: -0.02em; }
+.cam-macros { display: flex; gap: 10px; font-size: 14px; font-weight: 650; }
+.cam-macros .protein { color: var(--protein); }
+.cam-macros .fat { color: var(--fat); }
+.cam-macros .carbs { color: var(--carbs); }
+
+.cam-asking { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.cam-asking-title { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; }
+.cam .cam-asking-title .icon { color: var(--accent); animation: ai-pulse 1.6s ease-in-out infinite; }
+.cam-steps { display: flex; gap: 8px; }
+.cam-step {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  animation: cam-step-on 0.4s var(--ease-out) forwards;
+  animation-delay: calc(var(--i, 0) * 2.6s);
+}
+
+.cam-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 12px; font-weight: 600; }
+.cam-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cam-legend span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.cam-legend .earlier { color: var(--muted); }
+.cam-legend .earlier::before { background: rgba(255, 255, 255, 0.45); }
+.cam-legend .protein::before { background: var(--protein); }
+.cam-legend .fat::before { background: var(--fat); }
+.cam-legend .carbs::before { background: var(--carbs); }
+.cam-second { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: var(--muted); text-align: center; }
+.cam-second .link-btn { font-size: 12px; font-weight: 650; }
+.cam-fix {
+  width: 100%;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 6px 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: rgba(31, 33, 39, 0.92);
+}
+.cam-fix input { flex: 1; height: 100%; padding: 0; border: none; border-radius: 0; background: transparent; }
+.cam-fix input:focus { outline: none; }
+.cam-fix:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.cam-send { width: 36px; height: 36px; flex: none; padding: 0; border: none; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
+.cam-send:disabled { opacity: 1; background: var(--surface-3); color: var(--muted); }
+.cam .cam-send .icon { width: 18px; height: 18px; }
+
+/* Words about the meal, over the camera. */
+.cam-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  max-width: 520px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 28px 28px 0 0;
+  background: var(--surface);
+  animation: sheet-up 0.32s var(--ease-out);
+}
+.cam-sheet p { margin: 0; }
+.cam-sheet-title { font-size: 17px; font-weight: 650; color: var(--text); }
+.cam-sheet textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 10px 12px;
+  resize: none;
+}
+
+/* The AI and Scan tabs open the camera from a card. */
+.cam-launch {
+  width: 100%;
+  margin: 4px 0 12px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+}
+.cam-launch-icon {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+.cam-launch-text { display: flex; flex-direction: column; gap: 2px; }
+.cam-launch-title { font-size: 16px; font-weight: 650; }
+
 /* Motion
 
    Short and purposeful. Everything animates transform, opacity or an SVG
@@ -1502,6 +1964,11 @@ a.action-chip:active { transform: scale(0.97); }
   15% { opacity: 1; }
   100% { opacity: 0; transform: rotate(var(--angle)) translateY(calc(-1 * var(--distance))) rotate(var(--spin)) scale(1); }
 }
+@keyframes cam-arc { from { stroke-dasharray: 0 300; } }
+@keyframes cam-spin { to { transform: rotate(360deg); } }
+@keyframes cam-chip-in { from { opacity: 0; transform: scale(0.6); } }
+@keyframes cam-laser { from { transform: translateY(-28px); } to { transform: translateY(28px); } }
+@keyframes cam-step-on { to { background: var(--accent-soft); color: #c3cfff; } }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @keyframes burst {
   0% { opacity: 0; transform: rotate(var(--angle)) translateY(-28px) scale(0.4); }

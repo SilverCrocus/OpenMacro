@@ -13,45 +13,10 @@ use crate::Route;
 use crate::ai::{self, KEY, SETTINGS};
 use crate::state::{AppState, PlateItem};
 
-/// Runs in the web view: shows the camera in `#ai-video` and, when the
-/// shutter is pressed, sends one photo as a JPEG data URL, at most 1024
-/// pixels on its longer side, then stops the camera.
-const CAMERA_JS: &str = r#"
-const video = document.getElementById("ai-video");
-let stream;
-try {
-    stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: false,
-    });
-} catch (e) {
-    dioxus.send({ error: (e && e.name) || String(e) });
-    return;
-}
-const stop = () => stream.getTracks().forEach((t) => t.stop());
-const watchdog = setInterval(() => {
-    if (!document.body.contains(video)) { clearInterval(watchdog); stop(); }
-}, 500);
-video.srcObject = stream;
-try { await video.play(); } catch (e) {}
-dioxus.send({ ready: true });
-await new Promise((resolve) => {
-    document.getElementById("ai-shutter").addEventListener("click", resolve, { once: true });
-});
-const scale = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight));
-const canvas = document.createElement("canvas");
-canvas.width = Math.round(video.videoWidth * scale);
-canvas.height = Math.round(video.videoHeight * scale);
-canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-clearInterval(watchdog);
-stop();
-dioxus.send({ photo: canvas.toDataURL("image/jpeg", 0.85) });
-"#;
-
 /// Asks for a photo from the gallery and returns it as a JPEG data URL, at
 /// most 1024 pixels on its longer side, or null. The input lives outside
 /// the Dioxus tree (see the backup picker in more.rs).
-const PICK_PHOTO_JS: &str = r#"
+pub(crate) const PICK_PHOTO_JS: &str = r#"
 const input = document.createElement("input");
 input.type = "file";
 input.accept = "image/*";
@@ -79,7 +44,7 @@ try {
 
 /// Where the AI tab is up to.
 #[derive(Debug, Clone, Default, PartialEq)]
-enum Phase {
+pub(crate) enum Phase {
     #[default]
     Camera,
     /// A photo is taken or chosen. It isn't sent until the user says so,
@@ -94,7 +59,7 @@ enum Phase {
 
 /// A second opinion on the latest answer (see `second_opinion`).
 #[derive(Debug, Clone, Default, PartialEq)]
-enum Second {
+pub(crate) enum Second {
     #[default]
     None,
     /// On its way.
@@ -107,7 +72,7 @@ enum Second {
 
 /// The AI's part of the plate before a second opinion replaced it.
 #[derive(Debug, Clone, Default, PartialEq)]
-struct Before {
+pub(crate) struct Before {
     /// The foods, as the person last left them.
     plate: Vec<PlateItem>,
     /// The answer they came from, which a correction builds on.
@@ -116,7 +81,7 @@ struct Before {
 }
 
 impl Before {
-    fn energy(&self) -> f64 {
+    pub(crate) fn energy(&self) -> f64 {
         self.plate
             .iter()
             .map(|i| i.nutrients.get_or_zero(Nutrient::Energy))
@@ -128,33 +93,33 @@ impl Before {
 /// switching tabs or re-measuring an item, and the answer can still be
 /// corrected.
 #[derive(Debug, Clone, Default, PartialEq)]
-struct Round {
-    phase: Phase,
+pub(crate) struct Round {
+    pub(crate) phase: Phase,
     /// The photo as a JPEG data URL, if there is one.
-    photo: Option<String>,
+    pub(crate) photo: Option<String>,
     /// The user's note or description.
-    note: String,
+    pub(crate) note: String,
     /// The model's latest answer.
-    items: Vec<Item>,
+    pub(crate) items: Vec<Item>,
     /// The ids of the foods that answer put on the plate.
-    plate_ids: Vec<String>,
+    pub(crate) plate_ids: Vec<String>,
     /// The correction being sent, to try again after a failure.
-    correction: Option<String>,
+    pub(crate) correction: Option<String>,
     /// The [`Plate::number`](crate::state::Plate) of the plate this meal is
     /// for. Once that plate is logged or discarded, the meal is finished.
-    plate: u32,
+    pub(crate) plate: u32,
     /// A correction being written. Kept here so the sheet's footer can
     /// offer to send it.
-    draft: String,
+    pub(crate) draft: String,
     /// The latest question's number (see [`ASKED`]).
-    asked: u64,
+    pub(crate) asked: u64,
     /// What the latest answer put on the plate, to tell whether the person
     /// has changed it since.
-    answer_items: Vec<PlateItem>,
-    second: Second,
+    pub(crate) answer_items: Vec<PlateItem>,
+    pub(crate) second: Second,
 }
 
-static ROUND: GlobalSignal<Round> = Signal::global(Round::default);
+pub(crate) static ROUND: GlobalSignal<Round> = Signal::global(Round::default);
 
 /// Numbers each question asked, across meals, so that an answer to an
 /// earlier one, or its second opinion, is recognised as out of date even
@@ -167,22 +132,10 @@ pub fn jpeg_bytes(data_url: &str) -> Option<Vec<u8>> {
     base64::engine::general_purpose::STANDARD.decode(data).ok()
 }
 
-fn camera_problem(name: &str) -> String {
-    match name {
-        "NotAllowedError" | "SecurityError" => {
-            "Camera access was denied. Allow it for OpenMacro in your phone's settings, or choose a photo or describe the meal instead.".into()
-        }
-        "NotFoundError" | "OverconstrainedError" => {
-            "No camera found. Choose a photo or describe the meal instead.".into()
-        }
-        _ => format!("The camera couldn't start ({name}). Choose a photo or describe the meal instead."),
-    }
-}
-
 /// Asks the model about the round's photo and note, or, with a correction,
 /// asks again with its earlier answer. Its foods replace the ones its
 /// earlier answer put on the plate.
-fn ask(state: AppState, correction: Option<String>) {
+pub(crate) fn ask(state: AppState, correction: Option<String>) {
     // One request at a time: a quick second tap doesn't send it again.
     if ROUND.peek().phase == Phase::Asking {
         return;
@@ -254,14 +207,14 @@ fn ask(state: AppState, correction: Option<String>) {
 }
 
 /// An answer's energy.
-fn energy(estimate: &Estimate) -> f64 {
+pub(crate) fn energy(estimate: &Estimate) -> f64 {
     estimate.items.iter().map(|i| i.kcal.max(0.0)).sum()
 }
 
 /// Puts an answer's foods on the plate in place of the ones the previous
 /// answer put there.
 fn put_on_plate(state: AppState, round: &mut Round, estimate: Estimate) {
-    let added = ai::plate_items(&estimate.items);
+    let mut added = ai::plate_items(&estimate.items);
     let mut plate = state.plate;
     let mut plate = plate.write();
     plate.items.retain(|i| {
@@ -269,6 +222,12 @@ fn put_on_plate(state: AppState, round: &mut Round, estimate: Estimate) {
             .as_ref()
             .is_some_and(|id| round.plate_ids.contains(id))
     });
+    let taken: Vec<String> = plate
+        .items
+        .iter()
+        .filter_map(|i| i.food_id.clone())
+        .collect();
+    own_ids(&mut added, &taken);
     round.plate_ids = added.iter().filter_map(|i| i.food_id.clone()).collect();
     round.answer_items = added.clone();
     plate.items.extend(added);
@@ -276,6 +235,34 @@ fn put_on_plate(state: AppState, round: &mut Round, estimate: Estimate) {
     round.items = estimate.items;
     round.correction = None;
     round.phase = Phase::Added;
+}
+
+/// Gives the answer's foods ids of their own where the plate already holds
+/// the same food from an earlier photo ("ai:rice" becomes "ai:rice#2"), so
+/// a correction or second opinion replaces only this answer's foods. Foods
+/// named alike within one answer keep sharing an id.
+fn own_ids(added: &mut [PlateItem], taken: &[String]) {
+    let mut renamed: Vec<(String, String)> = Vec::new();
+    for item in added.iter_mut() {
+        let Some(id) = item.food_id.clone() else {
+            continue;
+        };
+        if !taken.contains(&id) {
+            continue;
+        }
+        let own = match renamed.iter().find(|(from, _)| *from == id) {
+            Some((_, to)) => to.clone(),
+            None => {
+                let own = (2..)
+                    .map(|n| format!("{id}#{n}"))
+                    .find(|candidate| !taken.contains(candidate))
+                    .unwrap_or_default();
+                renamed.push((id, own.clone()));
+                own
+            }
+        };
+        item.food_id = Some(own);
+    }
 }
 
 /// The AI's part of the plate as it is now, to put back with Undo.
@@ -298,7 +285,7 @@ fn before(round: &Round, state: AppState) -> Before {
 }
 
 /// Puts the AI's part of the plate back as it was before a second opinion.
-fn restore(state: AppState, before: Before) {
+pub(crate) fn restore(state: AppState, before: Before) {
     let mut round = ROUND.write();
     let mut plate = state.plate;
     let mut plate = plate.write();
@@ -382,7 +369,7 @@ pub fn answer_items(number: u32) -> Option<Vec<PlateItem>> {
 }
 
 /// Puts the second opinion on the plate when the person chooses to use it.
-fn use_second(state: AppState, estimate: Estimate) {
+pub(crate) fn use_second(state: AppState, estimate: Estimate) {
     let mut round = ROUND.write();
     let before = before(&round, state);
     put_on_plate(state, &mut round, estimate);
@@ -407,7 +394,7 @@ fn model_label(provider: Provider, model: &str) -> String {
 }
 
 /// Starts a new meal: the camera, with nothing written yet.
-fn start_over() {
+pub(crate) fn start_over() {
     let mut round = ROUND.write();
     *round = Round {
         plate: round.plate,
@@ -416,7 +403,7 @@ fn start_over() {
 }
 
 /// Sends the correction being written.
-fn send_correction(state: AppState) {
+pub(crate) fn send_correction(state: AppState) {
     let draft = std::mem::take(&mut ROUND.write().draft);
     let draft = draft.trim();
     if !draft.is_empty() {
@@ -477,6 +464,24 @@ fn review(photo: String) {
     let mut round = ROUND.write();
     round.photo = Some(photo);
     round.phase = Phase::Review;
+}
+
+/// Sends a photo straight away, with any note already written: the
+/// camera's shutter and its Photos button.
+pub(crate) fn send_photo(state: AppState, photo: String) {
+    ROUND.write().photo = Some(photo);
+    ask(state, None);
+}
+
+/// The second-opinion model's short name.
+pub(crate) fn second_label() -> String {
+    let settings = SETTINGS.read();
+    model_label(settings.provider, settings.second_model.trim())
+}
+
+/// The AI service's name, for "Sent to …".
+pub(crate) fn service_label() -> &'static str {
+    SETTINGS.read().provider.label()
 }
 
 #[component]
@@ -552,7 +557,20 @@ pub fn AiTab() -> Element {
     rsx! {
         match round.phase.clone() {
             Phase::Camera => rsx! {
-                Camera { on_photo: review }
+                // The camera itself is full screen (see camera.rs).
+                button {
+                    class: "cam-launch",
+                    onclick: move |_| {
+                        if let Some(open) = try_consume_context::<super::camera::CameraOpen>() {
+                            open.show(super::camera::Mode::Meal);
+                        }
+                    },
+                    span { class: "cam-launch-icon", Icon { name: "camera" } }
+                    span { class: "cam-launch-text",
+                        span { class: "cam-launch-title", "Take a photo" }
+                        span { class: "muted small", "Snap your plate and the AI picks out each food" }
+                    }
+                }
             },
             Phase::Review => rsx! {
                 if let Some(photo) = &round.photo {
@@ -768,44 +786,6 @@ pub fn Analysing(steps: [&'static str; 3], announce: String, note: String) -> El
 }
 
 /// The live camera with a shutter button.
-#[component]
-fn Camera(on_photo: EventHandler<String>) -> Element {
-    let mut problem = use_signal(|| None::<String>);
-    let mut ready = use_signal(|| false);
-    use_future(move || async move {
-        let mut eval = document::eval(CAMERA_JS);
-        while let Ok(msg) = eval.recv::<Value>().await {
-            if let Some(name) = msg["error"].as_str() {
-                problem.set(Some(camera_problem(name)));
-                break;
-            }
-            if msg["ready"].as_bool() == Some(true) {
-                ready.set(true);
-            }
-            if let Some(photo) = msg["photo"].as_str() {
-                on_photo.call(photo.to_string());
-                break;
-            }
-        }
-    });
-    rsx! {
-        if let Some(problem) = problem() {
-            p { class: "muted pad", "{problem}" }
-        } else {
-            div { class: "ai-view",
-                video { id: "ai-video", "autoplay": "true", "playsinline": "true", "muted": "true" }
-                // The camera script listens for this button's click itself.
-                button {
-                    id: "ai-shutter",
-                    class: "ai-shutter",
-                    disabled: !ready(),
-                    aria_label: "Take photo",
-                }
-            }
-        }
-    }
-}
-
 /// The model list's entry for naming another model.
 const OTHER_MODEL: &str = "other";
 
@@ -1074,6 +1054,26 @@ mod tests {
 
         let removed: Vec<PlateItem> = plate.iter().take(2).cloned().collect();
         assert!(!untouched_on_plate(&removed, &ids, &answered));
+    }
+
+    #[test]
+    fn a_second_photo_of_the_same_foods_gets_its_own_ids() {
+        let first = [item("Rice", 150.0), item("Chicken", 120.0)];
+        let taken: Vec<String> = first.iter().filter_map(|i| i.food_id.clone()).collect();
+        let mut again = vec![item("Rice", 200.0), item("Salad", 80.0), item("Rice", 50.0)];
+        own_ids(&mut again, &taken);
+        let ids: Vec<_> = again.iter().map(|i| i.food_id.clone().unwrap()).collect();
+        // Rice is already on the plate; salad isn't. Both rices stay one food.
+        assert_eq!(ids[0], format!("{}#2", taken[0]));
+        assert_eq!(ids[2], ids[0]);
+        assert!(!taken.contains(&ids[1]) && !ids[1].contains('#'));
+
+        // A third photo skips the ids already used.
+        let mut taken = taken;
+        taken.push(ids[0].clone());
+        let mut third = vec![item("Rice", 100.0)];
+        own_ids(&mut third, &taken);
+        assert_eq!(third[0].food_id.clone().unwrap(), format!("{}#3", taken[0]));
     }
 
     #[test]

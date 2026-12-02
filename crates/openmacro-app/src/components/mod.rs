@@ -1,6 +1,7 @@
 //! Screens and shared UI pieces.
 
 pub mod ai_log;
+mod camera;
 pub mod celebrate;
 mod chart;
 mod checkin;
@@ -312,6 +313,29 @@ pub fn Icon(name: &'static str) -> Element {
         },
         "check" => rsx! {
             polyline { points: "20 6 9 17 4 12" }
+        },
+        "camera" => rsx! {
+            path { d: "M4 8a2 2 0 0 1 2-2h1.6l1.4-2h6l1.4 2H18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" }
+            circle { cx: "12", cy: "13", r: "3.6" }
+        },
+        "image" => rsx! {
+            rect { x: "3", y: "4", width: "18", height: "16", rx: "3" }
+            circle { cx: "9", cy: "9.5", r: "1.6" }
+            path { d: "M21 15.5l-5-5L6 20" }
+        },
+        // Typing words instead of taking a photo.
+        "type" => rsx! {
+            path { d: "M5 7V5h14v2M12 5v14M9 19h6" }
+        },
+        "retake" => rsx! {
+            path { d: "M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5" }
+            path { d: "M3.5 3.5v5h5" }
+        },
+        "arrow-up" => rsx! {
+            path { d: "M12 19V5M5.5 11.5 12 5l6.5 6.5" }
+        },
+        "chevron-down" => rsx! {
+            polyline { points: "6 9 12 15 18 9" }
         },
         // Protein.
         "drumstick" => rsx! {
