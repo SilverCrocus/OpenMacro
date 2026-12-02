@@ -353,6 +353,10 @@ h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .ring-sheen { stroke: url(#ring-sheen); transition: stroke-dasharray 0.6s var(--ease-out); }
 /* Only the dashboard's ring glows, so it's the one thing that does. */
 .ring.glow .ring-fill { filter: url(#ring-glow); }
+/* The glowing ring gets a layer of its own. Painted in with the rest of the
+   page, its blur left grey lines, boxes and a stray copy of the hero card
+   over the dashboard in Android's WebView (seen on the emulator). */
+.ring.glow { will-change: transform; }
 /* On a light page the glow only blurs the edge. */
 :root[data-theme="light"] .ring .ring-fill { filter: none; }
 @media (prefers-color-scheme: light) {
