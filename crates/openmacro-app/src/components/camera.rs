@@ -336,7 +336,8 @@ fn Ring(arcs: Vec<Arc>, class: &'static str) -> Element {
     rsx! {
         svg { class: "cam-ring-svg {class}", "viewBox": "0 0 100 100", "aria-hidden": "true",
             circle { class: "cam-ring-track", cx: "50", cy: "50", r: "{RING_R}" }
-            for (index , arc) in arcs.into_iter().enumerate() {
+            // An empty arc would still draw its round ends as a dot.
+            for (index , arc) in arcs.into_iter().enumerate().filter(|(_, arc)| arc.len >= 0.5) {
                 {
                     // A hair of space between the meal's parts.
                     let gap = if index > 0 && arc.len > 1.4 { 0.7 } else { 0.0 };
@@ -873,7 +874,10 @@ pub fn CameraScreen(
                                 let earlier = eaten - meal_kcal;
                                 rsx! {
                                     div { class: "cam-legend num",
-                                        span { class: "earlier", "Earlier {prefs::energy(earlier)}" }
+                                        // Nothing eaten before this meal: no "Earlier 0".
+                                        if earlier >= 0.5 {
+                                            span { class: "earlier", "Earlier {prefs::energy(earlier)}" }
+                                        }
                                         span { class: "protein", "{fmt0(meal.get_or_zero(Nutrient::Protein))} g P" }
                                         span { class: "fat", "{fmt0(meal.get_or_zero(Nutrient::Fat))} g F" }
                                         span { class: "carbs", "{fmt0(meal.get_or_zero(Nutrient::Carbs))} g C" }
@@ -890,7 +894,8 @@ pub fn CameraScreen(
                                             id: "cam-fix-input",
                                             r#type: "text",
                                             placeholder: "Something off? Tell the AI",
-                                            value: "{round.draft}",
+                                            // Uncontrolled: writing the value back while typing can drop keystrokes.
+                                            initial_value: "{round.draft}",
                                             oninput: move |e| ROUND.write().draft = e.value(),
                                         }
                                         button {
@@ -1011,7 +1016,8 @@ fn Describe(on_close: EventHandler<()>) -> Element {
                 textarea {
                     rows: "3",
                     placeholder: "e.g. 2 eggs on toast with butter, or \"about 200 g of rice\"",
-                    value: "{note}",
+                    // Uncontrolled: writing the value back while typing can drop keystrokes.
+                    initial_value: "{note}",
                     oninput: move |e| ROUND.write().note = e.value(),
                 }
             }
