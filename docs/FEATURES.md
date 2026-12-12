@@ -24,6 +24,12 @@ Before the first entry, Search offers six illustrated searches based on the sele
 
 The answers stay in memory until you save. Back keeps them and Skip discards them. Only the choice to finish, skip or resume a fresh setup persists with display preferences. The guided estimate uses adult inputs. Profile, Plan, manual targets and the food logger remain available independently.
 
+### Privacy and connections
+
+**More → Privacy** explains local data, optional AI sharing, map requests, Android Health Connect and deletion. **More → AI logging** needs explicit permission for a service before sending a meal, menu, correction, test or second opinion. Switching services or changing a custom address disconnects access. **Turn off AI** keeps the saved key and stops retries. **Remove key** also deletes the key.
+
+Backup files exclude device connections, pending photos and keys. Restoring a backup preserves the receiving device's AI and Health Connect settings and discards outstanding retries. **Clear history** asks for confirmation and leaves the profile, saved foods and settings intact.
+
 ### Navigation
 
 There are five bottom tabs:

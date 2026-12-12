@@ -2,8 +2,8 @@
 //! about a photo or a description, and turning its answer into plate items.
 //! The request and reply formats are in the openmacro-ai crate.
 //!
-//! Nothing is sent until the user logs with AI, and only to the service
-//! they chose, with their own key. The key is kept out of backups.
+//! Only the approved service receives requests, including the optional test
+//! and any queued second opinions. The key is kept out of backups.
 
 use dioxus::prelude::*;
 use openmacro_ai::menu::Menu;
@@ -14,8 +14,11 @@ use serde_json::Value;
 
 use crate::state::{AppState, PlateItem};
 
+mod connection;
+pub(crate) use connection::{Access, allow, disconnect, has_key, key_hint, ready};
+
 /// The service and model, saved with the other settings. The key is saved
-/// separately (see [`KEY`]).
+/// separately with the device-specific permission.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(
     not(target_arch = "wasm32"),
@@ -53,22 +56,6 @@ impl Default for AiSettings {
 pub const BIG_MEAL_KCAL: f64 = 250.0;
 
 pub static SETTINGS: GlobalSignal<AiSettings> = Signal::global(AiSettings::default);
-/// The API key, if the user has saved one.
-pub static KEY: GlobalSignal<Option<String>> = Signal::global(|| None);
-
-/// Whether AI logging can be used: a model, a key (optional for an
-/// OpenAI-compatible service, such as a local one), and its address.
-pub fn ready() -> bool {
-    let settings = SETTINGS.read();
-    if settings.model.trim().is_empty() {
-        return false;
-    }
-    match settings.provider {
-        Provider::Custom => settings.base_url.trim().starts_with("http"),
-        _ => KEY.read().is_some(),
-    }
-}
-
 /// Loads the settings and key, and saves the settings when they change.
 pub fn use_ai_settings(state: AppState) {
     use_hook(move || {
@@ -76,19 +63,12 @@ pub fn use_ai_settings(state: AppState) {
         if let Some(saved) = persist.load_ai_settings() {
             *SETTINGS.write() = saved;
         }
-        *KEY.write() = persist.load_ai_key();
+        connection::load(state);
     });
     use_effect(move || {
         let settings = SETTINGS.read().clone();
         state.persist.peek().save_ai_settings(&settings);
     });
-}
-
-/// Saves or removes the key.
-pub fn set_key(state: AppState, key: Option<String>) {
-    let key = key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
-    state.persist.peek().save_ai_key(key.as_deref());
-    *KEY.write() = key;
 }
 
 /// The model chosen for logging.
@@ -107,11 +87,6 @@ pub fn second_choice() -> Option<ModelChoice> {
     let model = settings.second_model.trim();
     (!model.is_empty() && model != settings.model.trim())
         .then(|| ModelChoice::new(settings.provider, model, Some(&settings.base_url)))
-}
-
-/// The saved key.
-fn key() -> String {
-    KEY.peek().clone().unwrap_or_default()
 }
 
 /// A request that failed.
@@ -155,8 +130,12 @@ async fn call(request: &Request, choice: &ModelChoice) -> Result<Value, Failed> 
 }
 
 /// Asks the chosen model about a JPEG photo, a description, or both.
-pub async fn estimate(photo: Option<Vec<u8>>, note: String) -> Result<Estimate, String> {
-    estimate_with(&first_choice(), photo, note)
+pub async fn estimate(
+    choice: &ModelChoice,
+    photo: Option<Vec<u8>>,
+    note: String,
+) -> Result<Estimate, String> {
+    estimate_with(choice, photo, note)
         .await
         .map_err(|f| f.message)
 }
@@ -172,15 +151,15 @@ pub async fn estimate_with(
         bytes,
         mime: "image/jpeg",
     });
-    let request = openmacro_ai::request(choice, &key(), photo, Some(&note));
+    let key = connection::for_request(choice)?;
+    let request = openmacro_ai::request(choice, &key, photo, Some(&note));
     let reply = call(&request, choice).await?;
     Ok(openmacro_ai::parse(choice.provider, &reply)?)
 }
 
 /// Asks the chosen model to read a menu from JPEG photos (the first
 /// [`MAX_PHOTOS`](openmacro_ai::menu::MAX_PHOTOS) are sent).
-pub async fn read_menu(photos: Vec<Vec<u8>>) -> Result<Menu, String> {
-    let choice = first_choice();
+pub async fn read_menu(choice: ModelChoice, photos: Vec<Vec<u8>>) -> Result<Menu, String> {
     let photos: Vec<Photo> = photos
         .iter()
         .map(|bytes| Photo {
@@ -188,7 +167,8 @@ pub async fn read_menu(photos: Vec<Vec<u8>>) -> Result<Menu, String> {
             mime: "image/jpeg",
         })
         .collect();
-    let request = openmacro_ai::menu::menu_request(&choice, &key(), &photos, None);
+    let key = connection::for_request(&choice)?;
+    let request = openmacro_ai::menu::menu_request(&choice, &key, &photos, None);
     let reply = call(&request, &choice).await.map_err(|f| f.message)?;
     openmacro_ai::menu::parse_menu(choice.provider, &reply)
 }
@@ -295,6 +275,8 @@ async fn send(request: &Request) -> Result<(u16, String), String> {
         try {
             const r = await fetch(req.url, {
                 method: "POST",
+                redirect: "error",
+                credentials: "omit",
                 headers: Object.assign({ "content-type": "application/json" }, req.headers),
                 body: req.body,
             });

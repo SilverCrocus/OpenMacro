@@ -6,6 +6,16 @@ use dioxus::prelude::*;
 #[component]
 pub fn Icon(name: &'static str) -> Element {
     let body = match name {
+        "privacy" => rsx! {
+            g { transform:"rotate(-7 16 16)",
+                path { d:"M4 8Q4 6 6 5L15 2Q16 1.6 17 2L26 5Q28 5.6 28 8V14Q28 24 17 30Q16 30.6 15 30Q4 24 4 14Z", fill:"#40DAAF" }
+                path { d:"M16 3L26 6Q27 6 27 8V15Q26 23 16 29Z", fill:"#20B091" }
+                path { d:"M11 15V12A5 5 0 0 1 21 12V15", stroke:"#EBFFF1", "stroke-width":"3", fill:"none" }
+                rect { x:"8", y:"13", width:"16", height:"10.5", rx:"3.3", fill:"#0A4343" }
+                circle { cx:"16", cy:"18", r:"1.9", fill:"#7CF6BC" }
+                path { d:"M16 18L18.7 15.5", stroke:"#7CF6BC", "stroke-width":"1.7" }
+            }
+        },
         "about" => rsx! {
             g { transform: "rotate(7 16 16)",
                 rect { x: "6", y: "5", width: "23", height: "24", rx: "4", fill: "#10A47E" }

@@ -20,6 +20,7 @@ chrono = { workspace = true, features = ["clock", "wasmbind", "serde"] }
 serde_json.workspace = true
 rxing = { version = "0.9", default-features = false, features = ["oned", "decoders", "encoding_rs"] }
 base64 = "0.22"
+url = "2.5"
 
 [dev-dependencies]
 rxing = { version = "0.9", default-features = false, features = ["oned", "decoders", "encoders", "encoding_rs"] }

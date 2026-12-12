@@ -518,6 +518,7 @@ impl AppState {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn reload(mut self) {
         crate::components::toast::clear();
+        crate::second_opinion::clear(self);
         let saved = Saved::read(&self.persist.peek());
         self.next_id.set(next_id_after(&saved.data.log));
         self.log.set(saved.data.log);
@@ -592,6 +593,7 @@ impl AppState {
     /// Replaces everything, e.g. to load demo data or clear the account.
     pub fn replace_data(mut self, mut data: Data) {
         crate::components::toast::clear();
+        crate::second_opinion::clear(self);
         if let Some(saved) = self.persist.write().replace_history(&data) {
             data.log = saved;
         }

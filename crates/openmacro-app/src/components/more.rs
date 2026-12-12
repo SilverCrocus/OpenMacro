@@ -99,6 +99,11 @@ pub fn More() -> Element {
                     label: "Backup and export",
                 }
                 ListRow {
+                    to: page("privacy"),
+                    icon: "privacy",
+                    label: "Privacy",
+                }
+                ListRow {
                     to: page("about"),
                     icon: "about",
                     label: "About",
@@ -135,6 +140,7 @@ pub fn MoreSection(section: String) -> Element {
         "ai" => "AI logging",
         "health" => "Health Connect",
         "data" => "Your data",
+        "privacy" => "Privacy",
         "about" => "About",
         _ => "More",
     };
@@ -166,6 +172,7 @@ pub fn MoreSection(section: String) -> Element {
                 "data" => rsx! {
                     DataSettings {}
                 },
+                "privacy" => rsx! { Privacy {} },
                 "about" => rsx! {
                     AboutApp {}
                 },
@@ -364,16 +371,17 @@ fn DataSettings() -> Element {
                     button { onclick: move |_| state.replace_data(crate::seed::demo(today())), "Replace with demo data" }
                 }
                 if confirm_clear() {
+                    button { onclick:move |_| confirm_clear.set(false), "Cancel" }
                     button {
                         class: "danger",
                         onclick: move |_| {
                             state.replace_data(Data::empty((state.profile)()));
                             confirm_clear.set(false);
                         },
-                        "Really clear everything"
+                        "Delete history"
                     }
                 } else {
-                    button { onclick: move |_| confirm_clear.set(true), "Clear all data" }
+                    button { onclick: move |_| confirm_clear.set(true), "Clear history" }
                 }
             }
             if confirm_clear() {
@@ -383,6 +391,78 @@ fn DataSettings() -> Element {
             }
             BackupData {}
             ExportData {}
+        }
+    }
+}
+
+/// Available even on a phone without internet access.
+#[component]
+fn Privacy() -> Element {
+    let ai_on = crate::ai::ready();
+    rsx! {
+        article { class: "privacy-page",
+            div { class:"privacy-intro",
+                Icon { name:"privacy" }
+                div {
+                    h2 { "Your diary lives here" }
+                    p { "OpenMacro has no accounts, ads or tracking. You choose when to connect another service." }
+                }
+            }
+            section {
+                h3 { "On this device" }
+                p { "Your profile, goals, meals, measurements and check-ins stay on this device. OpenMacro uses them to calculate your targets and trends." }
+                if cfg!(target_arch = "wasm32") {
+                    p { "This browser preview keeps data in memory. Refreshing the page clears it." }
+                }
+                p { "Barcode recognition runs locally. Scanning a barcode does not send a picture to an AI service." }
+            }
+            section {
+                h3 { "AI logging" }
+                p { "If you allow AI, the service you choose receives your submitted meal and menu photos, descriptions, corrections and any API key needed for authentication. Its own privacy and billing terms apply." }
+                p { "A second opinion can retry a photo for up to a day. Pending requests are kept outside backups. Turning AI off clears the queue. You can also remove the key." }
+                Link { to:page("ai"), class:"privacy-action",
+                    span { "Manage AI logging" }
+                    if ai_on { "On" } else { "Off" }
+                    Icon { name:"right" }
+                }
+            }
+            section {
+                h3 { "Location and maps" }
+                p { "Search a suburb or allow location access. OpenMacro finds places on your device. Opening a map requests images for the visible area from OpenFreeMap, which receives your IP address. Directions open your maps app with the destination." }
+            }
+            if cfg!(target_os = "android") {
+                section {
+                    h3 { "Health Connect" }
+                    p { "If connected, OpenMacro reads weight and body fat and writes meals, water, weight and body fat. Disconnect to stop syncing. Manage permissions and delete shared records in Health Connect." }
+                    Link { to:page("health"), class:"privacy-action",
+                        span { "Manage Health Connect" }
+                        Icon { name:"right" }
+                    }
+                }
+                if !cfg!(feature = "play-store") {
+                    section {
+                        h3 { "App updates" }
+                        p { "This version checks GitHub for releases when you open it. GitHub receives the network request and your IP address." }
+                    }
+                }
+            }
+            section {
+                h3 { "Backups and deletion" }
+                p { "Clear history removes your logs, measurements and check-ins. Your profile, foods and settings stay. To remove all local data, delete the app and its data. Delete any exported files separately. Contact a connected service directly to remove copies it holds." }
+                Link { to:page("data"), class:"privacy-action",
+                    span { "Backup and export" }
+                    Icon { name:"right" }
+                }
+            }
+            section {
+                h3 { "About these estimates" }
+                p { "OpenMacro is a nutrition tracker for adults. It is not a medical device. Estimates may be inaccurate. Consult a qualified health professional for medical advice." }
+                a { href: "https://github.com/SilverCrocus/OpenMacro/issues", target:"_blank", class:"privacy-action",
+                    span { "OpenMacro support" }
+                    Icon { name:"right" }
+                }
+                p { "GitHub issues are public. Leave out health information, backups and keys." }
+            }
         }
     }
 }
@@ -400,8 +480,9 @@ fn AboutApp() -> Element {
             p { "OpenMacro {crate::VERSION}" }
             {updates}
             p { class: "muted small",
-                "An independent nutrition tracker, built in the open. Not affiliated with any commercial app."
+                "An independent nutrition tracker with public source code. Estimates are for general information. Consult a qualified professional for medical advice."
             }
+            Link { to:page("privacy"), class:"privacy-action", span { "Privacy" } Icon { name:"right" } }
             a { href: "https://github.com/SilverCrocus/OpenMacro", target: "_blank", "github.com/SilverCrocus/OpenMacro" }
         }
     }
@@ -441,17 +522,12 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
     let mut outcome = use_signal(|| None::<Result<String, String>>);
     let mut pending = use_signal(|| None::<BackupFile>);
     let pending_summary = pending.read().as_ref().map(BackupFile::summary);
-    let cloud = if cfg!(target_os = "ios") {
-        "iCloud Drive"
-    } else {
-        "Google Drive"
-    };
 
     rsx! {
         if !restore_only {
             h3 { class: "section-title", "Backup" }
             p { class: "muted small",
-                "Save everything to one file: food log, weigh-ins, check-ins, your foods and recipes, favorites and settings. Keep it somewhere safe, such as {cloud}, to restore on a new phone."
+                "Save your history, foods, recipes, favorites and settings in one file. It contains private health data. Keep a copy somewhere secure before changing phones. AI and Health Connect settings stay on this device."
             }
         }
         div { class: "button-row",
@@ -501,7 +577,7 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
         if let Some(summary) = pending_summary {
             div { class: "restore-confirm",
                 p { "{summary}" }
-                p { class: "error", "Restoring replaces everything on this device with the backup. This can't be undone." }
+                p { class: "error", "This replaces your current history, foods and preferences. You can’t undo it." }
                 div { class: "button-row",
                     button { onclick: move |_| pending.set(None), "Cancel" }
                     button {
@@ -515,7 +591,7 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
                             }
                             outcome.set(Some(result.map(|_| "Backup restored.".to_string())));
                         },
-                        "Replace everything"
+                        "Replace my data"
                     }
                 }
             }

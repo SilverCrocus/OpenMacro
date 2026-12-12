@@ -252,3 +252,30 @@
   .recipe-book { width: min(100%, 238px); margin-top: 12px; }
   .recipe-hint { margin-top: 26px; padding-top: 18px; }
 }
+
+/* The service and the information it receives stay next to the consent action. */
+.ai-config-header { display: flex; align-items: center; gap: 13px; margin-bottom: 19px; }
+.ai-config-header .icon { width: 49px; height: 49px; flex: none; }
+.ai-config-header h3, .ai-permission h3 { font-size: 17px; margin: 0; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.ai-config-header p, .ai-permission p { font-size: 13px; margin: 4px 0 0; color: var(--muted); line-height: 1.48; }
+.ai-permission { border-top: 1px solid var(--border); padding: 15px 0 16px; margin-top: 12px; }
+.ai-permission h3 { font-size: 15px; }
+.ai-permission p { margin-top: 7px; }
+.ai-config-header h3, .ai-config .ai-permission h3 { color: var(--text); }
+.ai-key-label { display: flex; align-items: center; justify-content: space-between; min-height: 25px; }
+.ai-key-page { margin-block: -10px; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; font-size: 14px; color: var(--accent); }
+.ai-config .button-row button { min-height: 44px; }
+.ai-config .button-row .primary { flex: 1 1 100%; }
+.ai-config .button-row .danger { background: none; color: var(--danger); }
+.ai-config .field { min-width: 0; }
+.ai-config select { max-width: 100%; min-height: 44px; text-overflow: ellipsis; }
+
+.privacy-intro { display: flex; align-items: center; gap: 14px; border-radius: var(--radius); padding: 20px 16px; background: var(--surface); }
+.privacy-intro .icon { width: 56px; height: 56px; flex: none; }
+.privacy-page h2, .privacy-page h3 { margin: 0; font-size: 18px; letter-spacing: -.035em; color: var(--text); }
+.privacy-page p { font-size: 14px; color: var(--muted); line-height: 1.53; margin: 7px 0 0; }
+.privacy-page section { padding: 19px 2px; }
+.privacy-page section + section { border-top: 1px solid var(--border); }
+.privacy-action { display: flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent); font-weight: 600; text-decoration: none; font-size: 14px; }
+.privacy-action span { flex: 1; }
+.privacy-action .icon { width: 16px; height: 16px; }

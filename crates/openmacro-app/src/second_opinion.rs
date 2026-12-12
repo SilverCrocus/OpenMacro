@@ -102,7 +102,7 @@ pub fn ask(
     note: String,
 ) {
     let mut id = Utc::now().timestamp_millis();
-    while JOBS.peek().iter().any(|j| j.id == id) {
+    while SENDING.peek().contains(&id) || JOBS.peek().iter().any(|j| j.id == id) {
         id += 1;
     }
     JOBS.write().push(Job {
@@ -159,6 +159,7 @@ fn arrived(state: AppState, id: i64, result: Result<Estimate, ai::Failed>) {
         // The key was refused or the account is out of credit: asking
         // again won't help.
         Err(ai::Failed { refused: true, .. }) => {
+            crate::components::clear_ai_drafts();
             JOBS.write().clear();
             if let Target::Plate { plate, asked } = job.target {
                 crate::components::ai_log::second_failed(plate, asked);
@@ -292,13 +293,23 @@ fn update_logged(state: AppState, job: &Job, entries: &[LogEntry], estimate: Est
     crate::health::sync(state);
 }
 
+/// An old photo must not go to a new service, survive a restore or
+/// replace an entry after the user disconnects.
+pub(crate) fn clear(state: AppState) {
+    crate::components::clear_ai_drafts();
+    JOBS.write().clear();
+    save(state);
+}
+
 /// Sends the saved second opinions for logged meals again, and drops the
 /// ones too old, out of tries, or for a setting that's been turned off.
 fn resume(state: AppState) {
-    let on = ai::second_choice().is_some();
+    let choice = ai::second_choice();
     let now = now();
-    JOBS.write()
-        .retain(|j| !matches!(j.target, Target::Logged(_)) || (on && worth_sending(j, now)));
+    JOBS.write().retain(|j| {
+        !matches!(j.target, Target::Logged(_))
+            || (choice.as_ref() == Some(&j.choice()) && worth_sending(j, now))
+    });
     save(state);
     let ids: Vec<i64> = JOBS
         .peek()
