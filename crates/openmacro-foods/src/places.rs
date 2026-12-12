@@ -111,16 +111,21 @@ impl PlacesDb {
         }
     }
 
-    /// Suburbs whose name starts with `query` (any case), the busiest first.
+    /// Prefix search by name or postcode, busiest first. Dedupe before
+    /// applying the display limit, including for older bundled databases.
     pub fn suburbs(&self, query: &str, limit: usize) -> Result<Vec<Suburb>> {
         let query = query.trim();
-        if query.is_empty() {
+        if query.is_empty() || limit == 0 {
             return Ok(Vec::new());
         }
-        let mut stmt = self.conn.prepare_cached(
+        let sql = if query.bytes().all(|c| c.is_ascii_digit()) {
             "SELECT name, state, postcode, lat, lon FROM suburb
-             WHERE name LIKE ?1 ESCAPE '\\' ORDER BY places DESC LIMIT ?2",
-        )?;
+             WHERE postcode LIKE ?1 ESCAPE '\\' ORDER BY places DESC, name, state, postcode"
+        } else {
+            "SELECT name, state, postcode, lat, lon FROM suburb
+             WHERE name LIKE ?1 ESCAPE '\\' ORDER BY places DESC, name, state, postcode"
+        };
+        let mut stmt = self.conn.prepare_cached(sql)?;
         let pattern = format!(
             "{}%",
             query
@@ -128,17 +133,59 @@ impl PlacesDb {
                 .replace('%', "\\%")
                 .replace('_', "\\_")
         );
-        stmt.query_map(params![pattern, limit as i64], |r| {
-            Ok(Suburb {
-                name: r.get(0)?,
-                state: r.get(1)?,
-                postcode: r.get(2)?,
-                lat: r.get(3)?,
-                lon: r.get(4)?,
-            })
-        })?
-        .collect()
+        let mut rows = stmt.query([pattern])?;
+        let mut results = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        while let Some(row) = rows.next()? {
+            let address: String = row.get(0)?;
+            let state: Option<String> = row.get(1)?;
+            let postcode: Option<String> = row.get(2)?;
+            let name = suburb_name(&address, state.as_deref());
+            let key = (
+                name.to_lowercase(),
+                state.as_deref().map(str::to_uppercase),
+                postcode.clone(),
+            );
+            if !name.is_empty() && seen.insert(key) {
+                results.push(Suburb {
+                    name,
+                    state,
+                    postcode,
+                    lat: row.get(3)?,
+                    lon: row.get(4)?,
+                });
+                if results.len() == limit {
+                    break;
+                }
+            }
+        }
+        Ok(results)
     }
+}
+
+/// Remove a repeated state or country at the end of an address, keeping
+/// distinct names such as "Melbourne CBD" and "Melbourne Airport".
+fn suburb_name(address: &str, state: Option<&str>) -> String {
+    let mut parts: Vec<_> = address
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    if parts.len() > 1
+        && parts
+            .last()
+            .is_some_and(|s| s.eq_ignore_ascii_case("Australia"))
+    {
+        parts.pop();
+    }
+    if parts.len() > 1
+        && parts
+            .last()
+            .is_some_and(|s| state.is_some_and(|v| s.eq_ignore_ascii_case(v)))
+    {
+        parts.pop();
+    }
+    parts.join(", ")
 }
 
 fn place(r: &Row) -> Result<Place> {
@@ -309,6 +356,53 @@ mod tests {
         assert!(found[0].place.id > 0);
         assert!((found[0].metres - 1_112.0).abs() < 20.0);
         assert_eq!(db.within(-37.80, 144.96, 2_000.0).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn variants_do_not_hide_distinct_locations_or_change_the_busiest_centre() {
+        let db = db(&[]);
+        db.conn
+            .execute_batch(
+                "INSERT INTO suburb VALUES
+             ('Richmond','VIC','3121',-37.819,145.000,81),
+             ('RICHMOND','VIC','3121',-37.825,144.994,4),
+             ('Richmond, VIC, Australia','VIC','3121',-37.84,145.1,3),
+             ('Richmond','NSW','2753',-33.598,150.753,2),
+             ('Richmond Hill','NSW','2480',-28.787,153.342,1),
+             ('Richmond','VIC','3000',-37.8,145.1,1)",
+            )
+            .unwrap();
+        let found = db.suburbs(" rich ", 2).unwrap();
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].label(), "Richmond VIC 3121");
+        assert_eq!(found[0].lat, -37.819);
+        assert_eq!(found[1].label(), "Richmond NSW 2753");
+        assert_eq!(db.suburbs("Rich", 6).unwrap().len(), 4);
+        assert_eq!(db.suburbs("3121", 6).unwrap().len(), 1);
+        assert!(db.suburbs("Rich", 0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn postcode_keeps_leading_zeroes_and_distinct_suburbs() {
+        let db = db(&[]);
+        db.conn
+            .execute_batch(
+                "INSERT INTO suburb VALUES
+             ('Darwin City,','NT','0800',-12.46,130.84,5),
+             ('Darwin Waterfront','NT','0800',-12.47,130.85,1)",
+            )
+            .unwrap();
+        let found = db.suburbs(" 080 ", 6).unwrap();
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].label(), "Darwin City NT 0800");
+        assert_eq!(found[1].name, "Darwin Waterfront");
+        assert!(db.suburbs("08%", 6).unwrap().is_empty());
+        assert!(db.suburbs("D_r", 6).unwrap().is_empty());
+        assert_eq!(
+            suburb_name("Melbourne,Beaumaris", Some("VIC")),
+            "Melbourne, Beaumaris"
+        );
+        assert_eq!(suburb_name("Melbourne CBD", Some("VIC")), "Melbourne CBD");
     }
 
     #[test]

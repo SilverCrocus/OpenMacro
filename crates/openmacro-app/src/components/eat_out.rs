@@ -458,6 +458,7 @@ fn ChooseOrigin() -> Element {
     let mut busy = use_signal(|| false);
     let mut problem = use_signal(|| None::<&'static str>);
     let mut query = use_signal(String::new);
+    let mut search = use_signal(|| None::<std::rc::Rc<MountedData>>);
     let sample = matches!(db.read().as_ref(), Some(None));
     let found = {
         let guard = db.read();
@@ -525,17 +526,37 @@ fn ChooseOrigin() -> Element {
         if let Some(problem) = problem() {
             p { class: "muted small", "{problem}" }
         }
-        label { class: "field near-suburb",
-            span { "Or choose a suburb" }
-            input {
-                r#type: "search",
-                placeholder: "Suburb",
-                value: query(),
-                oninput: move |e| query.set(e.value()),
+        div { class: "field near-suburb",
+            label { r#for: "area-input", "Or search by suburb or postcode" }
+            div { class: "area-field",
+                input {
+                    id: "area-input",
+                    r#type: "search",
+                    placeholder: "Melbourne or 3000",
+                    "autocorrect": "off",
+                    "spellcheck": "false",
+                    value: query(),
+                    onmounted: move |e| search.set(Some(e.data())),
+                    oninput: move |e| query.set(e.value()),
+                }
+                if !query.read().is_empty() {
+                    button {
+                        class: "icon-btn area-clear",
+                        aria_label: "Clear area search",
+                        onmousedown: move |e| e.prevent_default(),
+                        onclick: move |_| {
+                            query.set(String::new());
+                            if let Some(input) = search.peek().clone() {
+                                spawn(async move { let _ = input.set_focus(true).await; });
+                            }
+                        },
+                        Icon { name: "close" }
+                    }
+                }
             }
         }
         if found.is_empty() && !query.read().trim().is_empty() {
-            p { class: "muted small", "No matching suburb. Try another name." }
+            p { class: "muted small", "No matching area. Try a nearby suburb or postcode." }
         }
         ul { class: "results",
             for suburb in found {
