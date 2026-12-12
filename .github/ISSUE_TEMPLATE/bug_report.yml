@@ -6,7 +6,7 @@ body:
     id: what
     attributes:
       label: What happened?
-      description: What you did, what you expected, and what happened instead. Screenshots help a lot.
+      description: What you did, what you expected, and what happened instead. Use example data. Omit personal details, health records, location, backups and keys.
     validations:
       required: true
   - type: textarea
@@ -21,11 +21,11 @@ body:
     attributes:
       label: OpenMacro version
       description: Shown in More > About.
-      placeholder: "0.5.1"
+      placeholder: "0.12.0"
     validations:
       required: true
   - type: input
     id: device
     attributes:
-      label: Phone and Android version
-      placeholder: "Pixel 8, Android 16"
+      label: Device, OS and installation source
+      placeholder: "Pixel 8, Android 16, GitHub APK"

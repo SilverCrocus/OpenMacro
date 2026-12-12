@@ -1,6 +1,6 @@
 # OpenMacro roadmap
 
-Status of the features in [FEATURES.md](FEATURES.md), in the order we plan to build them.
+[0.12.0](releases/0.12.0.md) is the free Android update distributed through GitHub. The [user guide](FEATURES.md) covers the current features. Plans below can change.
 
 **Legend:** ✅ done · 🚧 in progress · ⏭ next · 🕓 later
 
@@ -9,7 +9,7 @@ Status of the features in [FEATURES.md](FEATURES.md), in the order we plan to bu
 | Feature | Notes |
 |---|---|
 | ✅ Core maths | Trend weight, adaptive expenditure (Kalman-style), BMR, goal targets, calorie shifting, macro splits |
-| ✅ App shell | Open Spoon branding, Midnight Mint, the daily dial and weekly grid in the Android, iPhone and web builds |
+| ✅ App shell | Open Spoon, Midnight Mint, custom illustrations, the daily dial, weekly grid and weigh-in ruler |
 | ✅ First launch | Skip, restore a backup on mobile or preview a plan before committing to it |
 | ✅ [Weekly review](FEATURES.md#reviewing-progress) | Compare matched weekdays and open daily logs. Explore values and dates on the trend charts. |
 | ✅ Interaction feedback | Undo for common log actions, optional haptics and reduced motion |
@@ -17,7 +17,9 @@ Status of the features in [FEATURES.md](FEATURES.md), in the order we plan to bu
 | ✅ Logging sheet | Search, food detail with number pad (fractions, unit chips), quick add, plate |
 | ✅ On-device storage | SQLite: food log, weigh-ins, day status, profile, goal, program |
 | ✅ Food database | Search USDA, AFCD (Australia) and Open Food Facts by region. Coverage depends on the [packaged catalogue](FOOD_DATA.md). |
-| ✅ Releases and in-app updates | Signed APKs built by GitHub Actions on version tags. Only the GitHub APK checks for GitHub releases and offers an Android installer update. |
+| ✅ Android updates | Signed release APKs for arm64 and x86_64. The workflow checks both catalogues, architecture, release flags, updater and signing certificate. |
+| ✅ Older Android devices | WebView update guidance, Android 8–10 startup fixes and a document picker on Android 8 and 9. |
+| ✅ [Near me](EAT_OUT_NEAR_ME.md) | Search Australian suburbs and postcodes, rank a portion by the remaining day, compare meals, explore the map or review a menu photo with optional AI. |
 | ✅ Custom foods | Library tab and a new-food form (per serving / 100 g / 100 ml, Australian or US label, kJ or kcal, salt or sodium); shown first in search and barcode lookups |
 | ✅ Recent foods | Log a recent portion or [repeat a meal](FEATURES.md#repeat-a-meal-or-portion) from Search. Review portions before saving or Undo afterwards. |
 | ✅ Favorites | Star foods on their detail page. Search includes a Favorites tab and prioritises matching favourites. |
@@ -43,26 +45,27 @@ Status of the features in [FEATURES.md](FEATURES.md), in the order we plan to bu
 | ✅ Android Back | Closes the open detail, form or sheet, then returns to the Dashboard, then leaves the app |
 | ✅ Body measurements | Body fat and 13 circumferences, a chart per measurement, waist-to-height and waist-to-hip ratios |
 | ✅ Water | Dashboard tile with +250/+500 ml and a daily goal |
-| ✅ AI logging | The logging sheet's AI tab: take or choose a photo, or describe the meal. The model's foods and weights go on the plate to check before logging, and a correction in your own words ("it was a peanut curry") makes it look again. The meal logs as one named row that expands to its foods. Bring your own key for Google Gemini (default model Gemini 3.1 Flash Lite, chosen by [comparison](AI_PHOTO_EVAL.md)), OpenRouter, OpenAI, Anthropic, or any OpenAI-compatible service (Groq, Mistral, Ollama…). The key stays on the phone, out of backups. An optional second opinion from a slower, more accurate model on the same service replaces the first answer when it arrives, even after logging, unless the meal was changed |
+| ✅ AI logging | [Choose a provider](../README.md#ai-logging), approve the destination and review estimated portions from a description or photo. Correct items or request another estimate from the same service. Keys stay out of backups. |
 | ✅ Health Connect | More > Health Connect. Reads weight and body fat other apps saved (a smart scale's, say) as weigh-ins and measurements; writes the food log (calories and nutrients), water, weigh-ins and body fat. Syncs the last 30 days when the app opens, comes back on screen or its data changes, rewriting only days that changed |
 
 ## Next
 
 | # | Feature | Plan |
 |---|---|---|
-| 1 | ⏭ **Steps** | Read steps from Health Connect and show them on the dashboard. |
-| 2 | ⏭ **Background sync** | Sync with Health Connect while OpenMacro is closed (needs WorkManager and the background read permission). |
-| 3 | 🚧 [Eat out near me](EAT_OUT_NEAR_ME.md) | Search a suburb or postcode, rank nearby meals by fit, compare portions and open a map. Check *Snap the menu* on real menu photos and independent restaurants. |
-| 4 | 🚧 [Mobile store releases](RELEASE.md) | Test the unsigned iPhone and Play builds, confirm publishing rights, review privacy and listing details, then sign and test through the stores. |
+| 1 | 🚧 Device checks | Test upgrades, diary recovery, camera, accessibility, Health Connect and location permissions on physical devices. Record any issues by version. |
+| 2 | 🚧 [Near me](EAT_OUT_NEAR_ME.md) coverage | Test menu scans with independent venues and real menu photos. Review Australian hours, portions and coverage. |
+| 3 | ⏭ Health Connect | Evaluate step imports and background sync, including consent, battery use and revocation. |
+| 4 | ⏭ [Mobile stores](RELEASE.md) | Paused pending publisher setup. Check rights and privacy, then sign and test the free build through TestFlight and Play internal testing before a public rollout. |
 
 ## Later
 
 | Feature | Notes |
 |---|---|
 | 🕓 [Supporter](SUPPORTER.md) | A one-time unlock for extra colours. The web and debug builds include a preview. Assess hosted AI separately after measuring costs and accuracy. |
-| 🕓 Nutrition label scan | Photograph a label to fill in a custom food. Needs an AI vision model (see below). |
-| 🕓 AI logging V2 | Offer each AI item's matching database food, with its vitamins and minerals, when it is clearly the same food (the matcher now finds the same food, or none, without costing accuracy; see the [comparison](AI_PHOTO_EVAL.md#matching-foods-to-the-database)); remember corrections |
+| 🕓 Nutrition label scan | Use a label photo to draft a custom food for review. |
+| 🕓 AI logging improvements | Evaluate [matching estimates to database foods](AI_PHOTO_EVAL.md#matching-foods-to-the-database) and remembering corrections. |
 | 🕓 More recipe features | Import from a link (schema.org Recipe), split a logged recipe into ingredients, recipes inside recipes |
 | 🕓 Weight trend V2 | Kalman smoother with a noise band; calibrated expenditure uncertainty band |
-| 🕓 Body metrics and progress photos | Measurements, front/side/back photos with comparison |
+| 🕓 Progress photos | Consider optional photos alongside existing body measurements, with private storage and deletion controls. |
+| 🕓 Diary and connections | Explore notes, recipe sharing, additional imports, Apple Health and widgets. |
 | 🕓 F-Droid | Investigate distribution and updates. |

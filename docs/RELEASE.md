@@ -1,10 +1,10 @@
 # Mobile launch checklist
 
-The [GitHub APK](DEVELOPMENT.md#releasing), Google Play bundle and iPhone app have different release paths. Keep the existing APK workflow independent. A local preflight checks packaging. The publisher still controls signing, store access, validation and release.
+**0.12.0 is a [GitHub Android release](releases/0.12.0.md).** [GitHub APK publishing](DEVELOPMENT.md#releasing) is independent of both stores. Store submission, TestFlight, Play internal testing and purchases are on hold. A local preflight only checks packaging.
 
 ## Decisions before a store build
 
-- [ ] Complete organisation enrolment, confirm publisher and support details, check name availability and reserve the identifiers. Confirm the proposed `dev.openmacro.app` identity and build numbers against both store accounts.
+- [ ] Confirm the publisher, account type, public name and support details. See [Apple enrolment](APP_STORE.md#from-enrollment-to-testflight), [Play account types](https://support.google.com/googleplay/android-developer/answer/13634885?hl=en) and [verification requirements](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en). Check name availability and the proposed `dev.openmacro.app` identifier and build numbers in both consoles.
 - [ ] Decide whether Play installs should update existing GitHub installs. Confirm the package ID and signing certificate strategy **before** enrolling in [Play App Signing](https://developer.android.com/studio/publish/app-signing). Preserve existing signing material. Validate update and backup recovery on a spare device. Keep keys and passwords out of Git.
 - [ ] Review contributor permissions for a commercial build. The repository uses [PolyForm Noncommercial](../LICENSE). Confirm which contributions and assets the publisher owns or has commercial permission to distribute. Check [food database](FOOD_DATA.md), restaurant menu, map, places, typeface and icon terms and attributions. Record how recipients can obtain any required database distributions.
 - [ ] Regenerate or verify both local datasets for release. Record hashes, build dates, versions, origins, attribution and completeness for the exact files in each package. Test address, menu, time and barcode coverage. Check translations and limits on health or accuracy claims.

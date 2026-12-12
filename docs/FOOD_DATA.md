@@ -111,7 +111,24 @@ cp data/places.db crates/openmacro-app/assets/places.db
 - **Duplicates:** USDA foods with the same name keep the first dataset imported, in the order FNDDS, then Foundation, then SR Legacy.
 - **Plausibility filter:** a food must have energy, protein, fat and carbs; no negative values; at most 950 kcal per 100 g; and protein + fat + carbs at most 110 g per 100 g.
 
-## Current build (October 2026)
+## Inspect a released catalogue
+
+The signed [Android APK](https://github.com/SilverCrocus/OpenMacro/releases/latest) is a ZIP archive. Each 0.12.0 APK includes the SQLite files used for local search. The filenames contain a build hash. The two architectures for the same release use the same data. Download one APK, [check the signature and file hash](../SECURITY.md#verify-an-android-download), and extract the files into a new directory.
+
+```bash
+apk=/path/to/openmacro-0.12.0-arm64-v8a.apk
+out=$(mktemp -d)
+unzip -p "$apk" 'assets/foods-*.db' > "$out/foods.db"
+unzip -p "$apk" 'assets/places-*.db' > "$out/places.db"
+sqlite3 -readonly "$out/foods.db" 'SELECT * FROM meta; SELECT count(*) FROM food;'
+sqlite3 -readonly "$out/places.db" 'SELECT * FROM meta; SELECT count(*) FROM place; SELECT count(*) FROM suburb;'
+```
+
+These files contain catalogue data only. The app creates the private diary separately. The [release workflow](../.github/workflows/release.yml) rebuilds both catalogues. Dates and counts can change with each source snapshot. The [GitHub preflight](DEVELOPMENT.md#android) compares packaged bytes to the build inputs and checks the search index, menu links and embedded credits.
+
+## Historical example from October 2026
+
+These figures describe an earlier import. Use the commands above for the contents of a particular release.
 
 | Source | Foods |
 |---|---|

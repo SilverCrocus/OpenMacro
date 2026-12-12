@@ -1,6 +1,6 @@
 # Optional support for OpenMacro
 
-Keep tracking useful without paying. Give someone who already likes the app a way to support it once. Keep running costs for any future hosted AI service separate.
+**Proposal only.** [OpenMacro 0.12.0](releases/0.12.0.md) keeps tracking free and lets people connect their own provider. There are no paid products. Consider an optional one-time purchase of extra colours after the free app is ready for store testing. Cost and evaluate any hosted AI service separately.
 
 ## What you can try now
 

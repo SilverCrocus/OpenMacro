@@ -11,7 +11,7 @@ For store distribution, start with the [mobile launch checklist](RELEASE.md) and
 | [`openmacro-core`](../crates/openmacro-core) | The maths and models, with no I/O. Covers 55 nutrients, foods and servings, recipes, BMR equations, trend weight, adaptive expenditure (a Kalman-style estimator with an uncertainty band), goal-driven targets, weekly calorie shifting, macro splits, check-ins, micronutrient reference targets and body measurements. |
 | [`openmacro-store`](../crates/openmacro-store) | SQLite storage on the device, with schema migrations and whole-database snapshots for backups. |
 | [`openmacro-foods`](../crates/openmacro-foods) | Full-text search over foods from USDA, the Australian AFCD and Open Food Facts. See [FOOD_DATA.md](FOOD_DATA.md). |
-| [`openmacro-ai`](../crates/openmacro-ai) | AI logging: builds each provider's request, reads its reply, and matches foods to the database. Also holds the `food-photo-eval` tool ([AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md)). |
+| [`openmacro-ai`](../crates/openmacro-ai) | AI logging: builds each provider's request, reads its reply and provides a separate experimental matcher for evaluation. Also holds the `food-photo-eval` tool ([AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md)). |
 | [`openmacro-app`](../crates/openmacro-app) | The [Dioxus](https://dioxuslabs.com) app: Android, iOS and a web preview. |
 
 Design notes: [ARCHITECTURE.md](ARCHITECTURE.md), [ALGORITHMS.md](ALGORITHMS.md) and [FEATURES.md](FEATURES.md).
@@ -21,15 +21,16 @@ Design notes: [ARCHITECTURE.md](ARCHITECTURE.md), [ALGORITHMS.md](ALGORITHMS.md)
 You need Rust (stable) and the Dioxus CLI 0.7 (`dx`). Install it with `cargo install dioxus-cli --version 0.7.10`, or download a prebuilt binary from the Dioxus releases page.
 
 ```bash
-cargo test
-cargo clippy --all-targets -- -D warnings
 cargo fmt --all --check
+python3 -m unittest discover -s scripts
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
 dx serve --package openmacro-app --platform web
 ```
 
 The web preview runs in your browser and keeps data in memory only. Tap **Explore with demo data** at first launch or **More → Backup and export → Replace with demo data** for a filled-in account. Reload for another clean setup. Native builds keep the user's history separate and offer backup restore.
 
-CI runs the same checks, plus checks of the web (wasm) and iOS builds:
+Use Python 3 with SQLite FTS5 for the package tests. CI also checks the web target and, on a Mac, the iOS build.
 
 ```bash
 cargo check -p openmacro-app --target wasm32-unknown-unknown
@@ -44,19 +45,26 @@ Android 8 and later need an enabled, updated Android System WebView or Chrome. T
 
 The [Android dependency patch](../vendor/README.md#android) pairs Tao and Wry. Android 8 cannot load [RELR relocations](https://android.googlesource.com/platform/bionic/%2B/refs/heads/main/android-changes-for-ndk-developers.md). Both distribution paths check the packaged libraries for compatible relocations and 16 KB alignment.
 
-Set `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME` (JDK 17+). The build needs Android SDK platform 35, which the Health Connect library compiles against:
+Use JDK 21 and set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_NDK_HOME`. A tested setup uses Dioxus CLI 0.7.10 and NDK 29. Install Android command-line tools, platform-tools and the platform Health Connect compiles against. Build [foods.db](FOOD_DATA.md) first. Put both SQLite files in `crates/openmacro-app/assets/` to test the release path.
 
 ```bash
-sdkmanager "platforms;android-35"
-```
-
-Then build:
-
-```bash
+sdkmanager "platforms;android-35" "build-tools;36.0.0" "platform-tools" "ndk;29.0.14206865"
+rustup target add aarch64-linux-android x86_64-linux-android
 scripts/android-apk.sh aarch64-linux-android
 ```
 
-It builds with `dx` in release mode with the bundled food database, so build `foods.db` first (see [FOOD_DATA.md](FOOD_DATA.md)). It then swaps in the OpenMacro launcher icon and sets the version code, neither of which `dx` can set itself, and prints the APK's path. Install the APK with `adb install -r <apk>`. Use `x86_64-linux-android` for the emulator.
+The default command compiles Rust with optimisations and packages a debug APK for local testing. It prints the path at the end. Use `adb install -r` with that file on a test device. Substitute `x86_64-linux-android` for a 64-bit Intel emulator. Use a separate emulator or device for the official GitHub build because its signing identity differs.
+
+To build and verify an **unsigned production APK** with the GitHub updater, run the following commands sequentially. Both targets reuse the same generated Gradle project. A release requires both database inputs.
+
+```bash
+scripts/android-apk.sh --release aarch64-linux-android target/unsigned-arm64-v8a.apk
+python3 scripts/github_apk.py target/unsigned-arm64-v8a.apk arm64-v8a
+scripts/android-apk.sh --release x86_64-linux-android target/unsigned-x86_64.apk
+python3 scripts/github_apk.py target/unsigned-x86_64.apk x86_64
+```
+
+The release variant applies the launcher artwork, version code, JNI keep rules and loopback network policy. The preflight reads the manifest with `apkanalyzer` and checks the release flags, CPU and native libraries, updater, absence of the development palette preview and [packaged catalogues](FOOD_DATA.md#inspect-a-released-catalogue).
 
 - **Manifest and activity:** `crates/openmacro-app/android/` holds the Android manifest and `MainActivity.kt`, which replace the ones `dx` generates. `MainActivity.kt` has the Health Connect bridge and the app's HTTP bridge for AI logging.
 - **Icon**. Edit the Open Spoon artwork in `crates/openmacro-app/assets/open-spoon.svg`, then run `python3 scripts/make-android-icons.py` with Pillow and resvg-py installed. It writes the Android launcher icons, including the themed-icon layer for Android 13+, the iOS icon, the app's favicon, and the rounded icon in `docs/images/` and `promo/tour/assets/`. `docs/images/social-preview.png` has the icon in it too and is updated by hand.
@@ -130,17 +138,24 @@ xcrun simctl launch booted dev.openmacro.app
 
 ## Releasing
 
-1. Bump `version` in `crates/openmacro-app/Cargo.toml` and commit.
-   - The Android version code follows from it: major × 10,000 + minor × 100 + patch, so 0.8.0 is 800 (`scripts/version-code.sh`).
-   - Keep minor and patch under 100, so each release's code is higher than the last. Android won't install an update with a lower code, and the Play Store needs a higher one every time.
-   - Releases up to 0.8.0 all had code 1. The iPhone script defaults to the same numeric build code. Set `OPENMACRO_BUILD_NUMBER` for subsequent uploads of the same marketing version.
-2. Tag with release notes and push:
+This workflow publishes **Android APKs on GitHub**. [Store publishing](RELEASE.md) is separate.
 
-   ```bash
-   git tag -a v0.6.0 -m "What changed in this release"
-   git push origin v0.6.0
-   ```
+1. Update `crates/openmacro-app/Cargo.toml` and `Cargo.lock`, the README, feature guide and release notes. Run the tests and both GitHub preflights above. Check an upgrade from the last published build with a sample diary and a separate test signing identity.
+2. Check the numeric version with `scripts/version-code.sh`. The formula is major × 10,000 + minor × 100 + patch. Minor and patch must each be under 100. Version 0.12.0 is build 1200. The iPhone script uses the same default. Set `OPENMACRO_BUILD_NUMBER` for subsequent store uploads of the same marketing version.
+3. Merge the reviewed changes. Confirm the tested commit matches the intended release tree and CI is green. Prepare concise notes in a file outside the checkout. The update card shows the first few lines as plain text. The workflow appends installation links and source credits.
+4. From that clean merged checkout, verify the commit, version and notes before pushing the single annotated tag. Pushing it starts public distribution.
 
-3. The [release workflow](../.github/workflows/release.yml) builds the food database, builds and signs the arm64 and x86_64 APKs, and publishes a GitHub Release. Installed apps find the release on their next launch and offer the update.
+```bash
+git fetch origin main --tags
+commit=$(git rev-parse origin/main)
+version=$(git show "$commit:crates/openmacro-app/Cargo.toml" | sed -n 's/^version = "\(.*\)"$/\1/p' | head -1)
+scripts/version-code.sh "$version"
+git show -s --oneline "$commit"
+git tag -a "v$version" --cleanup=verbatim -F /path/to/release-notes.md "$commit"
+git tag --list --format='%(contents)' "v$version"
+git push origin "refs/tags/v$version"
+```
 
-Releases are signed with the project's release key, which is stored in the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Every update must be signed with the same key.
+5. Follow the [Release workflow](../.github/workflows/release.yml). It checks the tag and notes, builds the food and places catalogues, packages both architectures, verifies them, signs with the existing Android key and checks its certificate. It publishes both APKs and `SHA256SUMS`. Keep the signing material in the existing repository secrets.
+6. Check the latest public release, download both assets, [verify each checksum and signer](../SECURITY.md#verify-an-android-download), then install over the previous official APK on a test device. Compare exported records, confirm the displayed version and check for updates again. Keep personal diaries and signing material out of build logs and issues.
+7. For a transient failure, rerun the job against the same tag. For a code fix, use a new version and tag. Never move a published tag or silently substitute a package.
