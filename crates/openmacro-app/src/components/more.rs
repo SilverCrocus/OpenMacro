@@ -619,6 +619,25 @@ fn DisplaySettings() -> Element {
                     }
                 }
             }
+            div { class: "choice feedback-choice",
+                span { class: "choice-label", "Reduce motion" }
+                button { class: "preference-toggle", role: "switch", aria_label:"Reduce motion",
+                    aria_checked: "{prefs.reduce_motion}",
+                    onclick: move |_| PREFS.write().reduce_motion = !prefs.reduce_motion,
+                }
+            }
+            if cfg!(any(target_os = "android",target_os = "ios")) {
+                div { class: "choice feedback-choice",
+                    span { class: "choice-label", "Haptic feedback" }
+                    button { class: "preference-toggle", role: "switch", aria_label:"Haptic feedback",
+                        aria_checked: "{prefs.haptics}",
+                        onclick: move |_| {
+                            PREFS.write().haptics = !prefs.haptics;
+                            if !prefs.haptics { crate::feedback::Feedback::Selection.play(); }
+                        },
+                    }
+                }
+            }
             div { class: "choice",
                 span { class: "choice-label", "Default food entry tab" }
                 // Six tabs don't fit one row on a phone: two rows of three.

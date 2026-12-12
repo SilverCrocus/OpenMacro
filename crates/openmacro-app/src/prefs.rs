@@ -98,6 +98,10 @@ pub enum Setup {
 pub struct Prefs {
     #[cfg_attr(not(target_arch = "wasm32"), serde(default))]
     pub setup: Setup,
+    /// Touch feedback on devices that support it.
+    pub haptics: bool,
+    /// Disable non-essential motion even when the OS permits it.
+    pub reduce_motion: bool,
     pub theme: Theme,
     pub clock_24h: bool,
     pub default_food_tab: FoodEntryTab,
@@ -115,6 +119,8 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             setup: Setup::Pending,
+            haptics: true,
+            reduce_motion: false,
             theme: Theme::default(),
             clock_24h: false,
             default_food_tab: FoodEntryTab::default(),
@@ -231,6 +237,8 @@ mod tests {
     fn older_preferences_keep_their_settings_and_open_search() {
         let prefs: Prefs = serde_json::from_str(r#"{"theme":"Light","clock_24h":true}"#).unwrap();
         assert_eq!(prefs.setup, Setup::Finished);
+        assert!(prefs.haptics);
+        assert!(!prefs.reduce_motion);
         assert_eq!(prefs.theme, Theme::Light);
         assert!(prefs.clock_24h);
         assert_eq!(prefs.default_food_tab, FoodEntryTab::Search);

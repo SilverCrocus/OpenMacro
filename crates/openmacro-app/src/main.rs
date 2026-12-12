@@ -10,6 +10,7 @@ mod cuisine_tips;
 mod custom_food;
 mod eat_out;
 mod export;
+mod feedback;
 mod food_icon;
 mod food_search;
 mod foods;
@@ -44,6 +45,7 @@ const FAST_LOG_CSS: Asset = asset!("/assets/fast-log.css");
 const NEAR_COMPARE_CSS: Asset = asset!("/assets/near-compare.css");
 const PROGRESS_CSS: Asset = asset!("/assets/progress.css");
 const START_CSS: Asset = asset!("/assets/start.css");
+const FEEDBACK_CSS: Asset = asset!("/assets/feedback.css");
 const ICONS_CSS: Asset = asset!("/assets/icons.css");
 const ICON: Asset = asset!("/assets/icon-192.png");
 const INTER: Asset = asset!("/assets/fonts/inter-variable.woff2");
@@ -84,7 +86,7 @@ fn first_paint() -> dioxus::mobile::Config {
     };
     dioxus::mobile::Config::new()
         .with_custom_head(format!(
-            r#"<style>{}</style><link rel="stylesheet" href="{MAIN_CSS}"><link rel="stylesheet" href="{DASHBOARD_CSS}"><link rel="stylesheet" href="{DIARY_CSS}"><link rel="stylesheet" href="{EAT_OUT_CSS}"><link rel="stylesheet" href="{NEAR_COMPARE_CSS}"><link rel="stylesheet" href="{FAST_LOG_CSS}"><link rel="stylesheet" href="{PROGRESS_CSS}"><link rel="stylesheet" href="{START_CSS}"><link rel="stylesheet" href="{ICONS_CSS}"><script>document.documentElement.dataset.theme = "{}";</script>"#,
+            r#"<style>{}</style><link rel="stylesheet" href="{MAIN_CSS}"><link rel="stylesheet" href="{DASHBOARD_CSS}"><link rel="stylesheet" href="{DIARY_CSS}"><link rel="stylesheet" href="{EAT_OUT_CSS}"><link rel="stylesheet" href="{NEAR_COMPARE_CSS}"><link rel="stylesheet" href="{FAST_LOG_CSS}"><link rel="stylesheet" href="{PROGRESS_CSS}"><link rel="stylesheet" href="{START_CSS}"><link rel="stylesheet" href="{FEEDBACK_CSS}"><link rel="stylesheet" href="{ICONS_CSS}"><script>document.documentElement.dataset.theme = "{}";</script>"#,
             font_face(),
             theme.code()
         ))
@@ -184,6 +186,7 @@ fn App() -> Element {
             document::Stylesheet { href: FAST_LOG_CSS }
             document::Stylesheet { href: PROGRESS_CSS }
             document::Stylesheet { href: START_CSS }
+            document::Stylesheet { href: FEEDBACK_CSS }
             document::Stylesheet { href: ICONS_CSS }
         }
         document::Link { rel: "icon", href: ICON }

@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.webkit.WebView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -59,6 +61,21 @@ class MainActivity : WryActivity() {
         // the page's bar itself; main.css hides the ones inside the page.
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
+    }
+
+    // Invoked by feedback.rs over JNI. Use the foreground view and honour
+    // system touch settings without requiring a vibration permission.
+    fun openMacroFeedback(confirm: Boolean) {
+        runOnUiThread {
+            val view = webView ?: return@runOnUiThread
+            if (!view.hasWindowFocus()) return@runOnUiThread
+            val effect = when {
+                confirm && Build.VERSION.SDK_INT >= 30 -> HapticFeedbackConstants.CONFIRM
+                confirm -> HapticFeedbackConstants.VIRTUAL_KEY
+                else -> HapticFeedbackConstants.CLOCK_TICK
+            }
+            view.performHapticFeedback(effect)
+        }
     }
 
     override fun onResume() {
