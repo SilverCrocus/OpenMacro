@@ -460,6 +460,9 @@ fn Privacy() -> Element {
                 if cfg!(target_os = "ios") {
                     p { "OpenMacro asks iOS to skip your diary and exports in automatic backups. Keep your own secure copy before changing phones or deleting the app." }
                 }
+                if cfg!(target_os = "android") {
+                    p { "OpenMacro opts out of Android cloud backup. Save a private copy of your diary before changing phones or deleting the app." }
+                }
                 p { "Clear history removes your logs, measurements and check-ins. Your profile, foods and settings stay. To remove all local data, delete the app and its data. Delete any exported files separately. Contact a connected service directly to remove copies it holds." }
                 Link { to:page("data"), class:"privacy-action",
                     span { "Backup and export" }

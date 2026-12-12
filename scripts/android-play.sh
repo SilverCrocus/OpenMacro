@@ -35,8 +35,8 @@ cp -R "$gen"/app/{build.gradle.kts,proguard-rules.pro,src} "$stage/app/"
 lib="$stage/app/src/main/jniLibs/arm64-v8a/libmain.so"
 "${ndk_tools[0]}/llvm-strip" --strip-unneeded "$lib"
 cp -R "$app/android/res/." "$stage/app/src/main/res/"
-cp "$app/android/play-network.xml" "$stage/app/src/main/res/xml/network_security_config.xml"
-cat "$app/android/play.pro" >>"$stage/app/proguard-rules.pro"
+cp "$app/android/release-network.xml" "$stage/app/src/main/res/xml/network_security_config.xml"
+cat "$app/android/release.pro" >>"$stage/app/proguard-rules.pro"
 
 # The Dioxus 0.7 template targets API 34. Fail if its format changes.
 python3 - "$stage" "$code" <<'PY'
@@ -68,7 +68,6 @@ for perm in root.findall('uses-permission'):
     if perm.get(a+'name') == 'android.permission.REQUEST_INSTALL_PACKAGES':
         root.remove(perm)
 app = root.find('application')
-app.set(a+'allowBackup', 'false')
 app.set(a+'usesCleartextTraffic', 'false')
 app.set(a+'networkSecurityConfig', '@xml/network_security_config')
 app.attrib.pop(a+'extractNativeLibs', None)

@@ -54,11 +54,14 @@ class CatalogueChecks(unittest.TestCase):
             db.executescript(sql)
         copyfile(path, self.assets / f"{path.stem}-dxh123.db")
 
-    def bundle(self):
+    def bundle(self, apk=False):
         stream = BytesIO()
         with ZipFile(stream, "w", ZIP_DEFLATED) as out:
+            root = "assets/" if apk else "base/assets/"
+            if apk:
+                out.writestr("AndroidManifest.xml", b"test")
             for path in self.assets.iterdir():
-                out.write(path, "base/assets/" + path.name)
+                out.write(path, root + path.name)
             out.writestr("base/lib/arm64-v8a/libmain.so", b"other checks")
         return ZipFile(stream)
 
@@ -78,11 +81,24 @@ class CatalogueChecks(unittest.TestCase):
         self.assertEqual(before, {f: f.read_bytes() for f in self.assets.iterdir()})
 
     def reject(self, reason):
-        with self.bundle() as bundle:
-            for package in (self.package, bundle):
+        with self.bundle() as bundle, self.bundle(apk=True) as apk:
+            for package in (self.package, bundle, apk):
                 with self.subTest(package=type(package).__name__):
                     with self.assertRaisesRegex(SystemExit, reason):
                         self.inspect(package)
+
+    def test_github_apk_reads_only_root_assets(self):
+        with self.bundle(apk=True) as apk:
+            self.assertEqual(self.inspect(apk), self.inspect(self.package))
+        with self.bundle() as bundle:
+            stream = BytesIO()
+            with ZipFile(stream, "w") as out:
+                out.writestr("AndroidManifest.xml", b"test")
+                for name in bundle.namelist():
+                    out.writestr(name, bundle.read(name))
+            with ZipFile(stream) as wrong:
+                with self.assertRaisesRegex(SystemExit, "one foods database"):
+                    self.inspect(wrong)
 
     def test_missing_or_duplicate_database(self):
         (self.assets / "places-second.db").touch()

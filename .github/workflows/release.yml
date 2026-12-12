@@ -12,6 +12,8 @@ env:
   DX_VERSION: 0.7.10
   # The Overture Maps release places.db is built from; update it to refresh places.
   OVERTURE_RELEASE: 2026-11-18.0
+  # Public signing certificate of the existing GitHub APKs (both ABIs).
+  ANDROID_CERT_SHA256: "6866357359aceaae0a21c79435a4efd3e0c8bfc6ad78af099176869992765d32"
 
 jobs:
   android:
@@ -31,6 +33,13 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match openmacro-app version $version"
             exit 1
           fi
+          scripts/version-code.sh "$version"
+          # Resolve the original annotated tag before building or signing.
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
+          test "$(git rev-parse "$GITHUB_REF_NAME^{commit}")" = "$(git rev-parse HEAD)"
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: dtolnay/rust-toolchain@stable
@@ -45,8 +54,8 @@ jobs:
       - name: Install the Dioxus CLI
         run: |
           base=https://github.com/DioxusLabs/dioxus/releases/download/v$DX_VERSION
-          curl -sSLO "$base/dx-x86_64-unknown-linux-gnu.tar.gz"
-          curl -sSLO "$base/dx-x86_64-unknown-linux-gnu.sha256"
+          curl --retry 3 -fsSLO "$base/dx-x86_64-unknown-linux-gnu.tar.gz"
+          curl --retry 3 -fsSLO "$base/dx-x86_64-unknown-linux-gnu.sha256"
           grep "dx-x86_64-unknown-linux-gnu.tar.gz" dx-x86_64-unknown-linux-gnu.sha256 | sha256sum -c -
           mkdir -p "$HOME/.local/bin" && tar -xzf dx-x86_64-unknown-linux-gnu.tar.gz -C "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -57,17 +66,17 @@ jobs:
           for f in FoodData_Central_survey_food_csv_2024-10-31 \
                    FoodData_Central_foundation_food_csv_2026-04-30 \
                    FoodData_Central_sr_legacy_food_csv_2018-04; do
-            curl -sSL -A "Mozilla/5.0" -o "data/raw/usda/$f.zip" "https://fdc.nal.usda.gov/fdc-datasets/$f.zip"
+            curl --retry 3 -fsSL -A "Mozilla/5.0" -o "data/raw/usda/$f.zip" "https://fdc.nal.usda.gov/fdc-datasets/$f.zip"
             unzip -q -o "data/raw/usda/$f.zip" -d "data/raw/usda/$f"
           done
-          curl -sSL -A "Mozilla/5.0" -o "data/raw/afcd-r3/AFCD Release 3 - Nutrient profiles.xlsx" \
+          curl --retry 3 -fsSL -A "Mozilla/5.0" -o "data/raw/afcd-r3/AFCD Release 3 - Nutrient profiles.xlsx" \
             "https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Nutrient%20profiles.xlsx"
-          curl -sSL -o data/raw/off/en.openfoodfacts.org.products.csv.gz \
+          curl --retry 3 -fsSL -o data/raw/off/en.openfoodfacts.org.products.csv.gz \
             https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
 
       - name: Build the food database
         run: |
-          cargo run --release -p openmacro-foods --features import --bin build-food-db -- data/raw data/foods.db
+          cargo run --locked --release -p openmacro-foods --features import --bin build-food-db -- data/raw data/foods.db
           cp data/foods.db crates/openmacro-app/assets/foods.db
 
       # Eat out near me: Australia's places to eat, from a pinned Overture
@@ -81,13 +90,13 @@ jobs:
           # try again if the file changed while downloading.
           OSM=https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
           for attempt in 1 2 3; do
-            curl -sSfL -o data/raw/places/australia-latest.osm.pbf.md5 "$OSM.md5"
-            curl -sSfL -o data/raw/places/australia-latest.osm.pbf "$OSM"
+            curl --retry 3 -fsSL -o data/raw/places/australia-latest.osm.pbf.md5 "$OSM.md5"
+            curl --retry 3 -fsSL -o data/raw/places/australia-latest.osm.pbf "$OSM"
             (cd data/raw/places && md5sum -c australia-latest.osm.pbf.md5) && break
             [ "$attempt" = 3 ] && exit 1
           done
           python3 scripts/places/extract-osm.py data/raw/places/australia-latest.osm.pbf
-          cargo run --release -p openmacro-foods --features import --bin build-places-db -- \
+          cargo run --locked --release -p openmacro-foods --features import --bin build-places-db -- \
             data/raw/places/overture-au.csv data/places.db --release "$OVERTURE_RELEASE" \
             --osm data/raw/places/osm-au.csv
           cp data/places.db crates/openmacro-app/assets/places.db
@@ -100,8 +109,9 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           mkdir -p dist
           for pair in aarch64-linux-android:arm64-v8a x86_64-linux-android:x86_64; do
-            # Builds with dx, then swaps in the OpenMacro launcher icon.
-            scripts/android-apk.sh "${pair%%:*}" "dist/unsigned-${pair##*:}.apk"
+            abi="${pair##*:}"
+            scripts/android-apk.sh --release "${pair%%:*}" "dist/unsigned-$abi.apk"
+            python3 scripts/github_apk.py "dist/unsigned-$abi.apk" "$abi"
           done
 
       - name: Sign APKs
@@ -111,6 +121,8 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
           for abi in arm64-v8a x86_64; do
@@ -118,25 +130,30 @@ jobs:
             "$apksigner" sign --v4-signing-enabled false --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$KEY_ALIAS" \
               --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
               --out "$out" "dist/unsigned-$abi.apk"
-            "$apksigner" verify "$out"
+            certs=$("$apksigner" verify --print-certs "$out")
+            actual=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs")
+            if [ "$actual" != "$ANDROID_CERT_SHA256" ]; then
+              echo "::error::Release signer differs from the existing GitHub APKs"
+              exit 1
+            fi
             rm "dist/unsigned-$abi.apk"
           done
-          rm "$RUNNER_TEMP/release.jks"
-          (cd dist && sha256sum *.apk > SHA256SUMS)
+          (cd dist && sha256sum *.apk > SHA256SUMS && sha256sum -c SHA256SUMS)
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          # actions/checkout turns tags into lightweight ones; fetch the annotated tag for its message.
-          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
+          cp "$RUNNER_TEMP/notes.md" notes.md
           {
             echo
             echo "---"
-            echo "Install \`openmacro-$VERSION-arm64-v8a.apk\` on phones. Installed copies update themselves from here."
+            echo "For most Android phones, install [openmacro-$VERSION-arm64-v8a.apk](https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/openmacro-$VERSION-arm64-v8a.apk). Existing GitHub installs offer the update on the dashboard. Keep the current app installed."
+            echo
+            echo "See the [upgrade guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#install) and [offline data credits](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/FOOD_DATA.md)."
             echo
             echo "Food data: USDA FoodData Central (CC0), Australian Food Composition Database (FSANZ, CC BY 4.0), Open Food Facts contributors (ODbL). Places to eat: Overture Maps Foundation (CDLA-Permissive-2.0), release $OVERTURE_RELEASE, with opening hours © OpenStreetMap contributors (ODbL)."
           } >> notes.md
-          gh release create "$GITHUB_REF_NAME" --title "OpenMacro $VERSION" --notes-file notes.md dist/*
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "OpenMacro $VERSION" --notes-file notes.md \
+            "dist/openmacro-$VERSION-arm64-v8a.apk" "dist/openmacro-$VERSION-x86_64.apk" dist/SHA256SUMS

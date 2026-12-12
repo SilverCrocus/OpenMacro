@@ -1,4 +1,4 @@
-"""Verify the offline data in a store package against this checkout's inputs."""
+"""Verify the offline data in a mobile package against this checkout's inputs."""
 
 from contextlib import closing
 from hashlib import sha256
@@ -53,9 +53,13 @@ def check_places(db, meta, menus):
 
 def bundled_stream(package, name):
     if isinstance(package, ZipFile):
-        prefix = f"base/assets/{name}-"
+        # Play bundles put assets inside the base module. The APK installer
+        # reads only assets at the root, so never fall back to the other path.
+        root = "assets" if "AndroidManifest.xml" in package.namelist() else "base/assets"
+        prefix = f"{root}/{name}-"
         matches = [path for path in package.namelist()
-                   if path.startswith(prefix) and path.endswith(".db") and path.count("/") == 2]
+                   if path.startswith(prefix) and path.endswith(".db")
+                   and path.count("/") == prefix.count("/")]
         require(len(matches) == 1, f"expected one {name} database")
         return package.open(matches[0])
     matches = list((package / "assets").glob(f"{name}-*.db"))
@@ -95,7 +99,7 @@ def inspect_one(package, app, name):
 
 
 def check_catalogues(package, app=APP):
-    """Accept an iPhone app directory or an open Android App Bundle ZipFile."""
+    """Accept an iPhone app directory or an open APK or App Bundle ZipFile."""
     for name in ("foods", "places"):
         try:
             print(inspect_one(package, app, name))

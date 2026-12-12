@@ -12,24 +12,34 @@
 # installs an update with the same or a higher code, and the Play Store
 # needs it higher each time.
 #
-# Usage: scripts/android-apk.sh <rust target> [output.apk]
-# e.g.   scripts/android-apk.sh aarch64-linux-android dist/unsigned-arm64-v8a.apk
+# Usage: scripts/android-apk.sh [--release] <rust target> [output.apk]
+# e.g.   scripts/android-apk.sh --release aarch64-linux-android dist/unsigned-arm64-v8a.apk
 # Needs ANDROID_HOME and ANDROID_NDK_HOME, like dx itself. Prints the APK path.
 set -euo pipefail
 
-target="${1:?usage: scripts/android-apk.sh <rust target> [output.apk]}"
+# Keep a locally installable APK by default. Public builds use Gradle's
+# release variant and are signed separately in GitHub Actions.
+release=false
+if [ "${1:-}" = --release ]; then
+    release=true
+    shift
+fi
+target="${1:?usage: scripts/android-apk.sh [--release] <rust target> [output.apk]}"
 out="${2:-}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 project="$root/target/dx/open-macro/release/android/app"
 
 # dx reuses one Gradle project: clear the previous target's native library
 # and APK (repackaging over an old APK leaves unused space in it).
-rm -rf "$project/app/src/main/jniLibs" "$project/app/build/outputs/apk"
+rm -rf "$project/app/src/main/jniLibs" "$project/app/src/main/assets" "$project/app/build/outputs/apk"
 
 # The places database is optional: Eat out near me falls back to a sample.
 features=(--features bundled-foods)
 if [ -f "$root/crates/openmacro-app/assets/places.db" ]; then
     features+=(--features bundled-places)
+elif [ "$release" = true ]; then
+    echo "Missing places.db for the GitHub release. See docs/FOOD_DATA.md." >&2
+    exit 1
 fi
 
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/crates/openmacro-app/Cargo.toml" | head -1)"
@@ -45,9 +55,18 @@ if ! grep -q '^ *versionCode = ' "$gradle"; then
     exit 1
 fi
 sed -i.bak -E "s/^( *)versionCode = .*/\1versionCode = $version_code/" "$gradle" && rm "$gradle.bak"
-(cd "$project" && ./gradlew --quiet assembleDebug >&2)
-
-apk="$project/app/build/outputs/apk/debug/app-debug.apk"
+if [ "$release" = true ]; then
+    # Dioxus only packages assembleDebug even with Rust's --release.
+    # Reuse the JNI keep rules and loopback policy of the Play build.
+    cp "$root/crates/openmacro-app/android/release-network.xml" "$project/app/src/main/res/xml/network_security_config.xml"
+    cp "$root/crates/openmacro-app/android/release.pro" "$project/app/proguard-rules.pro"
+    # Compressing the two SQLite assets alongside R8 can exhaust the default heap.
+    (cd "$project" && ./gradlew --quiet -Dorg.gradle.jvmargs=-Xmx2g :app:assembleRelease >&2)
+    apk="$project/app/build/outputs/apk/release/app-release-unsigned.apk"
+else
+    (cd "$project" && ./gradlew --quiet :app:assembleDebug >&2)
+    apk="$project/app/build/outputs/apk/debug/app-debug.apk"
+fi
 python3 "$root/scripts/android_library.py" "$apk"
 if [ -n "$out" ]; then
     mkdir -p "$(dirname "$out")"
