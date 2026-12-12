@@ -19,6 +19,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -41,8 +42,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.CompletableFuture
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -72,6 +78,81 @@ class MainActivity : WryActivity() {
     private var webView: WebView? = null
 
     private external fun bindContext(context: Context)
+
+    // Only the UI thread touches pendingSave. Older Android has no shared
+    // Downloads collection. Request access to one destination, once.
+    private var pendingSave: CompletableFuture<Uri?>? = null
+    private val savePicker = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val request = pendingSave ?: return@registerForActivityResult
+        pendingSave = null
+        val uri = result.data?.data
+        when {
+            result.resultCode == RESULT_CANCELED -> request.complete(null)
+            result.resultCode == RESULT_OK && uri?.scheme == "content" -> request.complete(uri)
+            else -> request.completeExceptionally(IllegalStateException())
+        }
+    }
+
+    override fun onDestroy() {
+        pendingSave?.complete(null)
+        pendingSave = null
+        super.onDestroy()
+    }
+
+    // Called over JNI on a Rust worker. Keep the original JSON restorable
+    // as-is. A single ZIP avoids three consecutive prompts for CSV files.
+    fun saveDocument(names: Array<String>, data: Array<ByteArray>): Int {
+        val backup = names.size == 1
+        // Old Downloads appends a duplicate counter *after* .json, which
+        // makes a second backup hard to open after moving to another phone.
+        val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"))
+        val name = if (backup) {
+            "${names.single().removeSuffix(".json")}-$time.json"
+        } else {
+            "openmacro-csv-${LocalDate.now()}-$time.zip"
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (backup) "application/json" else "application/zip"
+            putExtra(Intent.EXTRA_TITLE, name)
+        }
+        val choice = CompletableFuture<Uri?>()
+        runOnUiThread {
+            if (isFinishing || isDestroyed || pendingSave != null) {
+                choice.completeExceptionally(IllegalStateException())
+                return@runOnUiThread
+            }
+            pendingSave = choice
+            try {
+                savePicker.launch(intent)
+            } catch (e: Exception) {
+                pendingSave = null
+                choice.completeExceptionally(e)
+            }
+        }
+        return try {
+            val uri = choice.get() ?: return 0
+            val output = contentResolver.openOutputStream(uri, "wt") ?: return -1
+            output.use { stream ->
+                if (backup) {
+                    stream.write(data.single())
+                } else {
+                    ZipOutputStream(stream.buffered()).use { zip ->
+                        names.forEachIndexed { index, file ->
+                            zip.putNextEntry(ZipEntry(file))
+                            zip.write(data[index])
+                            zip.closeEntry()
+                        }
+                    }
+                }
+            }
+            1
+        } catch (_: Exception) {
+            -1
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

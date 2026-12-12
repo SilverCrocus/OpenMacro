@@ -1349,6 +1349,8 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 
 .restore-confirm {
   margin-top: 12px; padding: 14px; border: 1px solid var(--danger); background: var(--danger-soft); border-radius: 16px;
+}
+.restore-confirm, .file-outcome {
   scroll-margin-block: calc(env(safe-area-inset-top) + 14px) calc(var(--tabbar-h) + var(--tabbar-gap) + env(safe-area-inset-bottom) + 14px);
 }
 .restore-confirm .button-row button { min-height: 44px; }

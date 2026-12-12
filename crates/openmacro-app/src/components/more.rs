@@ -508,14 +508,22 @@ fn AboutApp() -> Element {
 const PICK_BACKUP_JS: &str = "
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json,application/json';
+    if (!allowGeneric) input.accept = '.json,application/json';
     input.style.display = 'none';
     document.body.appendChild(input);
     const text = await new Promise((resolve) => {
         input.addEventListener('change', async () => {
             const file = input.files[0];
-            try { resolve(file ? await file.text() : null) }
-            catch { resolve(false) }
+            if (!file) return resolve(null);
+            try {
+                // Legacy Downloads may name a second backup diary.json (1).
+                // Avoid reading a large binary selection into the WebView.
+                // The full format and version are checked in BackupFile::parse.
+                if (allowGeneric && !(await file.slice(0, 1024).text()).trimStart().startsWith('{')) {
+                    return resolve(false);
+                }
+                resolve(await file.text());
+            } catch { resolve(false) }
         }, { once: true });
         input.addEventListener('cancel', () => resolve(null), { once: true });
         input.click();
@@ -535,6 +543,7 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
     let mut outcome = use_signal(|| None::<Result<String, String>>);
     let mut pending = use_signal(|| None::<BackupFile>);
     let pending_summary = pending.read().as_ref().map(BackupFile::summary);
+    let choose_location = export::uses_document_picker();
 
     #[cfg(target_os = "ios")]
     let mut recent = use_signal(crate::ios_storage::latest_backup);
@@ -572,6 +581,8 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
             p { class: "muted small",
                 if cfg!(target_os = "ios") {
                     "OpenMacro asks iOS to skip automatic backups. Your AI connection stays on this iPhone."
+                } else if choose_location {
+                    "Choose a private location for your .json file. AI and Health Connect settings stay on this device."
                 } else {
                     "Backups contain private health data. AI and Health Connect settings stay on this device."
                 }
@@ -615,13 +626,14 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
                 onclick: move |_| {
                     outcome.set(None);
                     spawn(async move {
-                        match document::eval(PICK_BACKUP_JS).await {
+                        let script = format!("const allowGeneric = {choose_location};{PICK_BACKUP_JS}");
+                        match document::eval(&script).await {
                             Ok(serde_json::Value::String(text)) => match BackupFile::parse(&text) {
                                 Ok(backup) => pending.set(Some(backup)),
                                 Err(message) => outcome.set(Some(Err(message))),
                             },
                             Ok(serde_json::Value::Null) => (),
-                            _ => outcome.set(Some(Err("Couldn’t open that file. Choose another backup.".into()))),
+                            _ => outcome.set(Some(Err("Couldn’t open that file. Choose an OpenMacro .json backup.".into()))),
                         }
                     });
                 },
@@ -661,14 +673,31 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
                 }
             }
         }
-        match outcome() {
-            Some(Ok(message)) => rsx! {
-                p { class: "muted small", "{message}" }
+        if let Some(result) = outcome() {
+            FileOutcome { id: "backup-result", result }
+        }
+    }
+}
+
+/// Keep the result above the floating navigation, even after a picker
+/// closes on a small screen. Leave focus on the action that was pressed.
+#[component]
+fn FileOutcome(id: &'static str, result: Result<String, String>) -> Element {
+    let (style, message) = match result {
+        Ok(message) => ("muted small", message),
+        Err(message) => ("error", message),
+    };
+    rsx! {
+        p {
+            class: "file-outcome {style}",
+            role: "status",
+            id,
+            onmounted: move |_| {
+                document::eval(&format!(
+                    "document.getElementById('{id}')?.scrollIntoView({{block:'nearest', behavior:'instant'}});"
+                ));
             },
-            Some(Err(message)) => rsx! {
-                p { class: "error", "{message}" }
-            },
-            None => rsx! {},
+            "{message}"
         }
     }
 }
@@ -699,7 +728,13 @@ fn ExportData() -> Element {
 
     rsx! {
         h3 { "Export for spreadsheets" }
-        p { class: "muted small", "Get three CSV files with your food log, weigh-ins and daily totals, trends and targets." }
+        p { class: "muted small",
+            if export::uses_document_picker() {
+                "Save one ZIP with three CSV files for your food log, weigh-ins and daily summary."
+            } else {
+                "Get three CSV files with your food log, weigh-ins and daily totals, trends and targets."
+            }
+        }
         button {
             disabled: busy() || empty,
             onclick: move |_| {
@@ -713,14 +748,8 @@ fn ExportData() -> Element {
             },
             if busy() { "Exporting…" } else { "Export CSV files" }
         }
-        match outcome() {
-            Some(Ok(message)) => rsx! {
-                p { class: "muted small", "{message}" }
-            },
-            Some(Err(message)) => rsx! {
-                p { class: "error", "{message}" }
-            },
-            None => rsx! {},
+        if let Some(result) = outcome() {
+            FileOutcome { id: "export-result", result }
         }
     }
 }

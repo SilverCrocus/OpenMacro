@@ -28,6 +28,8 @@ The answers stay in memory until you save. Back keeps them and Skip discards the
 
 **More → Privacy** explains local data, optional AI sharing, map requests, Android Health Connect and deletion. **More → AI logging** needs explicit permission for a service before sending a meal, menu, correction, test or second opinion. Switching services or changing a custom address disconnects access. **Turn off AI** keeps the saved key and stops retries. **Remove key** also deletes the key.
 
+**More → Backup and export** saves a JSON backup or three CSV spreadsheets. On Android 8 and 9, [choose a file location](https://developer.android.com/training/data-storage/shared/documents-files) for the JSON or a ZIP of the spreadsheets. Android 10 and later save to **Downloads → OpenMacro**. On iPhone look under **Files → On My iPhone → OpenMacro**. Only the JSON file restores your diary. Keep these unencrypted files in a private place.
+
 Selecting a backup opens a review with the date, record counts and a replacement warning on [iPhone](screenshots/iphone-restore.png) and [Android](screenshots/play-restore.png). Cancel to keep the current diary. Only **Replace my data** applies the backup.
 
 Backup files exclude device connections, pending photos and keys. Restoring a backup preserves the receiving device's AI and Health Connect settings and discards outstanding retries. **Clear history** asks for confirmation and leaves the profile, saved foods and settings intact.
