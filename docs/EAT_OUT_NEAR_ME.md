@@ -4,6 +4,8 @@
 
 Open **Near me** from the dashboard for a focused meal list, or choose **+ → Eat out → Near me** to keep the logger tabs visible. The dashboard starts at the current day and hour. An existing plate keeps its date, hour and items. Choose **Use my location** or search for a suburb. Tap the area name to change it. Coverage is Australian. The web preview and builds without `places.db` offer **Explore Melbourne** with sample places.
 
+To search without location permission, type the start of a suburb or postcode. OpenMacro shows up to six choices from the local database, busiest first. Duplicate spellings with the same name, state and postcode share the busiest result’s centre. Melbourne, Melbourne CBD and Melbourne Airport remain separate. Postcodes with leading zeroes work.
+
 The dials show energy and protein left or over for the selected day, including the draft plate. **Best fit** ranks one portion per branch using remaining energy, protein and estimated walk. The first meal previews **After this meal**. Other sorts are **Shortest walk**, **Most protein** and **Fewest calories** (**Least energy** in kJ). See [how portions and ranks are calculated](ALGORITHMS.md#nearby-meals).
 
 - Tap the dish or portion to adjust the exact serving shown. Tap the restaurant to browse its full menu. **Log** records the displayed portion at the selected time and offers **Undo**. **Add** keeps it on an existing plate or in a recipe being edited.
@@ -158,7 +160,7 @@ Run on 1 December 2026 over the 19 chain menus (908 dishes, typed out with their
 ### Phase 1: the list
 
 - **Where:** the logging sheet's Eat out tab has *Chains* and *Near me* at the top, rather than a separate full-screen page; the page gets its own space when the map comes.
-- **Location ask:** *Use my location* or *Or choose a suburb*, with the privacy line: places are looked up on the phone, and only the map's pictures load from the internet.
+- **Location ask:** *Use my location* or *Or search by suburb or postcode*, with the privacy line: places are looked up on the phone, and only the map's pictures load from the internet.
 - **The list:** places nearest first, out to 2, 5 or 10 km. Each shows its kind and distance. A branch of one of the chains with menus (13 then, 19 now) shows its best pick for the day ("Fits your day: HotBird, 1680 kJ"); other places say "No nutrition published". A *Has nutrition* chip shows only the chain branches.
 - **A chain branch** opens that chain's menu as usual, with the branch's distance, walking time, *Directions* and *Website* above it. *Directions* opens Apple Maps on iPhone and Google Maps elsewhere.
 - **Other places** show the same details and how to log a meal there. Cuisine tips came with phase 3.
