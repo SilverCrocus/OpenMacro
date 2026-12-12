@@ -16,7 +16,7 @@ use openmacro_core::nutrients::{
 use serde_json::Value;
 
 use super::ai_log::{self, Phase, ROUND, Second};
-use super::dashboard::{MacroDial, energy};
+use super::dashboard::{MacroDial, energy, energy_left};
 use super::{Icon, fmt0, hour_label};
 use crate::Route;
 use crate::back::use_back_handler;
@@ -465,7 +465,8 @@ pub fn CameraScreen(
         .collect();
     let meal: NutrientProfile = meal_items.iter().map(|i| &i.nutrients).sum();
     let meal_kcal = meal.get_or_zero(Nutrient::Energy);
-    let left = goal - eaten;
+    let left = energy_left(eaten, goal);
+    let balance = super::grouped(fmt0(left.abs()));
     let day_label = plate.date.format("%a %-d %b").to_string();
     let when = if plate.date == chrono::Local::now().date_naive() {
         " today"
@@ -514,8 +515,7 @@ pub fn CameraScreen(
         },
         Phase::Added => {
             let earlier = eaten - meal_kcal;
-            let (arcs, over) = meal_arcs(earlier, &meal, goal);
-            let after = goal - eaten;
+            let (arcs, _) = meal_arcs(earlier, &meal, goal);
             let mut chips = meal_items.clone();
             chips.sort_by(|a, b| {
                 b.nutrients
@@ -539,10 +539,10 @@ pub fn CameraScreen(
                 div { class: "cam-centre", role: "img", aria_label: "{summary}",
                     span { class: "cam-kcal num", {energy(meal_kcal)} }
                     span { class: "cam-unit", {prefs::energy_symbol()} }
-                    if over {
-                        span { class: "cam-after over num", "{energy(-after)} over" }
+                    if left < 0.0 {
+                        span { class: "cam-after over num", "{balance} over" }
                     } else {
-                        span { class: "cam-after num", "{energy(after)} left after" }
+                        span { class: "cam-after num", "{balance} left after" }
                     }
                 }
                 for (index , (item , corner)) in chips.into_iter().zip(corners).enumerate() {
@@ -562,7 +562,7 @@ pub fn CameraScreen(
         _ => rsx! {
             MacroDial { totals, target }
             span { class: if left < 0.0 { "cam-left over" } else { "cam-left" },
-                span { class: "num", {energy(left.abs())} }
+                span { class: "num", "{balance}" }
                 " {prefs::energy_symbol()}"
                 if left < 0.0 { " over{when}" } else { " left{when}" }
             }

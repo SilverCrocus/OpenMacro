@@ -4,9 +4,9 @@ use dioxus::prelude::*;
 use openmacro_core::nutrients::Nutrient;
 use openmacro_core::places::{Nearby, walk_minutes};
 
-use super::{Icon, LogDish, meal_art, portion};
+use super::{Icon, LogDish, MealBudget, amount_status, meal_art, portion};
 use crate::back::use_back_handler;
-use crate::components::{dashboard::energy, fmt0, grouped};
+use crate::components::{dashboard::energy, fmt0};
 use crate::nearby_meals::{Dish, Row};
 use crate::prefs;
 
@@ -32,8 +32,7 @@ fn selected_ids(current: &[i64], ranked: &[i64]) -> Vec<i64> {
 pub(super) fn Compare(
     rows: Vec<Row>,
     mut pair: Signal<Vec<i64>>,
-    kcal_left: f64,
-    protein_left: f64,
+    budget: MealBudget,
     on_edit: EventHandler<Dish>,
     on_place: EventHandler<Nearby>,
 ) -> Element {
@@ -106,8 +105,8 @@ pub(super) fn Compare(
             }
             h3 { "After this meal" }
             div { class: "pair-after",
-                {metric(&meals, label, "", |_, d| remaining(energy(kcal_left - d.kcal()), prefs::energy_symbol()))}
-                {metric(&meals, "Protein", "pair-p", |_, d| remaining(grouped(fmt0(protein_left - d.protein())), "g"))}
+                {metric(&meals, label, "", |_, d| remaining(budget.energy_after(d.kcal()), prefs::energy_symbol()))}
+                {metric(&meals, "Protein", "pair-p", |_, d| remaining(budget.protein_after(d.protein()), "g"))}
             }
             div { class: "pair-grid pair-actions",
                 for (near, dish) in &meals {
@@ -151,13 +150,10 @@ fn metric(
     }
 }
 
-// Check the sign after unit conversion and rounding so zero is always “0 left”.
-fn remaining(display: String, unit: &str) -> Element {
-    let over = display.starts_with('-');
-    let amount = display.trim_start_matches('-');
-    let status = if over { "over" } else { "left" };
+fn remaining(left: f64, unit: &str) -> Element {
+    let (amount, status) = amount_status(left);
     rsx! {
-        span { class: if over && unit != "g" { "pair-over" },
+        span { class: if left < 0.0 && unit != "g" { "pair-over" },
             "{amount} {unit} " small { "{status}" }
         }
     }

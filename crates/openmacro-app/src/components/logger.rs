@@ -84,9 +84,6 @@ pub fn Logger() -> Element {
     let day_kcal = day.get_or_zero(Nutrient::Energy);
     let targets = coach.read().target_for(plate.date);
     let target_kcal = targets.kcal;
-    let protein_left = targets.protein_g
-        - day.get_or_zero(Nutrient::Protein)
-        - on_plate.get_or_zero(Nutrient::Protein);
     let day_fraction = (day_kcal + plate_kcal) / target_kcal.max(1.0);
     let total_text = format!(
         "{} / {} {}",
@@ -338,11 +335,12 @@ pub fn Logger() -> Element {
                                 super::eat_out::EatOutTab {
                                     chain: eat_out_chain,
                                     compact: nearby,
-                                    protein_target: targets.protein_g,
                                     on_adjust: move |(food, amount)| detail.set(Some((food, Some(amount)))),
-                                    kcal_left: target_kcal - day_kcal - plate_kcal,
-                                    kcal_target: target_kcal,
-                                    protein_left,
+                                    budget: super::eat_out::MealBudget {
+                                        target: targets,
+                                        kcal: day_kcal + plate_kcal,
+                                        protein: day.get_or_zero(Nutrient::Protein) + on_plate.get_or_zero(Nutrient::Protein),
+                                    },
                                     hour: plate.hour,
                                     on_select: move |food| detail.set(Some((food, None))),
                                 }

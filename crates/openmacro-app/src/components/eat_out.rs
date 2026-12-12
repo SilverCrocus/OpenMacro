@@ -10,11 +10,12 @@ use openmacro_core::food::{Amount, Food};
 use openmacro_core::hours::Status;
 use openmacro_core::nutrients::Nutrient;
 use openmacro_core::places::{Nearby, distance_text, walk_minutes};
+use openmacro_core::targets::MacroTargets;
 
-use super::dashboard::energy;
+use super::dashboard::{displayed_left, energy, energy_left};
 use super::logger::{ResultSection, amount_summary};
 use super::menu_snap::SnapTheMenu;
-use super::{Icon, fmt0, food_icon, macro_tags};
+use super::{Icon, fmt0, food_icon, grouped, macro_tags};
 use crate::back::use_back_handler;
 use crate::cuisine_tips;
 use crate::eat_out::{self, Chain, MenuItem, Part};
@@ -30,6 +31,44 @@ mod compare;
 mod nearby;
 pub(super) use nearby::{AreaButton, use_nearby_session};
 use nearby::{PlaceList, Session};
+
+/// Exact intake from the log and draft plate. Keep ranking in kcal and round
+/// only the values the user will see after the selected serving is logged.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct MealBudget {
+    pub(super) target: MacroTargets,
+    pub(super) kcal: f64,
+    pub(super) protein: f64,
+}
+
+impl MealBudget {
+    pub(super) fn kcal_left(self) -> f64 {
+        self.target.kcal - self.kcal
+    }
+
+    pub(super) fn energy_after(self, extra_kcal: f64) -> f64 {
+        energy_left(self.kcal + extra_kcal, self.target.kcal)
+    }
+
+    pub(super) fn protein_after(self, extra_grams: f64) -> f64 {
+        displayed_left(self.protein + extra_grams, self.target.protein_g)
+    }
+
+    fn energy_text(self) -> String {
+        format!(
+            "{} {}",
+            grouped(fmt0(self.energy_after(0.0).max(0.0))),
+            prefs::energy_symbol()
+        )
+    }
+}
+
+pub(super) fn amount_status(left: f64) -> (String, &'static str) {
+    (
+        grouped(fmt0(left.abs())),
+        if left < 0.0 { "over" } else { "left" },
+    )
+}
 
 fn meal_art(dish: &Dish) -> Element {
     let name = &dish.food.name;
@@ -74,11 +113,8 @@ const SUGGESTED: usize = 3;
 #[component]
 pub fn EatOutTab(
     compact: bool,
-    protein_target: f64,
     chain: Signal<Option<String>>,
-    kcal_left: f64,
-    kcal_target: f64,
-    protein_left: f64,
+    budget: MealBudget,
     hour: u32,
     on_select: EventHandler<Food>,
     on_adjust: EventHandler<(Food, Amount)>,
@@ -93,9 +129,7 @@ pub fn EatOutTab(
         return rsx! {
             Menu {
                 id: open.id.clone(),
-                kcal_left,
-                kcal_target,
-                protein_left,
+                budget,
                 hour,
                 place,
                 on_back: move |_| {
@@ -123,7 +157,7 @@ pub fn EatOutTab(
             }
         }
         if near.open {
-            NearMe { chain, compact, kcal_left, kcal_target, protein_left, protein_target, hour,
+            NearMe { chain, compact, budget, hour,
                 on_edit: move |dish: Dish| on_adjust.call((dish.food.clone(), dish.amount)),
             }
         } else {
@@ -208,9 +242,7 @@ fn place_art(kind: &str) -> Element {
 #[component]
 fn Menu(
     id: String,
-    kcal_left: f64,
-    kcal_target: f64,
-    protein_left: f64,
+    budget: MealBudget,
     hour: u32,
     place: Option<Nearby>,
     on_back: EventHandler<()>,
@@ -223,8 +255,13 @@ fn Menu(
     let Some(chain) = eat_out::chain(&id) else {
         return rsx! {};
     };
-    let suggestions = suggest(&chain.choices(hour), kcal_left, kcal_target, SUGGESTED);
-    let why = why_text(&suggestions, kcal_left);
+    let suggestions = suggest(
+        &chain.choices(hour),
+        budget.kcal_left(),
+        budget.target.kcal,
+        SUGGESTED,
+    );
+    let why = why_text(&suggestions, budget);
     let picks = suggestions.picks().to_vec();
     rsx! {
         button { class: "link-btn", onclick: move |_| on_back.call(()),
@@ -243,7 +280,7 @@ fn Menu(
             }
         }
         if !picks.is_empty() {
-            Suggested { key: "suggested-{chain.id}", chain: chain.id.clone(), picks, kcal_left, kcal_target, protein_left, on_adjust }
+            Suggested { key: "suggested-{chain.id}", chain: chain.id.clone(), picks, budget, on_adjust }
             p { class: "muted small", "{why}" }
         }
         for (category , items) in chain.sections() {
@@ -263,13 +300,13 @@ fn Menu(
 }
 
 /// Why these suggestions: they fit, or they're the lightest.
-pub(super) fn why_text(suggestions: &Suggestions, kcal_left: f64) -> String {
-    let left = prefs::energy_text(kcal_left.max(0.0));
+pub(super) fn why_text(suggestions: &Suggestions, budget: MealBudget) -> String {
+    let left = budget.energy_text();
     match suggestions {
         Suggestions::Fits(_) => format!(
             "Meal-sized picks that fit the {left} you have left, with the most protein for their calories."
         ),
-        Suggestions::Lightest(_) if kcal_left > 0.0 => format!(
+        Suggestions::Lightest(_) if budget.energy_after(0.0) > 0.0 => format!(
             "Nothing here is meal-sized for the {left} you have left, so these are the lightest."
         ),
         Suggestions::Lightest(_) => {
@@ -290,9 +327,7 @@ fn pick_amount(pick: Pick) -> Amount {
 fn Suggested(
     chain: String,
     picks: Vec<Pick>,
-    kcal_left: f64,
-    kcal_target: f64,
-    protein_left: f64,
+    budget: MealBudget,
     on_adjust: EventHandler<(Food, Amount)>,
 ) -> Element {
     let state = use_context::<AppState>();
@@ -312,9 +347,11 @@ fn Suggested(
         return rsx! {};
     };
     let kcal = serving.nutrients.get_or_zero(Nutrient::Energy);
-    let remaining = kcal_left - kcal;
-    let protein = protein_left - serving.nutrients.get_or_zero(Nutrient::Protein);
-    let before = (kcal_target - kcal_left).max(0.0);
+    let (remaining, status) = amount_status(budget.energy_after(kcal));
+    let (protein, protein_status) =
+        amount_status(budget.protein_after(serving.nutrients.get_or_zero(Nutrient::Protein)));
+    let kcal_target = budget.target.kcal;
+    let before = budget.kcal.max(0.0);
     let scale = kcal_target.max(before + kcal).max(1.0);
     let eaten_width = 100.0 * before / scale;
     let dish_width = 100.0 * kcal / scale;
@@ -332,13 +369,12 @@ fn Suggested(
                 div { class: "meal-caption", "After {current.count} × {food.name}" }
                 div { class: "meal-numbers",
                     span {
-                        b { {energy(remaining.abs())} }
-                        " " {prefs::energy_symbol()}
-                        if remaining < 0.0 { " over" } else { " left" }
+                        b { "{remaining}" }
+                        " {prefs::energy_symbol()} {status}"
                     }
                     span {
-                        b { class: "macro-tag protein", {fmt0(protein.abs())} " g" }
-                        if protein < 0.0 { " protein over" } else { " protein left" }
+                        b { class: "macro-tag protein", "{protein} g" }
+                        " protein {protein_status}"
                     }
                 }
                 div { class: "meal-meter", aria_hidden: "true",
@@ -421,12 +457,9 @@ fn Suggested(
 #[component]
 fn NearMe(
     compact: bool,
-    protein_target: f64,
     on_edit: EventHandler<Dish>,
     chain: Signal<Option<String>>,
-    kcal_left: f64,
-    kcal_target: f64,
-    protein_left: f64,
+    budget: MealBudget,
     hour: u32,
 ) -> Element {
     let near = NEAR_ME();
@@ -437,7 +470,7 @@ fn NearMe(
     // menu.
     if let Some(open) = near.place.filter(|n| n.place.chain.is_none()) {
         return rsx! {
-            PlaceDetail { near: open, kcal_left, kcal_target, protein_left }
+            PlaceDetail { near: open, budget }
         };
     }
     match near.origin.filter(|_| !(session.changing_area)()) {
@@ -445,7 +478,7 @@ fn NearMe(
             ChooseOrigin {}
         },
         Some(origin) => rsx! {
-            PlaceList { origin, chain, compact, kcal_left, kcal_target, protein_left, protein_target, hour, on_edit }
+            PlaceList { origin, chain, compact, budget, hour, on_edit }
         },
     }
 }
@@ -635,7 +668,7 @@ fn PlaceInfo(near: Nearby) -> Element {
 
 /// A place whose menu OpenMacro doesn't have.
 #[component]
-fn PlaceDetail(near: Nearby, kcal_left: f64, kcal_target: f64, protein_left: f64) -> Element {
+fn PlaceDetail(near: Nearby, budget: MealBudget) -> Element {
     let back = move || NEAR_ME.write().place = None;
     use_back_handler(move |_| back());
     rsx! {
@@ -650,9 +683,7 @@ fn PlaceDetail(near: Nearby, kcal_left: f64, kcal_target: f64, protein_left: f64
         }
         SnapTheMenu {
             place: near.place.clone(),
-            kcal_left,
-            kcal_target,
-            protein_left,
+            budget,
         }
         if let Some(tips) = cuisine_tips::for_kind(&near.place.kind) {
             h3 { class: "section-title", "Ordering lighter" }
@@ -663,5 +694,73 @@ fn PlaceDetail(near: Nearby, kcal_left: f64, kcal_target: f64, protein_left: f64
             }
             p { class: "muted small", "General tips for {tips.food}, not this place's menu." }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::prefs::{EnergyUnit, PREFS};
+
+    fn example() -> MealBudget {
+        MealBudget {
+            kcal: 345.9,
+            protein: 26.6,
+            target: MacroTargets {
+                kcal: 1894.4,
+                protein_g: 120.0,
+                fat_g: 63.0,
+                carbs_g: 212.0,
+            },
+        }
+    }
+
+    #[test]
+    fn projected_balance_matches_the_saved_dial_in_both_units() {
+        let mut dom = VirtualDom::new(|| rsx! {});
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::ROOT, || {
+            let budget = example();
+            for unit in [EnergyUnit::Kilocalories, EnergyUnit::Kilojoules] {
+                PREFS.write().energy = unit;
+                // Ranking must not depend on which display unit the user selected.
+                assert_eq!(budget.kcal_left(), 1548.5);
+                let target = prefs::energy(budget.target.kcal).parse::<i32>().unwrap();
+                for dish in [0.0, 592.8, 714.9, 1548.7, 1600.0] {
+                    let eaten = prefs::energy(budget.kcal + dish).parse::<i32>().unwrap();
+                    assert_eq!(budget.energy_after(dish), f64::from(target - eaten));
+                }
+            }
+            PREFS.write().energy = EnergyUnit::Kilocalories;
+            assert_eq!(budget.energy_text(), "1,548 kcal");
+            assert_eq!(budget.energy_after(592.8), 955.0);
+            assert_eq!(
+                amount_status(budget.energy_after(1548.5)),
+                ("0".into(), "left")
+            );
+            assert_eq!(
+                amount_status(budget.energy_after(1600.0)),
+                ("52".into(), "over")
+            );
+        });
+    }
+
+    #[test]
+    fn draft_and_dish_count_together_before_rounding_protein() {
+        let budget = example();
+        assert_eq!(budget.protein_after(0.0), 93.0);
+        assert_eq!(budget.protein_after(83.8), 10.0);
+        let staged = MealBudget {
+            protein: budget.protein + 10.0,
+            ..budget
+        };
+        assert_eq!(
+            amount_status(staged.protein_after(83.8)),
+            ("0".into(), "left")
+        );
+        assert_eq!(
+            amount_status(staged.protein_after(85.0)),
+            ("2".into(), "over")
+        );
     }
 }

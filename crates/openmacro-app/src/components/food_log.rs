@@ -6,7 +6,7 @@ use openmacro_core::expenditure::DayStatus;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 use openmacro_core::targets::MacroTargets;
 
-use super::dashboard::{MacroDial, energy, macros};
+use super::dashboard::{MacroDial, energy, energy_left, macros, remaining_text};
 use super::{Icon, fmt0, food_icon, hour_label, macro_tags};
 use crate::prefs;
 use crate::state::{
@@ -153,14 +153,26 @@ pub fn FoodLog() -> Element {
     }
 }
 
+fn remaining_grams(eaten: f64, target: f64) -> Element {
+    let (amount, over) = remaining_text(eaten, target);
+    rsx! {
+        b { "{amount}" }
+        if over { " g over" } else { " g left" }
+    }
+}
+
 /// The dial tracks intake even when the user switches the figures to remaining.
 #[component]
 fn DaySummary(totals: NutrientProfile, target: MacroTargets) -> Element {
     let mut remaining = use_signal(|| false);
     let left = remaining();
-    let shown = |eaten: f64, goal: f64| if left { (goal - eaten).max(0.0) } else { eaten };
     let kcal = totals.get_or_zero(Nutrient::Energy);
-    let figure = energy(shown(kcal, target.kcal));
+    let balance = energy_left(kcal, target.kcal);
+    let figure = if left {
+        super::grouped(fmt0(balance.abs()))
+    } else {
+        energy(kcal)
+    };
     let nutrients = macros(&totals, target);
     rsx! {
         button {
@@ -174,7 +186,7 @@ fn DaySummary(totals: NutrientProfile, target: MacroTargets) -> Element {
                     b { class: if figure.len() > 4 { "wide" }, "{figure}" }
                     if !left { "/ {energy(target.kcal)}" br {} }
                     "{prefs::energy_symbol()}"
-                    if left { " left" }
+                    if left { if balance < 0.0 { " over" } else { " left" } }
                 }
             }
             span { class: "day-macros",
@@ -185,8 +197,12 @@ fn DaySummary(totals: NutrientProfile, target: MacroTargets) -> Element {
                             span { class: if meter.over() { "over" }, style: "width: {meter.fraction() * 100.0}%" }
                         }
                         span { class: "day-grams",
-                            b { "{fmt0(shown(meter.eaten, meter.goal))}" }
-                            if left { " g left" } else { " / {fmt0(meter.goal)} g" }
+                            if left {
+                                {remaining_grams(meter.eaten, meter.goal)}
+                            } else {
+                                b { "{fmt0(meter.eaten)}" }
+                                " / {fmt0(meter.goal)} g"
+                            }
                         }
                     }
                 }

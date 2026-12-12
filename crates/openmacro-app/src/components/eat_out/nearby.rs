@@ -5,7 +5,9 @@ use dioxus::prelude::*;
 use openmacro_core::places::{Nearby, distance_text, walk_minutes};
 
 use super::compare::Compare;
-use super::{Icon, LogDish, energy, fmt0, macro_tags, meal_art, place_art, portion};
+use super::{
+    Icon, LogDish, MealBudget, amount_status, energy, macro_tags, meal_art, place_art, portion,
+};
 use crate::back::use_back_handler;
 use crate::components::near_map::{NearMap, Pin};
 use crate::near_filter::{self, Filter};
@@ -104,10 +106,7 @@ pub(super) fn PlaceList(
     origin: Origin,
     chain: Signal<Option<String>>,
     compact: bool,
-    kcal_left: f64,
-    kcal_target: f64,
-    protein_left: f64,
-    protein_target: f64,
+    budget: MealBudget,
     hour: u32,
     on_edit: EventHandler<Dish>,
 ) -> Element {
@@ -143,9 +142,9 @@ pub(super) fn PlaceList(
             sort,
             now,
             clock_24h: prefs::PREFS().clock_24h,
-            kcal_left,
-            kcal_target,
-            protein_left,
+            kcal_left: budget.kcal_left(),
+            kcal_target: budget.target.kcal,
+            protein_left: budget.target.protein_g - budget.protein,
             hour,
         },
     );
@@ -168,9 +167,11 @@ pub(super) fn PlaceList(
     }
     let venues: Vec<_> = rows.iter().filter(|row| row.dish.is_none()).collect();
     let all_over = !meals.is_empty()
-        && meals
-            .iter()
-            .all(|r| r.dish.as_ref().is_some_and(|d| d.kcal() > kcal_left));
+        && meals.iter().all(|r| {
+            r.dish
+                .as_ref()
+                .is_some_and(|d| d.kcal() > budget.kcal_left())
+        });
     let active_count = filters.len()
         + usize::from(!state.query.trim().is_empty())
         + usize::from(sort != Sort::Fit);
@@ -186,8 +187,8 @@ pub(super) fn PlaceList(
                 div { class: "near-head", h2 { "Near me" } AreaButton { origin: origin.clone() } }
             }
             div { class: "near-budget",
-                {dial(kcal_left, kcal_target, false)}
-                {dial(protein_left, protein_target, true)}
+                {dial(budget.kcal, budget.target.kcal, budget.energy_after(0.0), false)}
+                {dial(budget.protein, budget.target.protein_g, budget.protein_after(0.0), true)}
             }
             if view != View::Compare {
                 Controls { hours, filters: filters.clone(), query: state.query.clone(), sort }
@@ -239,7 +240,7 @@ pub(super) fn PlaceList(
                     }
                 }
             } else if view == View::Map {
-                MealMap { origin, rows: rows.clone(), kcal_left, protein_left, on_edit, on_place }
+                MealMap { origin, rows: rows.clone(), budget, on_edit, on_place }
             } else if view == View::Compare {
                 if meals.is_empty() {
                     p { class: "muted small", "No meals with nutrition to compare. Check the list for places nearby." }
@@ -248,7 +249,7 @@ pub(super) fn PlaceList(
                     if meals.len() == 1 {
                         p { class: "muted small", "One meal matches. Widen your search to compare two." }
                     }
-                    Compare { rows: meals, pair: session.pair, kcal_left, protein_left, on_edit, on_place }
+                    Compare { rows: meals, pair: session.pair, budget, on_edit, on_place }
                 }
             } else {
                 if filters.contains(&Filter::Vegetarian) {
@@ -258,7 +259,7 @@ pub(super) fn PlaceList(
                     if let Some(dish) = row.dish.clone() {
                         MealCard {
                             key: "{row.near.place.id}", row: row.clone(), dish,
-                            lead: i == 0, map: false, kcal_left, protein_left, on_edit, on_place,
+                            lead: i == 0, map: false, budget, on_edit, on_place,
                         }
                     }
                 }
@@ -292,16 +293,15 @@ fn BackToMeals() -> Element {
     rsx! {}
 }
 
-fn dial(left: f64, target: f64, protein: bool) -> Element {
-    let fraction = (1.0 - left / target.max(1.0)).clamp(0.0, 1.0);
-    let angle = fraction * 360.0;
-    let value = if protein { fmt0(left) } else { energy(left) };
-    let (n, status) = amount_status(&value);
+fn dial(eaten: f64, target: f64, left: f64, protein: bool) -> Element {
     let unit = if protein {
         "g protein"
     } else {
         prefs::energy_symbol()
     };
+    let fraction = (eaten / target.max(1.0)).clamp(0.0, 1.0);
+    let angle = fraction * 360.0;
+    let (n, status) = amount_status(left);
     rsx! {
         div { class: "near-dial", class: if protein { "near-protein" },
             svg { view_box: "0 0 44 44", "aria-hidden": "true", fill: "none",
@@ -316,13 +316,6 @@ fn dial(left: f64, target: f64, protein: bool) -> Element {
             }
             div { strong { "{n}" } span { "{unit} {status}" } }
         }
-    }
-}
-
-fn amount_status(value: &str) -> (&str, &'static str) {
-    match value.strip_prefix('-') {
-        Some(over) => (over, "over"),
-        None => (value, "left"),
     }
 }
 
@@ -406,17 +399,14 @@ fn MealCard(
     dish: Dish,
     lead: bool,
     map: bool,
-    kcal_left: f64,
-    protein_left: f64,
+    budget: MealBudget,
     on_edit: EventHandler<Dish>,
     on_place: EventHandler<Nearby>,
 ) -> Element {
     let near = row.near;
     let walk = walk_minutes(near.metres);
-    let kcal = energy(kcal_left - dish.kcal());
-    let protein = fmt0(protein_left - dish.protein());
-    let (remaining, status) = amount_status(&kcal);
-    let (grams, protein_status) = amount_status(&protein);
+    let (remaining, status) = amount_status(budget.energy_after(dish.kcal()));
+    let (grams, protein_status) = amount_status(budget.protein_after(dish.protein()));
     let brand = dish.food.brand.as_deref().unwrap_or(&near.place.name);
     let edit_dish = dish.clone();
     let action = move |_: MouseEvent| on_edit.call(edit_dish.clone());
@@ -505,8 +495,7 @@ fn Venue(row: Row, on_place: EventHandler<Nearby>) -> Element {
 fn MealMap(
     origin: Origin,
     rows: Vec<Row>,
-    kcal_left: f64,
-    protein_left: f64,
+    budget: MealBudget,
     on_edit: EventHandler<Dish>,
     on_place: EventHandler<Nearby>,
 ) -> Element {
@@ -562,7 +551,7 @@ fn MealMap(
         NearMap { lat: origin.lat, lon: origin.lon, you, pins, selected: Some(id), on_locate: locate, on_pick: select }
         div { class: "near-drawer", aria_live: "polite",
             if let Some(dish) = current.dish.clone() {
-                MealCard { row: current.clone(), dish, lead: true, map: true, kcal_left, protein_left, on_edit, on_place }
+                MealCard { row: current.clone(), dish, lead: true, map: true, budget, on_edit, on_place }
             } else {
                 Venue { row: current.clone(), on_place }
                 div { class: "near-route",

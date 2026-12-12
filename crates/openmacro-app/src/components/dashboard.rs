@@ -643,12 +643,19 @@ fn TileHead(title: &'static str, icon: &'static str) -> Element {
     }
 }
 
-/// What is left of today's target, or how far past it, in the user's energy
-/// unit. Both are rounded before subtracting, so the number always matches
-/// the "eaten / target" figures shown beside it. `{:.0}` rounds ties to
-/// even, so this rounds the same way.
+/// Subtract the two visible figures. This matches `{:.0}` for energy and
+/// grams, even when either value is exactly halfway between integers.
+pub(super) fn displayed_left(eaten: f64, target: f64) -> f64 {
+    target.round_ties_even() - eaten.round_ties_even()
+}
+
+/// Convert both totals before rounding, including when displaying kJ.
+pub(super) fn energy_left(eaten: f64, target: f64) -> f64 {
+    displayed_left(prefs::energy_value(eaten), prefs::energy_value(target))
+}
+
 pub(super) fn remaining_text(eaten: f64, target: f64) -> (String, bool) {
-    let left = target.round_ties_even() - eaten.round_ties_even();
+    let left = displayed_left(eaten, target);
     (fmt0(left.abs()), left < 0.0)
 }
 
