@@ -78,7 +78,7 @@ const pill = () => {
     const c = document.createElement("canvas");
     c.width = w * r; c.height = h * r;
     const g = c.getContext("2d");
-    g.fillStyle = colour("--accent");
+    g.fillStyle = colour("--brand");
     g.beginPath();
     g.roundRect(0, 0, w * r, h * r, rad);
     g.fill();

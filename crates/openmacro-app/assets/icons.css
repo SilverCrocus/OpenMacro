@@ -1,0 +1,32 @@
+/* Cutout controls inherit the current button colour. The Open Spoon
+   signature changes from mint to ink on pale backgrounds. */
+.icon-brand { color: var(--brand); }
+:root[data-theme="light"] .icon-brand { color: var(--ink); }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] .icon-brand { color: var(--ink); }
+}
+
+.tabbar .tab .icon { width: 24px; height: 24px; }
+.tabbar .tab-add .icon { width: 25px; height: 25px; }
+.sheet-tabs .icon { width: 21px; height: 21px; }
+.list-chevron .icon { width: 15px; height: 15px; }
+
+.more-view .list-row .tile-icon { width: 35px; height: 35px; background: none; }
+.more-view .list-row .tile-icon .icon { width: 31px; height: 31px; }
+.more-view .profile-avatar { width: 72px; height: 72px; background: none; }
+.more-view .profile-avatar .icon { width: 100%; height: 100%; }
+@media (max-width: 365px) {
+  .more-view .profile-avatar { width: 55px; height: 55px; }
+}
+
+/* The white edges and shadows belong to the Glaze artwork itself. */
+.app .food-icon {
+  width: 44px;
+  height: 44px;
+  background: none;
+  font-size: 29px;
+}
+.food-icon img { width: 89%; height: 89%; object-fit: contain; }
+@media (max-width: 365px) {
+  .app .food-icon { width: 36px; height: 36px; font-size: 24px; }
+}

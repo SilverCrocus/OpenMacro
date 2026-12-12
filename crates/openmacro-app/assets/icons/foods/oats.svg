@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="oats-teal" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#affff9"/>
+<stop offset="33%" stop-color="#33e3c7"/>
+<stop offset="70%" stop-color="#089ca9"/>
+<stop offset="100%" stop-color="#056a87"/>
+</radialGradient>
+<linearGradient id="oats-jade" x1=".3" x2=".53" y1="0" y2="1">
+<stop offset="0%" stop-color="#76e1b1"/>
+<stop offset="33%" stop-color="#19b68c"/>
+<stop offset="70%" stop-color="#007967"/>
+<stop offset="100%" stop-color="#064765"/>
+</linearGradient>
+<radialGradient id="oats-mint" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ccffec"/>
+<stop offset="33%" stop-color="#63f6cb"/>
+<stop offset="70%" stop-color="#1dd29e"/>
+<stop offset="100%" stop-color="#02896e"/>
+</radialGradient>
+<radialGradient id="oats-wheat" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffffb9"/>
+<stop offset="33%" stop-color="#ffc969"/>
+<stop offset="70%" stop-color="#dc8b38"/>
+<stop offset="100%" stop-color="#b9622c"/>
+</radialGradient>
+<radialGradient id="oats-cream" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdf2"/>
+<stop offset="33%" stop-color="#fff3d6"/>
+<stop offset="70%" stop-color="#ffcf8f"/>
+<stop offset="100%" stop-color="#ffab63"/>
+</radialGradient>
+<radialGradient id="oats-white" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffffff"/>
+<stop offset="33%" stop-color="#f6fbff"/>
+<stop offset="70%" stop-color="#dce4ff"/>
+<stop offset="100%" stop-color="#9dbcef"/>
+</radialGradient>
+</defs>
+<path d="M3 26Q5 53 24 56H40Q59 53 61 26Z" fill="url(#oats-teal)"/>
+<rect x="20" y="52" width="24" height="7" rx="3" fill="url(#oats-jade)"/>
+<ellipse cx="32" cy="26" rx="29" ry="13" fill="url(#oats-mint)"/>
+<path d="M9 34Q9 40 16 45" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<ellipse cx="32" cy="25" rx="26" ry="10.6" fill="url(#oats-wheat)"/>
+<path d="M7 25C7 22 10 18 14 18C16 11 26 9 32 13C38 9 46 13 47 16Q55 16 57 24C54 35 10 36 7 25Z" fill="url(#oats-cream)"/>
+<ellipse cx="15" cy="22" rx="4" ry="2.6" fill="url(#oats-wheat)" transform="rotate(32 15 22)"/>
+<ellipse cx="21" cy="17" rx="4" ry="2.6" fill="url(#oats-wheat)" transform="rotate(-33 21 17)"/>
+<ellipse cx="26" cy="25" rx="4" ry="2.6" fill="url(#oats-wheat)" transform="rotate(6 26 25)"/>
+<ellipse cx="36" cy="16" rx="4" ry="2.6" fill="url(#oats-wheat)" transform="rotate(-18 36 16)"/>
+<ellipse cx="45" cy="24" rx="4" ry="2.6" fill="url(#oats-wheat)" transform="rotate(-55 45 24)"/>
+<ellipse cx="50" cy="20" rx="4" ry="2.6" fill="url(#oats-wheat)" transform="rotate(29 50 20)"/>
+<ellipse cx="37" cy="28" rx="4" ry="2.6" fill="url(#oats-wheat)" transform="rotate(15 37 28)"/>
+<ellipse cx="29" cy="19" rx="4" ry="2.6" fill="url(#oats-wheat)" transform="rotate(60 29 19)"/>
+<ellipse cx="19" cy="29" rx="4" ry="2.6" fill="url(#oats-wheat)" transform="rotate(39 19 29)"/>
+<path d="M35 28L51 6C55 1 63 7 58 12L40 27Z" fill="url(#oats-white)"/>
+<path d="M44 20L54 8" fill="none" stroke="#fff" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<path d="M23 38Q36 40 48 36" fill="none" stroke="#baffe9" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</svg>

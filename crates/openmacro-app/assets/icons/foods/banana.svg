@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="banana-glow" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdaa"/>
+<stop offset="33%" stop-color="#ffee5a"/>
+<stop offset="70%" stop-color="#ffbd25"/>
+<stop offset="100%" stop-color="#ff8915"/>
+</radialGradient>
+<radialGradient id="banana-lime" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#edff94"/>
+<stop offset="33%" stop-color="#bbf05a"/>
+<stop offset="70%" stop-color="#77cb32"/>
+<stop offset="100%" stop-color="#179544"/>
+</radialGradient>
+<linearGradient id="banana-cocoa" x1=".3" x2=".53" y1="0" y2="1">
+<stop offset="0%" stop-color="#d58858"/>
+<stop offset="33%" stop-color="#94401b"/>
+<stop offset="70%" stop-color="#622534"/>
+<stop offset="100%" stop-color="#38132d"/>
+</linearGradient>
+</defs>
+<path d="M46 10L46 19C46 34 28 49 7 39Q0 39 5 47C28 76 66 53 56 22L53 11Z" fill="url(#banana-glow)"/>
+<path d="M4 42Q31 55 53 21Q53 41 33 49Q19 55 4 42Z" fill="#fff6ac"/>
+<path d="M4 45Q26 66 50 39Q56 29 53 14Q64 34 51 49Q30 69 8 50Z" fill="#f79c28"/>
+<path d="M47 20L43 10Q42 5 47 4L52 4Q56 5 54 10L53 21Z" fill="url(#banana-lime)"/>
+<ellipse cx="49" cy="6" rx="5.6" ry="3.1" fill="url(#banana-cocoa)"/>
+<path d="M4 48Q0 43 3 40Q4 39 8 41L8 45Z" fill="url(#banana-cocoa)"/>
+<path d="M25 44Q38 42 46 30" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</svg>

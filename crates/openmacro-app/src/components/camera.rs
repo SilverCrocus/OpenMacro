@@ -1,8 +1,8 @@
 //! The camera: full screen, for logging a meal from a photo (AI) or a
 //! packet from its barcode. The logging sheet's AI and Scan tabs open it.
 //!
-//! In meal mode the viewfinder is the day's calorie ring. Before the photo
-//! it shows what's eaten so far; while the AI looks, a light runs round it;
+//! In meal mode the viewfinder starts as the day's macro dial, including
+//! the plate so far. While the AI looks, a light runs round it;
 //! and its answer fills it with the meal's protein, fat and carbs, after
 //! what was already eaten (dim). The AI's round itself lives in ai_log.rs.
 
@@ -16,12 +16,13 @@ use openmacro_core::nutrients::{
 use serde_json::Value;
 
 use super::ai_log::{self, Phase, ROUND, Second};
+use super::dashboard::{MacroDial, energy};
 use super::{Icon, fmt0, hour_label};
 use crate::Route;
 use crate::back::use_back_handler;
 use crate::food_search::Database;
 use crate::state::{AppState, CoachSnapshot, PlateItem, day_totals};
-use crate::{ai, barcode, keypad, prefs};
+use crate::{ai, barcode, prefs};
 
 /// What the camera is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -260,18 +261,8 @@ enum Scan {
 pub(crate) struct Arc {
     pub from: f64,
     pub len: f64,
-    /// Its colour's class: "day", "earlier", "protein", "fat", "carbs" or "kcal".
+    /// Its colour's class: "earlier", "protein", "fat", "carbs" or "kcal".
     pub tone: &'static str,
-}
-
-/// The ring before a photo: what's eaten so far of the day's `goal`.
-pub(crate) fn day_arcs(eaten: f64, goal: f64) -> Vec<Arc> {
-    let len = (eaten / goal.max(1.0) * 100.0).clamp(0.0, 100.0);
-    vec![Arc {
-        from: 0.0,
-        len,
-        tone: "day",
-    }]
 }
 
 /// The ring after the AI's answer: what was `earlier` eaten (including the
@@ -375,13 +366,13 @@ fn short_name(name: &str) -> String {
 
 /// A packet's usual amount: one serving, or 100 g when it has none.
 fn default_item(food: &Food) -> Option<PlateItem> {
-    let unit = *keypad::units(food).first()?;
-    let qty = if food.servings.is_empty() { "100" } else { "1" };
-    keypad::item_for(food, qty, unit)
+    crate::foods::plate_item(food, food.default_amount())
 }
 
 #[component]
 pub fn CameraScreen(
+    /// Switch to manual entry, even when this camera was opened from AI.
+    on_type: EventHandler<()>,
     /// A scanned product's amount is to be chosen in the sheet.
     on_detail: EventHandler<Food>,
     /// A barcode that wasn't found is to become a custom food.
@@ -389,6 +380,7 @@ pub fn CameraScreen(
 ) -> Element {
     let open = use_context::<CameraOpen>();
     let mut state = use_context::<AppState>();
+    ai_log::use_plate_round(state);
     let coach = use_context::<Memo<CoachSnapshot>>();
     let foods = use_context::<Resource<Option<Database>>>();
     use_back_handler(move |_| open.close());
@@ -459,10 +451,10 @@ pub fn CameraScreen(
 
     // The day so far, and the AI's foods on the plate.
     let plate = state.plate.read().clone();
-    let day = day_totals(&state.log.read(), plate.date);
-    let goal = coach.read().target_for(plate.date).kcal;
-    let plate_totals = plate.totals();
-    let eaten = day.get_or_zero(Nutrient::Energy) + plate_totals.get_or_zero(Nutrient::Energy);
+    let target = coach.read().target_for(plate.date);
+    let goal = target.kcal;
+    let totals = day_totals(&state.log.read(), plate.date) + &plate.totals();
+    let eaten = totals.get_or_zero(Nutrient::Energy);
     let meal_items: Vec<PlateItem> = plate
         .items
         .iter()
@@ -476,11 +468,11 @@ pub fn CameraScreen(
     let meal: NutrientProfile = meal_items.iter().map(|i| &i.nutrients).sum();
     let meal_kcal = meal.get_or_zero(Nutrient::Energy);
     let left = goal - eaten;
-    let today = chrono::Local::now().date_naive();
-    let day_label = if plate.date == today {
-        "Today".to_string()
+    let day_label = plate.date.format("%a %-d %b").to_string();
+    let when = if plate.date == chrono::Local::now().date_naive() {
+        " today"
     } else {
-        plate.date.format("%a %-d %b").to_string()
+        ""
     };
 
     let close = move |_: Event<MouseData>| open.close();
@@ -547,12 +539,12 @@ pub fn CameraScreen(
                 div { class: "cam-ring-veil" }
                 Ring { arcs, class: "answer" }
                 div { class: "cam-centre", role: "img", aria_label: "{summary}",
-                    span { class: "cam-kcal num", {prefs::energy(meal_kcal)} }
+                    span { class: "cam-kcal num", {energy(meal_kcal)} }
                     span { class: "cam-unit", {prefs::energy_symbol()} }
                     if over {
-                        span { class: "cam-after over num", "{prefs::energy(-after)} over" }
+                        span { class: "cam-after over num", "{energy(-after)} over" }
                     } else {
-                        span { class: "cam-after num", "{prefs::energy(after)} left after" }
+                        span { class: "cam-after num", "{energy(after)} left after" }
                     }
                 }
                 for (index , (item , corner)) in chips.into_iter().zip(corners).enumerate() {
@@ -570,21 +562,18 @@ pub fn CameraScreen(
             Ring { arcs: Vec::new(), class: "dim" }
         },
         _ => rsx! {
-            Ring { arcs: day_arcs(eaten, goal), class: "" }
-            span { class: if left < 0.0 { "cam-pill cam-left over" } else { "cam-pill cam-left" },
-                if left < 0.0 {
-                    span { class: "num", {prefs::energy(-left)} }
-                    " {prefs::energy_symbol()} over today"
-                } else {
-                    span { class: "num", {prefs::energy(left)} }
-                    " {prefs::energy_symbol()} left today"
-                }
+            MacroDial { totals, target }
+            span { class: if left < 0.0 { "cam-left over" } else { "cam-left" },
+                span { class: "num", {energy(left.abs())} }
+                " {prefs::energy_symbol()}"
+                if left < 0.0 { " over{when}" } else { " left{when}" }
             }
         },
     };
 
     rsx! {
-        div { class: "cam", role: "dialog", aria_label: "Camera",
+        div { class: if mode == Mode::Barcode { "cam cam-barcode" } else { "cam" },
+            role: "dialog", aria_label: "Camera", aria_modal: "true",
             // The picture: the live camera, or the photo being analysed.
             if live_needed && problem.is_none() {
                 LiveVideo { live, mode, on_photo, on_code }
@@ -594,8 +583,6 @@ pub fn CameraScreen(
                     img { class: "cam-media", src: "{photo}", alt: "" }
                 }
             }
-            div { class: "cam-scrim" }
-
             // Top bar.
             div { class: "cam-top",
                 button { class: "cam-round", aria_label: "Close camera", onclick: close,
@@ -652,6 +639,9 @@ pub fn CameraScreen(
             // The viewfinder.
             div { class: "{stage_class}",
                 match mode {
+                    Mode::Barcode if problem.is_some() => rsx! {
+                        div { class: "cam-unavailable", aria_hidden: "true", Icon { name: "barcode" } }
+                    },
                     Mode::Barcode => rsx! {
                         div { class: if matches!(scan(), Scan::Found { .. }) { "cam-frame found" } else { "cam-frame" },
                             match scan() {
@@ -659,7 +649,7 @@ pub fn CameraScreen(
                                     span { class: "cam-pill cam-frame-note", aria_live: "polite", "Looking up {code}…" }
                                 },
                                 Scan::Found { .. } => rsx! {
-                                    span { class: "cam-pill cam-frame-note found",
+                                    span { class: "cam-pill cam-frame-note found", role: "status",
                                         span { class: "cam-tick", Icon { name: "check" } }
                                         "Found it"
                                     }
@@ -690,7 +680,7 @@ pub fn CameraScreen(
                                     button { class: "primary", onclick: move |_| describing.set(true), "Describe it" }
                                 },
                                 Mode::Barcode => rsx! {
-                                    button { class: "primary", onclick: close, "Type the barcode" }
+                                    button { class: "primary", onclick: move |_| on_type.call(()), "Type the barcode" }
                                 },
                             }
                         }
@@ -704,6 +694,8 @@ pub fn CameraScreen(
                             match scan() {
                                 Scan::Found { code, food, item } => {
                                     let skip_code = code.clone();
+                                    let instant = plate.items.is_empty() && state.recipe_edit.read().is_none() && !ai_log::pending();
+                                    let serving = (*item).clone();
                                     let kcal = item.nutrients.get_or_zero(Nutrient::Energy);
                                     let name = food.name.clone();
                                     let amount = item.amount.clone();
@@ -713,7 +705,7 @@ pub fn CameraScreen(
                                     rsx! {
                                         section { class: "cam-card cam-product", aria_label: "Product found",
                                             div { class: "cam-product-head",
-                                                span { class: "cam-product-icon", Icon { name: "barcode" } }
+                                                {super::food_icon(&name)}
                                                 div { class: "cam-product-name",
                                                     span { class: "cam-product-title", "{name}" }
                                                     span { class: "muted small", "{amount}" }
@@ -731,7 +723,7 @@ pub fn CameraScreen(
                                             }
                                             div { class: "cam-product-numbers num",
                                                 span {
-                                                    span { class: "cam-product-kcal", {prefs::energy(kcal)} }
+                                                    span { class: "cam-product-kcal", {energy(kcal)} }
                                                     span { class: "muted", " {prefs::energy_symbol()}" }
                                                 }
                                                 span { class: "cam-macros",
@@ -743,13 +735,23 @@ pub fn CameraScreen(
                                             div { class: "cam-buttons",
                                                 button { onclick: move |_| on_detail.call((*food).clone()), "Amount" }
                                                 button {
-                                                    class: "primary",
+                                                    class: if !instant { "primary" },
                                                     onclick: move |_| {
                                                         state.add_to_plate((*item).clone());
                                                         just_added.set(Some((code.clone(), chrono::Utc::now().timestamp_millis())));
                                                         scan.set(Scan::Scanning);
                                                     },
                                                     "Add to plate"
+                                                }
+                                                if instant {
+                                                    button {
+                                                        class: "primary",
+                                                        onclick: move |_| {
+                                                            open.close();
+                                                            state.log_serving(serving.clone());
+                                                        },
+                                                        "Log now"
+                                                    }
                                                 }
                                             }
                                         }
@@ -779,7 +781,7 @@ pub fn CameraScreen(
                                         span { class: "cam-side" }
                                         span { class: "cam-scanning", aria_hidden: "true", Icon { name: "barcode" } }
                                         div { class: "cam-side",
-                                            button { class: "cam-round big", aria_label: "Type the barcode", onclick: close,
+                                            button { class: "cam-round big", aria_label: "Type the barcode", onclick: move |_| on_type.call(()),
                                                 Icon { name: "type" }
                                             }
                                             span { "Type it" }
@@ -790,7 +792,7 @@ pub fn CameraScreen(
                         },
                         Mode::Meal if !ai_ready => rsx! {
                             div { class: "cam-card",
-                                p { "Log a meal from a photo with an AI service and your own API key, such as Google Gemini (which has a free tier). Set one up first." }
+                                p { "To log a meal from a photo, connect an AI service first." }
                                 div { class: "cam-buttons",
                                     button { onclick: move |_| set_mode(Mode::Barcode), "Scan a barcode" }
                                     button {
@@ -798,7 +800,7 @@ pub fn CameraScreen(
                                         onclick: move |_| {
                                             open.close();
                                             state.hide_plate();
-                                            navigator().push(Route::More {});
+                                            navigator().push(Route::MoreSection { section: "ai".into() });
                                         },
                                         "Set up AI logging"
                                     }
@@ -1057,10 +1059,19 @@ mod tests {
     }
 
     #[test]
-    fn day_ring_is_the_share_eaten() {
-        assert!(close(day_arcs(988.0, 1894.0)[0].len, 52.16));
-        assert!(close(day_arcs(2500.0, 1894.0)[0].len, 100.0));
-        assert!(close(day_arcs(-10.0, 1894.0)[0].len, 0.0));
+    fn scanned_serving_uses_the_label_or_a_hundred_grams() {
+        let mut oats = crate::foods::food_by_id("oats").unwrap().clone();
+        let serving = default_item(&oats).unwrap();
+        assert_eq!(serving.amount, "1 cup (80 g)");
+        assert!(close(
+            serving.nutrients.get_or_zero(Nutrient::Energy),
+            303.2
+        ));
+
+        oats.servings.clear();
+        let fallback = default_item(&oats).unwrap();
+        assert_eq!(fallback.amount, "100 g");
+        assert_eq!(fallback.nutrients, oats.per_100g);
     }
 
     #[test]

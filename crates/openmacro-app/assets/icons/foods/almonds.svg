@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="almonds-bun" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffe29e"/>
+<stop offset="33%" stop-color="#ffbc50"/>
+<stop offset="70%" stop-color="#ef8831"/>
+<stop offset="100%" stop-color="#af4716"/>
+</radialGradient>
+</defs>
+<g transform="translate(23 20) rotate(-41) scale(0.96)">
+<path d="M0-18Q-16-1-9 11Q0 23 9 11Q15-1 0-18Z" fill="url(#almonds-bun)" stroke="#a44a17" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1-12Q-4 4 0 12M4-6Q8 5 5 10" fill="none" stroke="#a5441a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<path d="M-4-5Q-7 3-5 8" fill="none" stroke="#fff5b4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<g transform="translate(46 21) rotate(15) scale(1.0)">
+<path d="M0-18Q-16-1-9 11Q0 23 9 11Q15-1 0-18Z" fill="url(#almonds-bun)" stroke="#a44a17" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1-12Q-4 4 0 12M4-6Q8 5 5 10" fill="none" stroke="#a5441a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<path d="M-4-5Q-7 3-5 8" fill="none" stroke="#fff5b4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<g transform="translate(20 44) rotate(-124) scale(1.1)">
+<path d="M0-18Q-16-1-9 11Q0 23 9 11Q15-1 0-18Z" fill="url(#almonds-bun)" stroke="#a44a17" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1-12Q-4 4 0 12M4-6Q8 5 5 10" fill="none" stroke="#a5441a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<path d="M-4-5Q-7 3-5 8" fill="none" stroke="#fff5b4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<g transform="translate(43 46) rotate(40) scale(1)">
+<path d="M0-18Q-16-1-9 11Q0 23 9 11Q15-1 0-18Z" fill="url(#almonds-bun)" stroke="#a44a17" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1-12Q-4 4 0 12M4-6Q8 5 5 10" fill="none" stroke="#a5441a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<path d="M-4-5Q-7 3-5 8" fill="none" stroke="#fff5b4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+</svg>

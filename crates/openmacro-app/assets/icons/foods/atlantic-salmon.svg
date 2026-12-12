@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="atlantic-salmon-navy" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#24617c"/>
+<stop offset="33%" stop-color="#164265"/>
+<stop offset="70%" stop-color="#0e254e"/>
+<stop offset="100%" stop-color="#08192d"/>
+</radialGradient>
+<radialGradient id="atlantic-salmon-orange" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffde64"/>
+<stop offset="33%" stop-color="#ff9839"/>
+<stop offset="70%" stop-color="#ff5e15"/>
+<stop offset="100%" stop-color="#e92f1f"/>
+</radialGradient>
+<radialGradient id="atlantic-salmon-red" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffb861"/>
+<stop offset="33%" stop-color="#ff674b"/>
+<stop offset="70%" stop-color="#ff3956"/>
+<stop offset="100%" stop-color="#ce1848"/>
+</radialGradient>
+</defs>
+<g transform="rotate(-24 32 32)">
+<path d="M4 17L41 10Q48 8 51 14L61 42Q61 49 53 50L12 54Q6 54 6 47Z" fill="url(#atlantic-salmon-navy)"/>
+<path d="M3 16L43 9Q48 8 51 15L60 35Q61 41 54 42L10 47Q4 48 4 40Z" fill="url(#atlantic-salmon-orange)"/>
+<path d="M3 17L45 9Q50 8 51 14L56 27Q56 31 50 32L5 38Z" fill="url(#atlantic-salmon-red)"/>
+<g transform="translate(9 0.0)">
+<path d="M1 18Q1 26 6 29L5 35L9 44" fill="none" stroke="#ffeab7" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round" opacity="0.87"/>
+</g>
+<g transform="translate(19 -1.5)">
+<path d="M1 18Q1 26 6 29L5 35L9 44" fill="none" stroke="#ffeab7" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round" opacity="0.87"/>
+</g>
+<g transform="translate(29 -3.0)">
+<path d="M1 18Q1 26 6 29L5 35L9 44" fill="none" stroke="#ffeab7" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round" opacity="0.87"/>
+</g>
+<g transform="translate(39 -4.5)">
+<path d="M1 18Q1 26 6 29L5 35L9 44" fill="none" stroke="#ffeab7" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round" opacity="0.87"/>
+</g>
+<path d="M10 47L55 41" fill="none" stroke="#ffd9d1" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+</svg>

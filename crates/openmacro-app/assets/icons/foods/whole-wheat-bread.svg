@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="whole-wheat-bread-brown" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffc578"/>
+<stop offset="33%" stop-color="#e88c42"/>
+<stop offset="70%" stop-color="#ab4519"/>
+<stop offset="100%" stop-color="#782323"/>
+</radialGradient>
+<radialGradient id="whole-wheat-bread-cream" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdf2"/>
+<stop offset="33%" stop-color="#fff3d6"/>
+<stop offset="70%" stop-color="#ffcf8f"/>
+<stop offset="100%" stop-color="#ffab63"/>
+</radialGradient>
+<radialGradient id="whole-wheat-bread-wheat" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffffb9"/>
+<stop offset="33%" stop-color="#ffc969"/>
+<stop offset="70%" stop-color="#dc8b38"/>
+<stop offset="100%" stop-color="#b9622c"/>
+</radialGradient>
+</defs>
+<g transform="translate(16 3)">
+<path d="M9 23Q-2 12 10 6Q23-1 38 5Q51 11 42 21L42 38Q42 43 37 43H14Q8 43 8 37Z" fill="url(#whole-wheat-bread-brown)" stroke="#8c3820" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M13 20Q5 13 12 10Q25 3 37 10Q44 13 37 20L37 35Q37 38 34 38H16Q13 38 13 34Z" fill="url(#whole-wheat-bread-cream)"/>
+<ellipse cx="20" cy="17" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="32" cy="21" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="22" cy="29" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="18" cy="26" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="28" cy="14" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="33" cy="32" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+</g>
+<g transform="translate(8 9)">
+<path d="M9 23Q-2 12 10 6Q23-1 38 5Q51 11 42 21L42 38Q42 43 37 43H14Q8 43 8 37Z" fill="url(#whole-wheat-bread-brown)" stroke="#8c3820" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M13 20Q5 13 12 10Q25 3 37 10Q44 13 37 20L37 35Q37 38 34 38H16Q13 38 13 34Z" fill="url(#whole-wheat-bread-cream)"/>
+<ellipse cx="20" cy="17" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="32" cy="21" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="22" cy="29" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="18" cy="26" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="28" cy="14" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="33" cy="32" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+</g>
+<g transform="translate(0 15)">
+<path d="M9 23Q-2 12 10 6Q23-1 38 5Q51 11 42 21L42 38Q42 43 37 43H14Q8 43 8 37Z" fill="url(#whole-wheat-bread-brown)" stroke="#8c3820" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M13 20Q5 13 12 10Q25 3 37 10Q44 13 37 20L37 35Q37 38 34 38H16Q13 38 13 34Z" fill="url(#whole-wheat-bread-cream)"/>
+<ellipse cx="20" cy="17" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="32" cy="21" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="22" cy="29" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="18" cy="26" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="28" cy="14" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+<ellipse cx="33" cy="32" rx="1.6" ry="2.2" fill="url(#whole-wheat-bread-wheat)"/>
+</g>
+</svg>

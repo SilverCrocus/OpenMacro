@@ -54,6 +54,8 @@ pub struct PlateItem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plate {
     pub open: bool,
+    /// One opening of the logger can go straight to a particular tool.
+    pub start_tab: Option<crate::prefs::FoodEntryTab>,
     pub date: NaiveDate,
     pub hour: u32,
     pub items: Vec<PlateItem>,
@@ -69,6 +71,7 @@ impl Plate {
     pub fn closed(date: NaiveDate) -> Self {
         Self {
             open: false,
+            start_tab: None,
             date,
             hour: 8,
             items: Vec::new(),
@@ -519,8 +522,24 @@ impl AppState {
     pub fn open_plate(mut self, date: NaiveDate, hour: u32) {
         let mut plate = self.plate.write();
         plate.open = true;
+        plate.start_tab = None;
         plate.date = date;
         plate.hour = hour;
+    }
+
+    /// The dashboard shortcut reuses the saved area and filters. Keep the
+    /// original date and time if the sheet already holds an unfinished meal.
+    pub fn open_nearby(mut self, date: NaiveDate, hour: u32) {
+        let mut plate = self.plate.write();
+        if plate.items.is_empty() {
+            plate.date = date;
+            plate.hour = hour;
+        }
+        plate.start_tab = Some(crate::prefs::FoodEntryTab::EatOut);
+        plate.open = true;
+        let mut near = crate::places::NEAR_ME.write();
+        near.open = true;
+        near.place = None;
     }
 
     /// Hides the logging sheet but keeps what's on the plate for later.
@@ -555,7 +574,31 @@ impl AppState {
     }
 
     /// Moves everything on the plate into the log at the plate's date and hour.
-    pub fn log_plate(mut self) {
+    pub fn log_plate(self) {
+        self.commit_plate();
+    }
+
+    /// A one-tap serving can be undone without affecting an earlier entry.
+    /// A plate with other food on it always stays in the review flow.
+    pub fn log_serving(self, item: PlateItem) {
+        let name = item.name.clone();
+        if !self.plate.peek().items.is_empty() || self.recipe_edit.peek().is_some() {
+            self.add_to_plate(item);
+            return;
+        }
+        let date = self.plate.peek().date.format("%a %-d %b").to_string();
+        self.add_to_plate(item);
+        let logged = self.commit_plate();
+        crate::components::toast::show(
+            format!("Logged {name} · {date}"),
+            Some(crate::components::toast::Undo::Entries {
+                remove: logged.into_iter().map(|entry| entry.id).collect(),
+                restore: Vec::new(),
+            }),
+        );
+    }
+
+    fn commit_plate(mut self) -> Vec<LogEntry> {
         let (number, date, hour, items, meal) = {
             let mut plate = self.plate.write();
             let number = plate.number;
@@ -590,6 +633,7 @@ impl AppState {
         self.selected_date.set(date);
         // A second opinion still on its way now updates the logged meal.
         crate::second_opinion::plate_logged(self, number, &logged);
+        logged
     }
 
     /// Replaces the logged entries with ids in `remove` by `add`, such as a

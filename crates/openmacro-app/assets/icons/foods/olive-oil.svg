@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="olive-oil-green" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#aff791"/>
+<stop offset="33%" stop-color="#4dd86e"/>
+<stop offset="70%" stop-color="#11ad59"/>
+<stop offset="100%" stop-color="#03875e"/>
+</radialGradient>
+<radialGradient id="olive-oil-gold" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdca"/>
+<stop offset="33%" stop-color="#ffe871"/>
+<stop offset="70%" stop-color="#fdb937"/>
+<stop offset="100%" stop-color="#ee7326"/>
+</radialGradient>
+<radialGradient id="olive-oil-cream" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdf2"/>
+<stop offset="33%" stop-color="#fff3d6"/>
+<stop offset="70%" stop-color="#ffcf8f"/>
+<stop offset="100%" stop-color="#ffab63"/>
+</radialGradient>
+<linearGradient id="olive-oil-jade" x1=".3" x2=".53" y1="0" y2="1">
+<stop offset="0%" stop-color="#76e1b1"/>
+<stop offset="33%" stop-color="#19b68c"/>
+<stop offset="70%" stop-color="#007967"/>
+<stop offset="100%" stop-color="#064765"/>
+</linearGradient>
+</defs>
+<g transform="rotate(12 32 32)">
+<path d="M25 9H39V23C39 29 50 26 50 37V54Q50 59 44 59H20Q14 59 14 54V37C14 26 25 29 25 23Z" fill="url(#olive-oil-green)"/>
+<rect x="24" y="4" width="16" height="11" rx="3" fill="url(#olive-oil-gold)"/>
+<rect x="27" y="7" width="7" height="6" rx="2" fill="#fff0b2"/>
+<path d="M14 33Q32 38 50 33V53Q32 58 14 53Z" fill="url(#olive-oil-cream)"/>
+<g transform="translate(30 46) rotate(-22) scale(0.48)">
+<path d="M0 0Q-19-10 0-27Q19-10 0 0Z" fill="url(#olive-oil-green)"/>
+<path d="M0-1V-16" fill="none" stroke="#227558" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<g transform="translate(30 46) rotate(60) scale(0.43)">
+<path d="M0 0Q-19-10 0-27Q19-10 0 0Z" fill="url(#olive-oil-green)"/>
+<path d="M0-1V-16" fill="none" stroke="#227558" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<ellipse cx="34" cy="47" rx="6.8" ry="5.3" fill="url(#olive-oil-jade)" transform="rotate(-24 34 47)"/>
+<path d="M19 34V50" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+</svg>

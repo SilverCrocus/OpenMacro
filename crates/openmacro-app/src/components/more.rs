@@ -38,68 +38,70 @@ pub fn More() -> Element {
     let ai = if crate::ai::ready() { "On" } else { "Off" };
 
     rsx! {
-        header { class: "page-header",
-            h1 { "More" }
-        }
-        Link { to: page("profile"), class: "card profile-card",
-            span { class: "profile-avatar", Icon { name: "user" } }
-            span { class: "profile-text",
-                span { class: "profile-name", "Your profile" }
-                span { class: "muted small", "{summary}" }
-                span { class: "muted small", "{estimate}" }
+        div { class: "more-view",
+            header { class: "page-header",
+                h1 { "More" }
             }
-            span { class: "list-chevron", Icon { name: "right" } }
-        }
-        h3 { class: "list-heading", "App" }
-        div { class: "list-group",
-            ListRow {
-                to: page("display"),
-                icon: "palette",
-                tone: "accent",
-                label: "Display",
-                value: display,
+            Link { to: page("profile"), class: "card profile-card",
+                span { class: "profile-avatar", Icon { name: "brand" } }
+                span { class: "profile-text",
+                    span { class: "profile-name", "Your profile" }
+                    span { class: "muted small", "{summary}" }
+                    span { class: "muted small", "{estimate}" }
+                }
+                span { class: "list-chevron", Icon { name: "right" } }
             }
-            ListRow {
-                to: page("foods"),
-                icon: "database",
-                tone: "success",
-                label: "Food database",
-                value: region,
-            }
-            ListRow {
-                to: page("ai"),
-                icon: "sparkles",
-                tone: "trend",
-                label: "AI logging",
-                value: ai,
-            }
-        }
-        // Apple Health isn't connected yet, so iOS has no Connections.
-        if cfg!(not(any(target_arch = "wasm32", target_os = "ios"))) {
-            h3 { class: "list-heading", "Connections" }
+            h3 { class: "list-heading", "App" }
             div { class: "list-group",
                 ListRow {
-                    to: page("health"),
-                    icon: "heart",
-                    tone: "protein",
-                    label: "Health Connect",
-                    value: health_value(),
+                    to: page("display"),
+                    icon: "display",
+                    tone: "accent",
+                    label: "Display",
+                    value: display,
+                }
+                ListRow {
+                    to: page("foods"),
+                    icon: "database",
+                    tone: "success",
+                    label: "Food database",
+                    value: region,
+                }
+                ListRow {
+                    to: page("ai"),
+                    icon: "ai",
+                    tone: "trend",
+                    label: "AI logging",
+                    value: ai,
                 }
             }
-        }
-        h3 { class: "list-heading", "Your data" }
-        div { class: "list-group",
-            ListRow {
-                to: page("data"),
-                icon: "cloud",
-                tone: "water",
-                label: "Backup and export",
+            // Apple Health isn't connected yet, so iOS has no Connections.
+            if cfg!(not(any(target_arch = "wasm32", target_os = "ios"))) {
+                h3 { class: "list-heading", "Connections" }
+                div { class: "list-group",
+                    ListRow {
+                        to: page("health"),
+                        icon: "heart",
+                        tone: "protein",
+                        label: "Health Connect",
+                        value: health_value(),
+                    }
+                }
             }
-            ListRow {
-                to: page("about"),
-                icon: "info",
-                label: "About",
-                value: crate::updater::CURRENT_VERSION,
+            h3 { class: "list-heading", "Your data" }
+            div { class: "list-group",
+                ListRow {
+                    to: page("data"),
+                    icon: "backup",
+                    tone: "water",
+                    label: "Backup and export",
+                }
+                ListRow {
+                    to: page("about"),
+                    icon: "about",
+                    label: "About",
+                    value: crate::updater::CURRENT_VERSION,
+                }
             }
         }
     }

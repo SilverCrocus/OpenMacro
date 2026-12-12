@@ -1,0 +1,141 @@
+/* Nearby places and menus share the same rows as the food picker. */
+.chain-list .result-main, .nearby-list .result-main, .order-list .result-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-block: 14px;
+}
+.chain-list .result-info, .nearby-list .result-info, .order-list .result-info {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+.chain-list .entry-name, .nearby-list .entry-name, .order-list .entry-name {
+  font-weight: 650;
+  font-size: 16px;
+  letter-spacing: -.025em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chain-list .result-main > .icon, .nearby-list .result-main > .icon {
+  width: 16px;
+  color: var(--muted);
+}
+.food-logger :is(.chain-list, .nearby-list, .order-list) .food-icon {
+  width: 48px;
+  height: 48px;
+  background: var(--surface);
+  border-radius: 15px;
+}
+.near-head .entry-name { font-size: 17px; font-weight: 670; letter-spacing: -.03em; }
+.near-left strong { font-weight: 610; color: var(--text); }
+.near-left strong.protein { color: var(--protein); }
+.near-search { border-radius: 14px; background: var(--surface); }
+.near-search:focus-within { outline: 2px solid var(--accent); }
+.near-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: 2px;
+  mask-image: linear-gradient(to left, transparent, black 12px);
+  padding-right: 12px;
+}
+.near-chips .chip { font-size: 12px; background: var(--surface); padding: 8px 12px; min-height: 36px; white-space: nowrap; }
+.near-chips .chip.active { color: var(--accent); background: var(--accent-soft); }
+.near-map-wrap #near-map { height: clamp(214px, 27vh, 320px); min-height: 0; border-radius: 20px; }
+.nearby-list .entry-sub, .order-list .entry-sub {
+  font-size: 12px;
+  white-space: normal;
+  letter-spacing: -.01em;
+}
+.near-dish { font-size: 13px; margin-top: 6px; }
+.near-nutrients { font-size: 12px; margin-top: 3px; }
+.near-nutrients b { padding-right: 8px; border-right: 1px solid var(--surface-3); font-weight: 610; }
+.near-nutrients .macro-tag, .order-list .macro-tag + .macro-tag { margin-left: 5px; }
+.nearby-list .place-open, .place-hours.place-open { color: var(--accent); font-weight: 540; }
+.place-actions a.button { background: var(--surface); font-size: 13px; min-height: 39px; }
+.place-actions a.button:first-child { background: var(--accent-soft); color: var(--accent); }
+.place-actions .icon { width: 17px; }
+.chain-heading { display: flow-root; margin-block: 10px 17px; }
+.food-logger .chain-heading .food-icon { float: right; width: 69px; height: 69px; font-size: 43px; }
+.chain-heading:has(.place-meta) .food-icon { margin-top: 3px; }
+.chain-heading:not(:has(.place-meta)) { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; margin-block: 2px 12px; }
+.chain-heading:not(:has(.place-meta)) .detail-title { margin: 0; }
+.chain-heading .detail-title { font-size: 28px; margin: 0 0 13px; line-height: 1.15; letter-spacing: -.04em; }
+.chain-heading .place-actions { margin: 12px 0 4px; }
+.meal-budget { background: var(--surface); border-radius: 18px; padding: 16px; color: var(--muted); font-size: 12px; }
+.meal-caption { font-size: 14px; font-weight: 580; letter-spacing: -.02em; }
+.meal-numbers, .meal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 9px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.015em;
+}
+.meal-numbers { margin: 7px 0 11px; }
+.meal-numbers b { color: var(--text); font-size: 19px; font-weight: 665; letter-spacing: -.035em; }
+.meal-numbers b.protein { color: var(--protein); }
+.meal-meter {
+  display: flex;
+  height: 10px;
+  background: var(--surface-3);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 8px;
+  mask-image: repeating-linear-gradient(90deg, black 0 6px, transparent 6px 8px);
+}
+.meal-meter span:first-child { background: var(--plot-kcal); }
+.meal-meter span:last-child { background: var(--accent); }
+.meal-legend span:first-child::before, .meal-legend span:nth-child(2)::before {
+  content: "";
+  display: inline-block;
+  margin-right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.meal-legend span:nth-child(2) { color: var(--accent); }
+.meal-legend span:last-child { margin-left: auto; }
+.order-preview p { margin: 5px 0; }
+.order-list .entry-tip { color: var(--muted); margin-top: 6px; }
+.order-list .entry-sub { color: var(--text); margin-top: 4px; text-wrap: pretty; }
+.order-list button[aria-pressed="true"] .entry-name { color: var(--accent); }
+.order-list button[aria-pressed="true"] .food-icon { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+.order-list .icon-btn.add { width: 42px; height: 42px; }
+.meal-confirm {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  background: linear-gradient(to top, var(--bg) 75%, transparent);
+  padding: 18px 0 6px;
+}
+.meal-confirm .primary { line-height: 1.3; font-size: 15px; min-height: 51px; white-space: normal; }
+@media (max-width: 365px) {
+  .meal-budget { padding: 12px; }
+  .meal-legend, .meal-numbers { font-size: 11px; }
+  .meal-numbers b { font-size: 17px; }
+  .food-logger :is(.order-list, .nearby-list) .food-icon { width: 38px; height: 38px; }
+}
+
+.find-food, .area-privacy { text-align: center; }
+.area-art { position: relative; margin: 22px auto 10px; width: min(240px, 65vw); }
+.area-art > svg:first-child { width: 100%; }
+.area-art .icon-nearby { position: absolute; width: 30%; height: auto; top: 2%; left: 35%; color: var(--brand); filter: drop-shadow(0 4px 4px #0003); }
+.find-food .area-art .food-icon { position: absolute; left: 5%; top: 32%; width: 23%; height: auto; }
+.find-food .area-art .food-icon:last-child { left: auto; right: 6%; top: 16%; }
+.find-food h2, .ai-setup h2 { font-size: 24px; margin: 0 0 7px; }
+.find-food p, .ai-setup p { color: var(--muted); margin: 0 auto 13px; font-size: 14px; line-height: 1.5; max-width: 350px; }
+.sample-area { background: var(--surface); color: var(--muted); font-size: 13px; padding: 12px 16px 2px; border-radius: 16px; }
+.sample-area .link-btn { margin: 0 auto; display: flex; align-items: center; min-height: 44px; font-weight: 640; font-size: 14px; }
+.sample-area .icon { width: 15px; }
+.near-suburb { gap: 7px; }
+.near-suburb input { border-radius: 16px; background: var(--surface); font-size: 16px; min-height: 48px; color: var(--text); }
+.area-privacy { margin-top: 18px; line-height: 1.5; }
+@media (max-height: 750px) {
+  .area-art { width: 164px; margin: 10px auto 2px; }
+  .find-food p { font-size: 13px; }
+  .sample-area { padding-top: 8px; }
+}

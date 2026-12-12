@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<linearGradient id="avocado-jade" x1=".3" x2=".53" y1="0" y2="1">
+<stop offset="0%" stop-color="#76e1b1"/>
+<stop offset="33%" stop-color="#19b68c"/>
+<stop offset="70%" stop-color="#007967"/>
+<stop offset="100%" stop-color="#064765"/>
+</linearGradient>
+<radialGradient id="avocado-lime" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#edff94"/>
+<stop offset="33%" stop-color="#bbf05a"/>
+<stop offset="70%" stop-color="#77cb32"/>
+<stop offset="100%" stop-color="#179544"/>
+</radialGradient>
+<radialGradient id="avocado-glow" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdaa"/>
+<stop offset="33%" stop-color="#ffee5a"/>
+<stop offset="70%" stop-color="#ffbd25"/>
+<stop offset="100%" stop-color="#ff8915"/>
+</radialGradient>
+<radialGradient id="avocado-brown" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffc578"/>
+<stop offset="33%" stop-color="#e88c42"/>
+<stop offset="70%" stop-color="#ab4519"/>
+<stop offset="100%" stop-color="#782323"/>
+</radialGradient>
+</defs>
+<path d="M34 5Q48-2 56 12Q60 20 56 33Q58 57 33 61Q8 64 6 43Q4 27 18 21Z" fill="url(#avocado-jade)"/>
+<path d="M35 5Q53-2 54 17Q51 25 51 36C50 59 17 65 8 47Q0 31 21 18Z" fill="url(#avocado-lime)"/>
+<path d="M36 10Q50 4 49 17Q46 30 46 35C46 52 19 60 13 43Q9 30 26 21Z" fill="url(#avocado-glow)"/>
+<path d="M13 30Q23 23 31 14" fill="none" stroke="#fffcd8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<circle cx="28" cy="38" r="14" fill="#b26a1f"/>
+<circle cx="28" cy="36" r="13" fill="url(#avocado-brown)"/>
+<ellipse cx="23" cy="30" rx="5.5" ry="2.695" fill="#fff" opacity="0.64" transform="rotate(-31 23 30)"/>
+</svg>

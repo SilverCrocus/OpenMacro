@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+  <radialGradient id="dough" cx=".37" cy=".06" r="1">
+    <stop stop-color="#fff0ad"/>
+    <stop offset=".31" stop-color="#ffc55c"/>
+    <stop offset=".69" stop-color="#f08c2a"/>
+    <stop offset="1" stop-color="#af4318"/>
+  </radialGradient>
+  <linearGradient id="cheese" x1=".24" y1=".12" x2=".6" y2="1">
+    <stop stop-color="#fff6ad"/>
+    <stop offset=".41" stop-color="#ffe370"/>
+    <stop offset=".8" stop-color="#ffb633"/>
+    <stop offset="1" stop-color="#ff8126"/>
+  </linearGradient>
+  <radialGradient id="tomato" cx=".23" cy=".08" r=".96">
+    <stop stop-color="#ff8761"/>
+    <stop offset=".55" stop-color="#ff4631"/>
+    <stop offset="1" stop-color="#c12038"/>
+  </radialGradient>
+</defs>
+<path d="M4 19L56 36L16 60Q9 64 9 56Z" fill="#ac481b"/>
+<path d="M5 15L57 32L14 57Q9 60 9 54Z" fill="#da4228"/>
+<path d="M7 15L56 29L43 38C39 40 44 49 38 49C33 49 37 42 33 44L14 56Q10 58 10 52Z" fill="url(#cheese)"/>
+<path d="M12 14C26 10 44 17 54 32" stroke="#c74d1d" stroke-width="14" stroke-linecap="round"/>
+<path d="M11 12C26 8 44 15 54 30" stroke="url(#dough)" stroke-width="14" stroke-linecap="round"/>
+<path d="M8 10Q12 7 19 8M26 9L30 10M41 15L45 18" stroke="#ffeab1" stroke-width="3" stroke-linecap="round"/>
+<ellipse cx="19" cy="26" rx="6.6" ry="6.2" fill="url(#tomato)"/>
+<ellipse cx="38" cy="31" rx="6.3" ry="5.8" fill="url(#tomato)"/>
+<ellipse cx="18" cy="43" rx="5.1" ry="5" fill="url(#tomato)"/>
+<path d="M16 25L18 23M36 30L38 28M16 42L17 41" stroke="#ffa371" stroke-width="2.1" stroke-linecap="round"/>
+<path d="M26 39Q23 31 31 31Q33 38 26 39M27 26Q25 19 33 20Q33 26 27 26" fill="#138354"/>
+<path d="M26 37Q25 32 31 31M27 24Q27 20 33 20" stroke="#8eef63" stroke-width="2" stroke-linecap="round"/>
+</svg>

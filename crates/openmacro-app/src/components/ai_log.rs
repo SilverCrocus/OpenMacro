@@ -484,10 +484,9 @@ pub(crate) fn service_label() -> &'static str {
     SETTINGS.read().provider.label()
 }
 
-#[component]
-pub fn AiTab() -> Element {
-    let state = use_context::<AppState>();
-
+/// The camera can switch from Barcode to Meal without opening the AI tab.
+/// Initialise both entry points against the plate that's actually open.
+pub(super) fn use_plate_round(state: AppState) {
     // A meal is finished once its plate has been logged or discarded, or
     // its foods taken off the plate. A photo or note left unsent goes too.
     use_hook(move || {
@@ -505,9 +504,6 @@ pub fn AiTab() -> Element {
             let round = ROUND.peek();
             (round.phase.clone(), round.plate)
         };
-        if phase == Phase::Asking {
-            return;
-        }
         if plate != number {
             *ROUND.write() = Round {
                 plate: number,
@@ -517,19 +513,27 @@ pub fn AiTab() -> Element {
             start_over();
         }
     });
+}
+
+#[component]
+pub fn AiTab() -> Element {
+    let state = use_context::<AppState>();
+    use_plate_round(state);
 
     if !ai::ready() {
         return rsx! {
             div { class: "pad ai-setup",
-                p { "Log a meal from a photo, or by describing it in a few words." }
+                Icon { name: "ai" }
+                h2 { "Log a meal with AI" }
+                p { "Take a photo or describe a meal, then review the foods and portions before logging." }
                 p { class: "muted small",
-                    "It uses an AI service with your own API key, such as Google Gemini (which has a free tier) or OpenRouter. Set one up first."
+                    "Connect your own API key. Your chosen AI service receives the photos and descriptions you submit."
                 }
                 button {
                     class: "primary",
                     onclick: move |_| {
                         state.hide_plate();
-                        navigator().push(Route::More {});
+                        navigator().push(Route::MoreSection { section: "ai".into() });
                     },
                     "Set up AI logging"
                 }

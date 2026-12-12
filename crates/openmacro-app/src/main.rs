@@ -34,6 +34,10 @@ pub use routes::Route;
 use state::{AppState, today};
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
+const DASHBOARD_CSS: Asset = asset!("/assets/dashboard.css");
+const DIARY_CSS: Asset = asset!("/assets/diary.css");
+const EAT_OUT_CSS: Asset = asset!("/assets/eat-out.css");
+const ICONS_CSS: Asset = asset!("/assets/icons.css");
 const ICON: Asset = asset!("/assets/icon-192.png");
 const INTER: Asset = asset!("/assets/fonts/inter-variable.woff2");
 
@@ -67,13 +71,13 @@ fn first_paint() -> dioxus::mobile::Config {
         .unwrap_or_default()
         .theme;
     let background = match theme {
-        prefs::Theme::Light => (0xf2, 0xf2, 0xf6, 0xff),
+        prefs::Theme::Light => (0xf4, 0xf6, 0xfb, 0xff),
         // System could be either, so it's dark like the splash screen.
-        prefs::Theme::Dark | prefs::Theme::System => (0x00, 0x00, 0x00, 0xff),
+        prefs::Theme::Dark | prefs::Theme::System => (0x0b, 0x11, 0x20, 0xff),
     };
     dioxus::mobile::Config::new()
         .with_custom_head(format!(
-            r#"<style>{}</style><link rel="stylesheet" href="{MAIN_CSS}"><script>document.documentElement.dataset.theme = "{}";</script>"#,
+            r#"<style>{}</style><link rel="stylesheet" href="{MAIN_CSS}"><link rel="stylesheet" href="{DASHBOARD_CSS}"><link rel="stylesheet" href="{DIARY_CSS}"><link rel="stylesheet" href="{EAT_OUT_CSS}"><link rel="stylesheet" href="{ICONS_CSS}"><script>document.documentElement.dataset.theme = "{}";</script>"#,
             font_face(),
             theme.code()
         ))
@@ -159,11 +163,15 @@ fn App() -> Element {
     rsx! {
         document::Title { "OpenMacro" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" }
-        document::Meta { name: "theme-color", content: "#000000" }
+        document::Meta { name: "theme-color", content: "#0b1120" }
         // On Android the stylesheet is in the page's own head (see first_paint).
         if cfg!(not(feature = "mobile")) {
             document::Style { {font_face()} }
             document::Stylesheet { href: MAIN_CSS }
+            document::Stylesheet { href: DASHBOARD_CSS }
+            document::Stylesheet { href: DIARY_CSS }
+            document::Stylesheet { href: EAT_OUT_CSS }
+            document::Stylesheet { href: ICONS_CSS }
         }
         document::Link { rel: "icon", href: ICON }
         Router::<Route> {}

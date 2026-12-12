@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="yogurt-iris" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#f9f5ff"/>
+<stop offset="33%" stop-color="#b7baff"/>
+<stop offset="70%" stop-color="#827aff"/>
+<stop offset="100%" stop-color="#4047d8"/>
+</radialGradient>
+<radialGradient id="yogurt-white" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffffff"/>
+<stop offset="33%" stop-color="#f6fbff"/>
+<stop offset="70%" stop-color="#dce4ff"/>
+<stop offset="100%" stop-color="#9dbcef"/>
+</radialGradient>
+<radialGradient id="yogurt-blue" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#b5f7ff"/>
+<stop offset="33%" stop-color="#6fc7ff"/>
+<stop offset="70%" stop-color="#4583fc"/>
+<stop offset="100%" stop-color="#3343c6"/>
+</radialGradient>
+<radialGradient id="yogurt-green" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#aff791"/>
+<stop offset="33%" stop-color="#4dd86e"/>
+<stop offset="70%" stop-color="#11ad59"/>
+<stop offset="100%" stop-color="#03875e"/>
+</radialGradient>
+</defs>
+<path d="M6 21Q10 56 17 57Q33 62 48 57Q54 54 58 21Z" fill="url(#yogurt-iris)"/>
+<path d="M9 37Q23 48 54 33L52 45Q27 58 12 48Z" fill="url(#yogurt-white)"/>
+<ellipse cx="32" cy="21" rx="29" ry="13" fill="url(#yogurt-iris)"/>
+<ellipse cx="32" cy="19" rx="28" ry="12" fill="url(#yogurt-white)"/>
+<ellipse cx="32" cy="19" rx="24" ry="9" fill="url(#yogurt-iris)"/>
+<path d="M8 20Q10 14 22 12Q33 11 34 4Q39 5 39 10Q53 11 56 20Q42 34 8 20Z" fill="url(#yogurt-white)"/>
+<path d="M20 20Q32 22 40 15" fill="none" stroke="#b5cdf6" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<circle cx="36" cy="40" r="8.5" fill="url(#yogurt-blue)"/>
+<circle cx="28" cy="45" r="7.5" fill="url(#yogurt-iris)"/>
+<ellipse cx="26" cy="42" rx="3.7" ry="1.813" fill="#fff" opacity="0.84" transform="rotate(-36 26 42)"/>
+<path d="M32 36Q27 37 24 30Q31 29 32 36Z" fill="url(#yogurt-green)"/>
+<path d="M12 32L16 47" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.53"/>
+</svg>

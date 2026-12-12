@@ -4,8 +4,11 @@ use chrono::{Datelike, Duration, NaiveDate};
 use dioxus::prelude::*;
 use openmacro_core::expenditure::DayStatus;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
+use openmacro_core::targets::MacroTargets;
 
-use super::{Icon, MacroStrip, Ring, food_icon, hour_label, macro_tags};
+use super::dashboard::{MacroDial, energy, macros};
+use super::{Icon, fmt0, food_icon, hour_label, macro_tags};
+use crate::prefs;
 use crate::state::{
     AppState, CoachSnapshot, Copying, LogEntry, current_hour, day_totals, today, week_start,
 };
@@ -51,99 +54,141 @@ pub fn FoodLog() -> Element {
     let title = day_title(selected);
 
     rsx! {
-        div { class: "sticky-head",
-            header { class: "page-header",
-                h1 { "{title}" }
-                div { class: "header-actions",
-                    button {
-                        class: "icon-btn",
-                        aria_label: "Previous week",
-                        onclick: move |_| state.selected_date.set(selected - Duration::days(7)),
-                        Icon { name: "left" }
-                    }
-                    button { class: "chip", onclick: move |_| state.selected_date.set(today()), "Today" }
-                    button {
-                        class: "icon-btn",
-                        aria_label: "Next week",
-                        onclick: move |_| state.selected_date.set(selected + Duration::days(7)),
-                        Icon { name: "right" }
+        div { class: "diary",
+            div { class: "sticky-head",
+                header { class: "page-header",
+                    h1 { "{title}" }
+                    div { class: "header-actions",
+                        button {
+                            class: "icon-btn",
+                            aria_label: "Previous week",
+                            onclick: move |_| state.selected_date.set(selected - Duration::days(7)),
+                            Icon { name: "left" }
+                        }
+                        button { class: "chip", onclick: move |_| state.selected_date.set(today()), "Today" }
+                        button {
+                            class: "icon-btn",
+                            aria_label: "Next week",
+                            onclick: move |_| state.selected_date.set(selected + Duration::days(7)),
+                            Icon { name: "right" }
+                        }
                     }
                 }
-            }
-            div { class: "week-strip",
-                for (date , fraction , tone) in week {
-                    button {
-                        key: "{date}",
-                        class: if date == selected { "day-pill selected" } else { "day-pill" },
-                        aria_label: date.format("%A %-d %B").to_string(),
-                        onclick: move |_| state.selected_date.set(date),
-                        span { class: "dow", {date.format("%a").to_string()} }
-                        span { class: "day-ring",
-                            Ring { fraction, size: 30, tone }
-                            if tone == "hit" {
-                                Icon { name: "check" }
+                div { class: "week-strip",
+                    for (date , fraction , tone) in week {
+                        button {
+                            key: "{date}",
+                            class: if date == selected { "day-pill selected" } else { "day-pill" },
+                            aria_label: format!("{}, {:.0}% of energy target", date.format("%A %-d %B"), fraction * 100.0),
+                            aria_pressed: date == selected,
+                            onclick: move |_| state.selected_date.set(date),
+                            span { class: "dow", {date.format("%a").to_string()} }
+                            span { class: "dom", "{date.day()}" }
+                            span { class: "day-track {tone}", aria_hidden: "true",
+                                span { style: "width: {fraction.clamp(0.0, 1.0) * 100.0}%" }
                             }
                         }
-                        span { class: "dom", "{date.day()}" }
                     }
                 }
+                DaySummary { totals, target }
             }
-            MacroStrip { totals, target }
-        }
-        div { class: "day-status",
-            // One control: how fully the day was logged, which decides how
-            // the expenditure estimate counts it.
-            div {
-                class: "segmented day-status-options",
-                role: "group",
-                aria_label: "How this day was logged",
-                for (value , label) in [
-                    (DayStatus::Normal, "Fully logged"),
-                    (DayStatus::Partial, "Partly logged"),
-                    (DayStatus::Fasted, "Fasted"),
-                ]
-                {
-                    button {
-                        key: "{label}",
-                        class: if status == value { "active" },
-                        aria_pressed: status == value,
-                        onclick: move |_| state.set_day_status(selected, value),
-                        "{label}"
-                    }
-                }
-            }
-            if !entries.is_empty() {
-                {
-                    let day = entries.clone();
-                    rsx! {
+            div { class: "day-status",
+                // One control: how fully the day was logged, which decides how
+                // the expenditure estimate counts it.
+                div {
+                    class: "segmented day-status-options",
+                    role: "group",
+                    aria_label: "How this day was logged",
+                    for (value , label) in [
+                        (DayStatus::Normal, "Fully logged"),
+                        (DayStatus::Partial, "Partly logged"),
+                        (DayStatus::Fasted, "Fasted"),
+                    ]
+                    {
                         button {
-                            class: "icon-btn copy-day",
-                            aria_label: "Copy day",
-                            onclick: move |_| {
-                                state
-                                    .copying
-                                    .set(
-                                        Some(Copying {
-                                            entries: day.clone(),
-                                            whole_day: true,
-                                        }),
-                                    )
-                            },
-                            Icon { name: "copy" }
+                            key: "{label}",
+                            class: if status == value { "active" },
+                            aria_pressed: status == value,
+                            onclick: move |_| state.set_day_status(selected, value),
+                            "{label}"
+                        }
+                    }
+                }
+                if !entries.is_empty() {
+                    {
+                        let day = entries.clone();
+                        rsx! {
+                            button {
+                                class: "icon-btn copy-day",
+                                aria_label: "Copy day",
+                                onclick: move |_| {
+                                    state
+                                        .copying
+                                        .set(
+                                            Some(Copying {
+                                                entries: day.clone(),
+                                                whole_day: true,
+                                            }),
+                                        )
+                                },
+                                Icon { name: "copy" }
+                            }
                         }
                     }
                 }
             }
+            div { class: "timeline",
+                for slot in slots(&entries, first_hour, last_hour) {
+                    match slot {
+                        Slot::Hour(hour, entries) => rsx! {
+                            HourRow { key: "{hour}", date: selected, hour, entries }
+                        },
+                        Slot::Gap(start, end) => rsx! {
+                            GapRow { key: "gap-{start}", date: selected, start, end }
+                        },
+                    }
+                }
+            }
         }
-        div { class: "timeline",
-            for slot in slots(&entries, first_hour, last_hour) {
-                match slot {
-                    Slot::Hour(hour, entries) => rsx! {
-                        HourRow { key: "{hour}", date: selected, hour, entries }
-                    },
-                    Slot::Gap(start, end) => rsx! {
-                        GapRow { key: "gap-{start}", date: selected, start, end }
-                    },
+    }
+}
+
+/// The dial tracks intake even when the user switches the figures to remaining.
+#[component]
+fn DaySummary(totals: NutrientProfile, target: MacroTargets) -> Element {
+    let mut remaining = use_signal(|| false);
+    let left = remaining();
+    let shown = |eaten: f64, goal: f64| if left { (goal - eaten).max(0.0) } else { eaten };
+    let kcal = totals.get_or_zero(Nutrient::Energy);
+    let figure = energy(shown(kcal, target.kcal));
+    let nutrients = macros(&totals, target);
+    rsx! {
+        button {
+            class: "day-summary",
+            title: if left { "Show eaten" } else { "Show remaining" },
+            aria_pressed: left,
+            onclick: move |_| remaining.set(!left),
+            span { class: "day-dial",
+                MacroDial { totals, target }
+                span { class: "day-figure",
+                    b { class: if figure.len() > 4 { "wide" }, "{figure}" }
+                    if !left { "/ {energy(target.kcal)}" br {} }
+                    "{prefs::energy_symbol()}"
+                    if left { " left" }
+                }
+            }
+            span { class: "day-macros",
+                for meter in nutrients {
+                    span { key: "{meter.tone}", class: "day-macro tone-{meter.tone}",
+                        span { class: "day-macro-label", "{meter.name}" }
+                        span { class: "day-meter", aria_hidden: "true",
+                            span { class: if meter.over() { "over" }, style: "width: {meter.fraction() * 100.0}%" }
+                        }
+                        span { class: "day-grams",
+                            b { "{fmt0(shown(meter.eaten, meter.goal))}" }
+                            if left { " g left" } else { " / {fmt0(meter.goal)} g" }
+                        }
+                    }
                 }
             }
         }
@@ -212,7 +257,7 @@ fn GapRow(date: NaiveDate, start: u32, end: u32) -> Element {
 fn day_title(date: NaiveDate) -> String {
     let today = today();
     if date == today {
-        "Today".into()
+        "Food log".into()
     } else if date == today - Duration::days(1) {
         "Yesterday".into()
     } else if date == today + Duration::days(1) {
@@ -241,12 +286,6 @@ fn HourRow(date: NaiveDate, hour: u32, entries: Vec<LogEntry>) -> Element {
         div { class,
             div { class: "hour-head",
                 span { class: "hour-label", "{label}" }
-                button {
-                    class: "hour-add",
-                    aria_label: "Add food at {label}",
-                    onclick: move |_| state.open_plate(date, hour),
-                    Icon { name: "plus" }
-                }
                 if show_total {
                     span { class: "hour-total", {crate::prefs::energy_text(hour_kcal)} }
                 }
@@ -266,6 +305,12 @@ fn HourRow(date: NaiveDate, hour: u32, entries: Vec<LogEntry>) -> Element {
                         },
                         Icon { name: "copy" }
                     }
+                }
+                button {
+                    class: "hour-add",
+                    aria_label: "Add food at {label}",
+                    onclick: move |_| state.open_plate(date, hour),
+                    Icon { name: "plus" }
                 }
             }
             if class != "hour-row" {
@@ -382,14 +427,16 @@ fn MealRow(name: String, entries: Vec<LogEntry>) -> Element {
     }
 }
 
-/// How a day's ring in the week strip looks: `hit` within 90% to 105% of
+/// A day's progress in the week strip is `hit` within 90% to 105% of
 /// its target, `under` a past day short of it, `empty` with nothing logged,
-/// or `future`. Over target needs no tone: [`Ring`] turns red by itself.
+/// or `future`.
 fn day_tone(date: NaiveDate, today: NaiveDate, fraction: f64) -> &'static str {
     if fraction <= 0.0 {
         if date > today { "future" } else { "empty" }
     } else if (0.9..=1.05).contains(&fraction) {
         "hit"
+    } else if fraction > 1.05 {
+        "over"
     } else if fraction < 0.9 && date < today {
         "under"
     } else {
@@ -507,7 +554,7 @@ mod tests {
     }
 
     #[test]
-    fn day_rings_show_how_each_day_went() {
+    fn day_bars_show_how_each_day_went() {
         let today = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
         let past = today - Duration::days(1);
         let next = today + Duration::days(1);
@@ -519,8 +566,7 @@ mod tests {
         assert_eq!(day_tone(today, today, 0.5), "");
         assert_eq!(day_tone(past, today, 0.9), "hit");
         assert_eq!(day_tone(today, today, 1.05), "hit");
-        // Over target: the ring turns red by itself.
-        assert_eq!(day_tone(past, today, 1.2), "");
+        assert_eq!(day_tone(past, today, 1.2), "over");
         // Food logged ahead of time shows like any other day.
         assert_eq!(day_tone(next, today, 0.4), "");
     }
