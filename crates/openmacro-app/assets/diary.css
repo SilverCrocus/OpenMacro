@@ -279,3 +279,23 @@
 .privacy-action { display: flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent); font-weight: 600; text-decoration: none; font-size: 14px; }
 .privacy-action span { flex: 1; }
 .privacy-action .icon { width: 16px; height: 16px; }
+
+/* Put recovery before deletion. Keep CSV exports separate from restorable files. */
+.data-header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.data-header .icon { width: 49px; height: 49px; flex: none; }
+.data-header h2 { margin: 0; font-size: 19px; }
+.data-page p { line-height: 1.5; color: var(--muted); font-size: 14px; margin: 7px 0 0; overflow-wrap: anywhere; }
+.data-page p.error { color: var(--danger); }
+.data-header p { margin: 3px 0 0; font-size: 13px; }
+.data-page button { min-height: 44px; font-size: 14px; font-weight: 600; }
+.data-page .button-row { margin-top: 15px; }
+.data-card .button-row button { flex: 1 1 auto; padding-inline: 12px; }
+.data-card .restore-confirm p:first-child { color: var(--text); margin: 0; }
+.data-page .recent-backup { display: flex; gap: 6px; align-items: center; width: 100%; background: none; border: none; border-top: 1px solid var(--border); border-radius: 0; padding: 13px 0 6px; margin: 14px 0 -5px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.recent-backup span { text-align: left; flex: 1; color: var(--accent); font-weight: 600; font-size: 14px; }
+.recent-backup .icon { width: 16px; height: 16px; }
+.data-options { padding: 12px 2px 20px; }
+.data-options + .data-options { border-top: 1px solid var(--border); padding-top: 20px; }
+.data-options h3 { color: var(--text); font-size: 17px; letter-spacing: -.03em; margin: 0; }
+.data-options > button { margin: 12px 8px 0 0; }
+.data-options .clear-history { background: none; color: var(--danger); padding-inline: 0; }

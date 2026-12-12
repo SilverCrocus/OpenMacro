@@ -355,42 +355,48 @@ fn DataSettings() -> Element {
     let saved_at = state.persist.read().location();
 
     rsx! {
-        section { class: "card",
-            h2 { "Data" }
-            p { class: "muted small",
-                match &saved_at {
-                    // An iPhone app's folder is a long, meaningless path.
-                    Some(_) if cfg!(target_os = "ios") => rsx! { "Saved on this iPhone." },
-                    Some(path) => rsx! { "Saved on this device: {path}" },
-                    None => rsx! { "Not saved: this preview keeps data in memory until you close it." },
+        article { class: "data-page",
+            section { class: "card data-card",
+                div { class: "data-header",
+                    Icon { name: "backup" }
+                    div {
+                        h2 { "Your diary" }
+                        p {
+                            match &saved_at {
+                                Some(_) if cfg!(target_os = "ios") => rsx! { "Saved on this iPhone" },
+                                Some(_) if cfg!(target_os = "android") => rsx! { "Saved on this device" },
+                                Some(path) => rsx! { "{path}" },
+                                None if cfg!(target_arch = "wasm32") => rsx! { "Browser preview · clears on refresh" },
+                                None => rsx! { "Storage unavailable. Changes won’t be saved." },
+                            }
+                        }
+                    }
                 }
+                BackupData {}
             }
-            div { class: "button-row",
-                // Web preview only, as on the dashboard.
+            section { class:"data-options", ExportData {} }
+            section { class:"data-options",
+                h3 { "Manage history" }
                 if cfg!(target_arch = "wasm32") {
                     button { onclick: move |_| state.replace_data(crate::seed::demo(today())), "Replace with demo data" }
                 }
                 if confirm_clear() {
-                    button { onclick:move |_| confirm_clear.set(false), "Cancel" }
-                    button {
-                        class: "danger",
-                        onclick: move |_| {
-                            state.replace_data(Data::empty((state.profile)()));
-                            confirm_clear.set(false);
-                        },
-                        "Delete history"
+                    p { "This deletes your food log, weigh-ins, measurements and check-ins. Your foods, recipes, favorites and settings stay. Save a backup first if you might want them back." }
+                    div { class: "button-row",
+                        button { onclick:move |_| confirm_clear.set(false), "Cancel" }
+                        button {
+                            class: "danger",
+                            onclick: move |_| {
+                                state.replace_data(Data::empty((state.profile)()));
+                                confirm_clear.set(false);
+                            },
+                            "Delete history"
+                        }
                     }
                 } else {
-                    button { onclick: move |_| confirm_clear.set(true), "Clear history" }
+                    button { class:"clear-history", onclick: move |_| confirm_clear.set(true), "Clear history" }
                 }
             }
-            if confirm_clear() {
-                p { class: "muted small",
-                    "This deletes your food log, weigh-ins, measurements and check-ins. Your own foods, recipes, favorites and settings stay. Save a backup first if you might want them back."
-                }
-            }
-            BackupData {}
-            ExportData {}
         }
     }
 }
@@ -448,6 +454,9 @@ fn Privacy() -> Element {
             }
             section {
                 h3 { "Backups and deletion" }
+                if cfg!(target_os = "ios") {
+                    p { "OpenMacro asks iOS to skip your diary and exports in automatic backups. Keep your own secure copy before changing phones or deleting the app." }
+                }
                 p { "Clear history removes your logs, measurements and check-ins. Your profile, foods and settings stay. To remove all local data, delete the app and its data. Delete any exported files separately. Contact a connected service directly to remove copies it holds." }
                 Link { to:page("data"), class:"privacy-action",
                     span { "Backup and export" }
@@ -502,7 +511,8 @@ const PICK_BACKUP_JS: &str = "
     const text = await new Promise((resolve) => {
         input.addEventListener('change', async () => {
             const file = input.files[0];
-            resolve(file ? await file.text() : null);
+            try { resolve(file ? await file.text() : null) }
+            catch { resolve(false) }
         }, { once: true });
         input.addEventListener('cancel', () => resolve(null), { once: true });
         input.click();
@@ -523,17 +533,52 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
     let mut pending = use_signal(|| None::<BackupFile>);
     let pending_summary = pending.read().as_ref().map(BackupFile::summary);
 
+    #[cfg(target_os = "ios")]
+    let mut recent = use_signal(crate::ios_storage::latest_backup);
+    #[cfg(target_os = "ios")]
+    let local = rsx! {
+        if let Some(date) = recent() {
+            if !restore_only && pending_summary.is_none() {
+                button { class:"recent-backup",
+                    disabled:busy(),
+                    onclick:move |_| {
+                        outcome.set(None);
+                        match crate::ios_storage::read_backup(date) {
+                            Ok(backup) => pending.set(Some(backup)),
+                            Err(message) => {
+                                outcome.set(Some(Err(message)));
+                                recent.set(crate::ios_storage::latest_backup());
+                            }
+                        }
+                    },
+                    span { "Review last backup" }
+                    {date.format("%-d %b %Y").to_string()}
+                    Icon { name:"right" }
+                }
+            }
+        }
+    };
+    #[cfg(not(target_os = "ios"))]
+    let local = rsx! {};
+
     rsx! {
         if !restore_only {
-            h3 { class: "section-title", "Backup" }
             p { class: "muted small",
-                "Save your history, foods, recipes, favorites and settings in one file. It contains private health data. Keep a copy somewhere secure before changing phones. AI and Health Connect settings stay on this device."
+                "Back up your history, foods, recipes and settings in one file. Keep a secure copy on another device before reinstalling or switching phones."
+            }
+            p { class: "muted small",
+                if cfg!(target_os = "ios") {
+                    "OpenMacro asks iOS to skip automatic backups. Your AI connection stays on this iPhone."
+                } else {
+                    "Backups contain private health data. AI and Health Connect settings stay on this device."
+                }
             }
         }
         div { class: "button-row",
             if !restore_only {
                 button {
-                    disabled: busy(),
+                    class:"primary",
+                    disabled: busy() || pending_summary.is_some(),
                     onclick: move |_| {
                         busy.set(true);
                         outcome.set(None);
@@ -551,6 +596,10 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
                                 }
                                 None => Err("Couldn't read your data.".into()),
                             };
+                            #[cfg(target_os = "ios")]
+                            if result.is_ok() {
+                                recent.set(crate::ios_storage::latest_backup());
+                            }
                             outcome.set(Some(result));
                             busy.set(false);
                         });
@@ -559,22 +608,25 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
                 }
             }
             button {
+                disabled: busy() || pending_summary.is_some(),
                 onclick: move |_| {
                     outcome.set(None);
                     spawn(async move {
-                        let text = document::eval(PICK_BACKUP_JS).await;
-                        if let Ok(serde_json::Value::String(text)) = text {
-                            match BackupFile::parse(&text) {
+                        match document::eval(PICK_BACKUP_JS).await {
+                            Ok(serde_json::Value::String(text)) => match BackupFile::parse(&text) {
                                 Ok(backup) => pending.set(Some(backup)),
                                 Err(message) => outcome.set(Some(Err(message))),
-                            }
+                            },
+                            Ok(serde_json::Value::Null) => (),
+                            _ => outcome.set(Some(Err("Couldn’t open that file. Choose another backup.".into()))),
                         }
                     });
                 },
                 if restore_only { "Restore a backup" } else { "Restore from file" }
             }
         }
-        if let Some(summary) = pending_summary {
+        {local}
+        if let Some(ref summary) = pending_summary {
             div { class: "restore-confirm",
                 p { "{summary}" }
                 p { class: "error", "This replaces your current history, foods and preferences. You can’t undo it." }
@@ -619,8 +671,7 @@ fn HealthConnect() -> Element {
 #[component]
 fn BackupData() -> Element {
     rsx! {
-        h3 { class: "section-title", "Backup" }
-        p { class: "muted small", "Backups are available in the iOS and Android apps." }
+        p { class: "muted small", "Save and restore backups in the iOS and Android apps." }
     }
 }
 
@@ -634,10 +685,8 @@ fn ExportData() -> Element {
     let empty = state.is_empty();
 
     rsx! {
-        h3 { class: "section-title", "Export" }
-        p { class: "muted small",
-            "Your food log, weigh-ins and a daily summary (intake, weight trend, expenditure and targets) as CSV files, for spreadsheets or other apps."
-        }
+        h3 { "Export for spreadsheets" }
+        p { class: "muted small", "Get three CSV files with your food log, weigh-ins and daily totals, trends and targets." }
         button {
             disabled: busy() || empty,
             onclick: move |_| {

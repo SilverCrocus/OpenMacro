@@ -280,21 +280,13 @@ mod platform {
 /// the Files app shows it as OpenMacro under On My iPhone.
 #[cfg(target_os = "ios")]
 mod platform {
-    use std::path::PathBuf;
-
     use super::ExportFile;
 
     pub async fn save(files: Vec<ExportFile>) -> Result<String, String> {
-        let home = std::env::var_os("HOME").ok_or("No folder to save to.")?;
-        let dir = PathBuf::from(home).join("Documents");
-        std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create the folder: {e}"))?;
-        for file in &files {
-            std::fs::write(dir.join(&file.name), &file.contents)
-                .map_err(|e| format!("Couldn't save {}: {e}", file.name))?;
-        }
+        crate::ios_storage::save_exports(&files)?;
         let them = if files.len() == 1 { "it" } else { "them" };
         Ok(format!(
-            "Saved {}. Find {them} in the Files app, in OpenMacro under On My iPhone.",
+            "Saved {}. Find {them} in Files → On My iPhone → OpenMacro. Keep a secure copy elsewhere before deleting the app.",
             super::count(files.len())
         ))
     }

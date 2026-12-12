@@ -413,11 +413,26 @@ mod bundled {
     pub static FOOD_DB: Asset = asset!("/assets/foods.db");
 }
 
-/// Copies the bundled food database into a private folder that isn't backed
-/// up (once per build of the database) and opens it. `None` when no
-/// database is bundled.
+/// iOS has a readable bundle path. Open the SQLite asset in place.
+/// Android's asset manager needs a separate copy.
 pub async fn open_bundled() -> Option<Database> {
-    #[cfg(all(not(target_arch = "wasm32"), feature = "bundled-foods"))]
+    #[cfg(all(target_os = "ios", feature = "bundled-foods"))]
+    {
+        use dioxus::logger::tracing::warn;
+
+        let path = dioxus::asset_resolver::asset_path(bundled::FOOD_DB)
+            .map_err(|e| warn!("could not find the foods database: {e}"))
+            .ok()?;
+        let db = Database::open(&path)
+            .map_err(|e| warn!("could not open the foods database: {e}"))
+            .ok()?;
+        crate::ios_storage::remove_legacy_cache("foods");
+        return Some(db);
+    }
+    #[cfg(all(
+        not(any(target_arch = "wasm32", target_os = "ios")),
+        feature = "bundled-foods"
+    ))]
     {
         use std::hash::{Hash, Hasher};
 

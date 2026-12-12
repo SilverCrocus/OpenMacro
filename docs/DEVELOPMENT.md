@@ -92,6 +92,7 @@ The build uses `/Applications/Xcode.app` even if `xcode-select` points at the Co
 ```bash
 scripts/ios-app.sh sim             # the iOS Simulator (Apple silicon)
 scripts/ios-app.sh device --release  # an iPhone
+python3 scripts/check-ios.py target/ios/device-release/OpenMacro.app
 ```
 
 The script builds with `dx` and prints the app's path. It bundles the food and places databases when `crates/openmacro-app/assets/foods.db` and `places.db` exist (see [FOOD_DATA.md](FOOD_DATA.md)). Then it fills in what `dx` can't:
@@ -109,11 +110,12 @@ xcrun simctl launch booted dev.openmacro.app
 - **iOS 27:** apps built with the iOS 27 SDK must use UIKit's scene life cycle, which Dioxus 0.7.10's window library (tao 0.34) lacks. Until a Dioxus release fixes it, the workspace patches in a copy of dioxus-desktop that uses tao 0.37 on iOS; see [vendor/README.md](../vendor/README.md). `Dioxus.toml` declares the single scene.
 - **Info.plist entries:** `[ios.plist]` in `crates/openmacro-app/Dioxus.toml` adds file sharing and the export-compliance answer. `[permissions.camera]` sets the camera prompt's text.
 - **Device-specific code:** `cfg(target_os = "ios")`:
-  - in `persist.rs`, where data, the food database and the AI key are stored;
+  - in `persist.rs` and `ios_storage.rs`, how the diary, AI connection and exports are marked to skip automatic backups
+  - in `food_search.rs` and `places.rs`, how the read-only databases open directly from the app bundle
   - in `export.rs`, where exports and backups are saved (the app's Documents folder, which the Files app shows).
 - **AI requests:** sent by the web view's `fetch`, as in the web preview. The services must allow cross-site calls from the app's `dioxus://index.html` origin.
   - **Checked:** Gemini, OpenRouter, OpenAI and Anthropic all allow them (checked in November 2026).
-  - **Untested:** services on plain `http` (Ollama on a computer, say), which iOS's App Transport Security may block.
+  - Custom providers need HTTPS. Only 127.0.0.1 on this device accepts HTTP in the settings. Check iOS transport and cross-origin restrictions with the intended service.
 - **Health Connect:** hidden on iOS.
 
 **App Store:** signing a device build and getting it to the App Store isn't scripted yet. For that and the rest of the release checklist, see [APP_STORE.md](APP_STORE.md).
@@ -125,7 +127,7 @@ xcrun simctl launch booted dev.openmacro.app
 1. Bump `version` in `crates/openmacro-app/Cargo.toml` and commit.
    - The Android version code follows from it: major × 10,000 + minor × 100 + patch, so 0.8.0 is 800 (`scripts/version-code.sh`).
    - Keep minor and patch under 100, so each release's code is higher than the last. Android won't install an update with a lower code, and the Play Store needs a higher one every time.
-   - Releases up to 0.8.0 all had code 1. iOS uses the version itself as its build number.
+   - Releases up to 0.8.0 all had code 1. The iPhone script defaults to the same numeric build code. Set `OPENMACRO_BUILD_NUMBER` for subsequent uploads of the same marketing version.
 2. Tag with release notes and push:
 
    ```bash
