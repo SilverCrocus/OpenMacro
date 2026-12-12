@@ -114,6 +114,7 @@ pub(super) fn PlaceList(
     let mut session = use_context::<Session>();
     let mut app = use_context::<AppState>();
     let view = (session.view)();
+    let mut editing_filters = use_signal(|| false);
     let db = use_context::<Resource<Option<PlacesDatabase>>>();
     let (radius, found) = places::nearby(
         db.read().as_ref().and_then(Option::as_ref),
@@ -170,10 +171,13 @@ pub(super) fn PlaceList(
         && meals
             .iter()
             .all(|r| r.dish.as_ref().is_some_and(|d| d.kcal() > kcal_left));
+    let active_count = filters.len()
+        + usize::from(!state.query.trim().is_empty())
+        + usize::from(sort != Sort::Fit);
     let heading = match view {
         View::Meals if meals.is_empty() => "Places nearby",
         View::Meals => "Meals nearby",
-        View::Compare => "Compare meals",
+        View::Compare => "Compare",
         View::Map => "Nearby map",
     };
     rsx! {
@@ -185,19 +189,41 @@ pub(super) fn PlaceList(
                 {dial(kcal_left, kcal_target, false)}
                 {dial(protein_left, protein_target, true)}
             }
-            Controls { hours, filters: filters.clone(), query: state.query, sort }
-            div { class: "near-nav",
+            if view != View::Compare {
+                Controls { hours, filters: filters.clone(), query: state.query.clone(), sort }
+            }
+            div { class: "near-nav", class: if view == View::Compare { "pair-nav" },
                 h2 { "{heading}" }
+                if view == View::Compare {
+                    button { class:"pair-filter",
+                        aria_label: if editing_filters() { "Done editing search and filters" } else { "Search and filters, {active_count} applied" },
+                        aria_expanded:"{editing_filters()}",
+                        onclick:move |_| editing_filters.toggle(),
+                        if editing_filters() {
+                            Icon { name:"close" } "Done"
+                        } else {
+                            Icon { name:"sliders" }
+                            "Filters"
+                            if active_count > 0 { b { "{active_count}" } }
+                        }
+                    }
+                }
                 if view != View::Meals {
                     BackToMeals {}
                     button { onclick: move |_| session.view.set(View::Meals), Icon { name: "list" } "List" }
                 }
                 if view != View::Compare && !meals.is_empty() {
-                    button { onclick: move |_| session.view.set(View::Compare), Icon { name: "swap" } "Compare" }
+                    button { onclick: move |_| {
+                        editing_filters.set(false);
+                        session.view.set(View::Compare);
+                    }, Icon { name: "swap" } "Compare" }
                 }
                 if view != View::Map && !rows.is_empty() {
                     button { onclick: move |_| session.view.set(View::Map), Icon { name: "map" } "Map" }
                 }
+            }
+            if view == View::Compare && editing_filters() {
+                Controls { hours, filters: filters.clone(), query: state.query, sort }
             }
             if all_over {
                 p { class: "near-summary muted small", "These portions exceed your remaining energy. Tap a dish to adjust its portion." }

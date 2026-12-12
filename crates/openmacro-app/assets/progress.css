@@ -143,3 +143,22 @@
   .review-metric small { font-size: 11px; }
   .week-key { gap: 10px; }
 }
+
+/* Keep the nutrient choices together above the floating bar on short screens. */
+@media (max-height: 865px) {
+  .review-nav { margin-block: -7px 10px; }
+  .insights .card.week-story { padding-block: 14px; }
+  .review-bars { margin-block: 15px 9px; }
+  .review-rail { height: clamp(86px, 12vh, 112px); }
+  .week-heading { margin-block: 15px 8px; }
+  .review-metric { padding-block: 10px; }
+  .week-note { margin-block: 10px 12px; }
+  .week-trend { padding-block: 11px; }
+}
+@media (max-height: 735px) {
+  .review-metrics { gap: 7px; }
+  .review-metric { padding-block: 8px; }
+  .review-metric span { margin-bottom: 3px; }
+  .review-rail { height: 76px; }
+  .week-story .reading-value { font-size: 33px; }
+}

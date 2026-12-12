@@ -146,12 +146,27 @@
   .near-hub .pair-row > span { font-size: 12px; }
 }
 
-@media (max-height: 760px) {
+/* Keep both alternative actions visible while comparing. */
+.near-nav .pair-filter b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 99px;
+  font-size: 11px;
+  background: var(--brand);
+  color: var(--ink);
+}
+.near-nav.pair-nav { flex-wrap: wrap; gap: 0 14px; }
+@media (max-width: 365px) {
+  .near-nav.pair-nav { column-gap: 9px; }
+  .near-hub .near-nav.pair-nav h2 { font-size: 17px; }
+}
+@media (max-height: 855px) {
   .near-hub .pair-dish .pair-view { padding-top: 6px; }
-  .near-hub .pair-view .food-icon { width: 54px; height: 54px; }
+  .near-hub .pair-view .food-icon { width: clamp(54px, 10vh - 15px, 78px); height: clamp(54px, 10vh - 15px, 78px); }
   .near-hub .pair-view strong { margin: 3px 0; }
   .near-hub .pair-row { min-height: 24px; }
-  .near-hub .pair-dish .pair-place { min-height: 34px; }
   .near-hub .pair-after { margin: 2px 0 8px; }
   .near-hub .pair-facts { margin-block: 6px; }
 }
