@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<title>OpenMacro · A meal near you</title>
+<style>
+@font-face {
+  font-family: Inter;
+  src: url(../font.woff2) format("woff2");
+  font-weight: 100 900;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; width: 1280px; height: 864px; position: relative; overflow: hidden;
+  font: 500 24px/1.3 Inter, sans-serif; color: #f8faff; letter-spacing: -.035em;
+  background: radial-gradient(ellipse 53% 85% at 74% 50%, #273e67 0%, #142440 48%, transparent 85%),
+              radial-gradient(ellipse 52% 65% at 8% 120%, #0b4542, transparent 92%), #0b1120;
+  --mint: #42dfa8; --muted: #b0bfd6; --pink: #ff83bd;
+}
+#orbit { position: absolute; inset: -180px 0 auto 361px; color: #92a9e6; opacity: .11; }
+header, .caption, footer { position: absolute; left: 92px; }
+header { top: 65px; display: flex; align-items: center; gap: 8px; font-size: 37px; letter-spacing: -.055em; font-weight: 710; }
+header svg { margin-left: -5px; width: 53px; color: var(--mint); }
+.caption { top: 211px; width: 616px; }
+h1 { line-height: 1.028; letter-spacing: -.061em; font-size: 83px; margin: 0 0 48px; font-weight: 730; }
+em { color: var(--mint); font-style: normal; }
+.caption[hidden] { display: none; }
+.caption:not(:first-of-type) { animation: enter .37s cubic-bezier(.18,.68,.15,1) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+.stats { display: flex; gap: 47px; padding-top: 16px; }
+.stats div { display: grid; gap: 1px; }
+.stats b { font-size: 65px; line-height: 1.1; font-weight: 690; letter-spacing: -.057em; }
+.stats div + div { padding-left: 47px; border-left: 2px solid #394860; }
+.stats div + div b { color: var(--pink); }
+small { font-size: 25px; color: var(--muted); letter-spacing: -.022em; }
+.meal { display: flex; align-items: center; gap: 21px; }
+.meal + .meal { margin-top: 22px; }
+.meal img { width: 76px; }
+.meal b { font-size: 29px; display: block; letter-spacing: -.035em; margin-bottom: 1px; font-weight: 650; }
+.meal small { font-size: 23px; }
+.meal small span { color: var(--pink); }
+footer { bottom: 68px; color: var(--muted); font-size: 20px; letter-spacing: -.013em; }
+footer div { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; font-size: 25px; letter-spacing: -.034em; font-weight: 620; }
+footer svg { width: 22px; color: #7389ad; }
+footer span { transition: color .22s; }
+.active { color: var(--mint); }
+#device {
+  position: absolute; top: 29px; left: 772px; width: 374px; height: 806px;
+  border: 6px solid #374765; border-radius: 43px; overflow: hidden; background: #0b1120;
+  box-shadow: 0 0 0 2px #0a1022, 12px 30px 70px #0308178a;
+}
+iframe { border: none; width: 390px; height: 844px; transform-origin: 0 0; transform: scale(.9282); }
+#pointer {
+  position: absolute; width: 69px; height: 69px; border: 3px solid #fff; background: #42dfa865;
+  box-shadow: 0 0 0 2px #0b112075; border-radius: 50%; pointer-events: none; opacity: 0;
+}
+</style>
+<svg id="orbit" width="1224" height="1224" viewBox="-612 -612 1224 1224" fill="none" stroke="currentColor">
+  <circle r="422" stroke-width="2"/>
+  <circle r="410" stroke-width="18" stroke-dasharray="2 12"/>
+  <circle r="560" stroke-width="2"/>
+  <circle cx="-407" cy="111" r="8" stroke-width="5"/>
+</svg>
+<header>
+  <svg viewBox="0 0 100 100"><path fill="currentColor" d="M82.63 25.47A40.8 40.8 0 1 1 74.53 17.37L56.4 35.5C50.6 33.1 42.85 35.5 36.45 41.9C28 50.35 26.4 61.4 32.55 67.45C38.6 73.6 49.65 72 58.1 63.55C64.5 57.15 66.9 49.4 64.5 43.6Z"/></svg>
+  OpenMacro
+</header>
+<section class="caption">
+  <h1>What fits<br><em>for dinner?</em></h1>
+  <div class="stats"><div><b>1,548</b><small>kcal left</small></div><div><b>93 g</b><small>protein left</small></div></div>
+</section>
+<section class="caption" hidden>
+  <h1>Two meals<br><em>near you.</em></h1>
+  <div class="meal"><img src="../roast-chicken.svg" alt=""><div><b>Oporto</b><small>593 kcal &nbsp;·&nbsp; <span>84 g protein</span></small></div></div>
+  <div class="meal"><img src="../peri-chicken.svg" alt=""><div><b>Nando’s</b><small>715 kcal &nbsp;·&nbsp; <span>108 g protein</span></small></div></div>
+</section>
+<section class="caption" hidden>
+  <h1>What would<br><em>be left?</em></h1>
+  <div class="meal"><img src="../roast-chicken.svg" alt=""><div><b>After Oporto</b><small>955 kcal left &nbsp;·&nbsp; <span>10 g protein left</span></small></div></div>
+  <div class="meal"><img src="../peri-chicken.svg" alt=""><div><b>After Nando’s</b><small>833 kcal left &nbsp;·&nbsp; <span>15 g protein over</span></small></div></div>
+</section>
+<section class="caption" hidden>
+  <h1>Half Chicken<br><em>logged.</em></h1>
+  <div class="stats"><div><b>955</b><small>kcal left</small></div><div><b>10 g</b><small>protein left</small></div></div>
+</section>
+<footer>
+  <div><span class="active">Near me</span><svg viewBox="0 0 24 24"><path d="M2 12h18m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2.4" fill="none"/></svg>
+    <span>Compare</span><svg viewBox="0 0 24 24"><path d="M2 12h18m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2.4" fill="none"/></svg><span>Log</span>
+  </div>
+  Example diary &nbsp;·&nbsp; Melbourne already selected
+</footer>
+<div id="device"><iframe title="OpenMacro web preview" src="/"></iframe></div>
+<div id="pointer"></div>

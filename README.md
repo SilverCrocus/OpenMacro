@@ -5,9 +5,9 @@
 <h1 align="center">OpenMacro</h1>
 
 <p align="center">
-  <b>The nutrition coach built in the open.</b><br>
-  Calorie and macro targets that adapt to your body, logging in seconds (even from a photo),<br>
-  and your data stays on your phone.
+  <b>Find meals that fit your day.</b><br>
+  Track calories and macros, repeat a meal and compare nearby Australian menus.<br>
+  Start without an account. Your diary is stored on your device.
 </p>
 
 <p align="center">
@@ -22,6 +22,8 @@
 <p align="center">
   <a href="https://github.com/SilverCrocus/OpenMacro/releases/latest"><b>Download for Android</b></a>
   &nbsp;·&nbsp;
+  <a href="#compare-dinner-in-three-taps">Near me</a>
+  &nbsp;·&nbsp;
   <a href="#features">Features</a>
   &nbsp;·&nbsp;
   <a href="#ai-logging">AI logging</a>
@@ -35,48 +37,54 @@
 
 ## Why OpenMacro?
 
-Most calorie apps give you a target from a formula and leave it there. OpenMacro **works out what you actually burn** from what you eat and how your weight changes, and updates your targets every week. It's the same evidence-based approach as the best paid coaching apps, but free, and built in the open.
+What would you have left after dinner? OpenMacro uses your diary and today's targets to compare meals before you order.
 
-- 🎯 **Coaching that adapts.** Your expenditure is estimated from your own data, with a weekly check-in that adjusts calories and macros to your goal: lose, maintain or gain.
-- ⚡ **Fast logging.** Repeat a recent meal or log your last portion in two taps from the dashboard. Search 58,000 foods, scan barcodes or take a photo to fill your plate.
-- 🔒 **Yours.** No account, no subscription, no ads, no tracking. Your data lives on your phone and works offline, with backups, CSV export and Health Connect sync.
-- 🛠️ **Open.** The source code is public and written in Rust. Read how every number is calculated in [the algorithms doc](docs/ALGORITHMS.md).
+- **[Find a meal nearby](docs/EAT_OUT_NEAR_ME.md).** Search by suburb or postcode without sharing your location. Compare portions, estimated walks and how much energy and protein each meal would leave.
+- **Log a regular order.** From the dashboard, tap **+** and log a suggested repeat or a recent portion. Undo puts the diary back as it was.
+- **Review your week.** Compare the same weekdays, explore a weight trend and review changes to your targets at check-in. OpenMacro estimates energy expenditure from your food and weight history.
+- **Keep tracking free.** Use the diary offline, export a backup or connect your own AI provider. Optional online features can send data to other services. AI providers may charge for use.
 
-## See it in 40 seconds
+The [calculations](docs/ALGORITHMS.md) and [source](crates/) are public. See the [licence](#license) for terms.
+
+## Compare dinner in three taps
+
+Choose an area on your first visit. With Melbourne selected and an empty plate, **Near me → Compare → Log** takes the example diary from 1,548 to 955 kcal left.
 
 <p align="center">
-  <a href="https://github.com/SilverCrocus/OpenMacro/raw/main/docs/media/openmacro-tour.mp4"><img src="docs/images/tour-preview.gif" width="720" alt="A clip from the OpenMacro tour: logging a meal, with AI filling the plate and a correction in plain words"></a>
+  <a href="docs/media/nearby-demo.mp4"><img src="docs/images/nearby-demo.gif" width="800" alt="OpenMacro compares two chicken meals in Melbourne. Logging the 593 kcal option leaves 955 kcal and 10 g of protein."></a>
   <br>
-  <a href="https://github.com/SilverCrocus/OpenMacro/raw/main/docs/media/openmacro-tour.mp4">▶ Watch the full tour with sound (MP4, 5 MB)</a>
+  <a href="docs/media/nearby-demo.mp4">Watch the 12-second demo (MP4)</a>
+  &nbsp;·&nbsp;
+  <a href="docs/EAT_OUT_NEAR_ME.md">See the steps and still images</a>
 </p>
 
 ## Features
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/dashboard.png" width="230" alt="Dashboard"><br><b>Dashboard</b><br><sub>Today's intake, expenditure, weight trend and habits at a glance</sub></td>
-    <td align="center"><img src="docs/screenshots/food-log.png" width="230" alt="Food log"><br><b>Food log</b><br><sub>A timeline by hour; AI meals show as one row</sub></td>
-    <td align="center"><img src="docs/screenshots/ai-logging.png" width="230" alt="AI logging"><br><b>AI logging</b><br><sub>Photo or description in, foods and amounts out</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/nearby-compare.png" width="230" alt="Near me"><br><b>Near me</b><br><sub>Two meals and what each would leave</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/log-shortcuts.png" width="230" alt="Quick logging"><br><b>Quick logging</b><br><sub>Repeat a meal or use a recent portion</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/weekly-review.png" width="230" alt="This week"><br><b>This week</b><br><sub>Compare the same weekdays</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/weight-trend.png" width="230" alt="Weight trend"><br><b>Weight trend</b><br><sub>A smoothed trend that sees past daily water swings</sub></td>
-    <td align="center"><img src="docs/screenshots/expenditure.png" width="230" alt="Expenditure"><br><b>Expenditure</b><br><sub>Your estimated daily burn and its likely range</sub></td>
-    <td align="center"><img src="docs/screenshots/plan.png" width="230" alt="Plan"><br><b>Plan</b><br><sub>Your next check-in, your goal and this week's targets</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/dashboard.png" width="230" alt="Dashboard"><br><b>Dashboard</b><br><sub>Daily dial and weekly progress grid</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/weight-trend.png" width="230" alt="Weight trend"><br><b>Weight trend</b><br><sub>Tap a point for a dated reading</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/plan.png" width="230" alt="Plan"><br><b>Plan</b><br><sub>Your next check-in, goal and targets</sub></td>
   </tr>
 </table>
 
 **Coaching**
 - Adaptive expenditure (TDEE) estimate with an uncertainty band, starting from Mifflin-St Jeor, Katch-McArdle or Cunningham
-- Goals to lose, maintain or gain at a chosen rate; coached or manual programs; weekly calorie shifting
+- Goals to lose, maintain or gain at a chosen rate, coached or manual programs and weekly calorie shifting
 - Balanced, low-fat, low-carb and keto macro splits, from low to extra-high protein
 - Weekly check-ins that review your week before changing your targets
 
 **Logging**
-- 58,000 foods from USDA FoodData Central, the Australian Food Composition Database and Open Food Facts
+- Offline food search with USDA FoodData Central, the Australian Food Composition Database and Open Food Facts. Coverage varies by region and build.
 - Live barcode scanning, with a choice to create missing foods or look them up on Open Food Facts
 - [Remembered portions, repeat meals and favourites](docs/FEATURES.md#repeat-a-meal-or-portion), custom foods, recipes with cooked weights and quick add
-- Menus of Australian fast-food chains (McDonald's, KFC, Oporto, Grill'd, Subway, GYG and more), with suggestions of what to order that fit the rest of your day, and what to leave off (no mayo, no cheese) to make it lighter
-- Copy a meal or a whole day; a timeline by hour; water tracking
+- Meals from Australian chains including Oporto, KFC, Grill’d, McDonald’s, Subway and GYG. Adjust a portion or leave out an ingredient where the menu supports it.
+- Copy a meal or a whole day, browse the diary by hour and track water
 - AI logging from a photo or a description, with corrections in plain words
 
 **Insights**
@@ -86,30 +94,30 @@ Most calorie apps give you a target from a formula and leave it there. OpenMacro
 - Fibre, vitamins and minerals against standard targets for your age and sex, with the top sources of each
 
 **Your data**
-- Stored on your phone; works offline
-- Backups to one file, CSV export, and Health Connect sync (weight and body fat in; food, water and weight out)
+- Offline diary on your phone
+- Single-file backups, CSV export and optional Health Connect sync on Android
 - kcal or kJ, kg or lb, dark or light theme
 
 ## AI logging
 
-Take a photo of your meal in the full-screen camera, where the viewfinder shows your day's macro dial, and, if you like, add what the camera can't see ("cooked in butter", "about 200 g of rice"). Or just describe it ("two eggs on toast with butter"). The AI lists the foods with their weights, and the ring fills with the meal's protein, fat and carbs after what you've already eaten. They go on your plate to check before you log. If something's wrong, tell it in plain words, such as "it was a peanut curry, not chickpea", and it looks again. The same camera scans barcodes.
+Take a photo or describe your meal. Add details the camera might miss, such as rice weight or cooking oil. Check the suggested foods and portions, then correct them before logging.
 
-**Fast, then more accurate.** Turn on a *second opinion* and OpenMacro also asks a slower, more accurate model, such as Gemini 4 Carbon, about each photo. You see the quick answer straight away; the second one replaces it about 15 seconds later, even if you've already logged the meal, unless you've changed it. You can undo it, and it can be limited to bigger meals, where it helps most.
+**Second opinion** lets another model from the same service check the photo. Its estimate can update an unchanged meal even after logging. You can undo the change or limit second opinions to larger meals. Either estimate can be wrong.
 
-**Bring your own key.** Use any of these:
-- **Google Gemini:** free tier available.
-- **OpenRouter:** one key for hundreds of models.
-- **OpenAI** or **Anthropic.**
-- **Any OpenAI-compatible service,** including Ollama over HTTPS. Plain HTTP is limited to 127.0.0.1 on the same device.
+**Bring your own key** for Google Gemini, OpenRouter, OpenAI, Anthropic or a compatible service such as Ollama over HTTPS. Plain HTTP is limited to 127.0.0.1 on the same device.
 
 Choose **More → AI logging**, check the destination and allow access. Saving these settings sends nothing. **Test** submits an example about a banana. A meal, menu or correction goes to the selected service with your key for authentication. The service may retain submissions or charge for requests. A second opinion can retry a photo for up to a day. OpenMacro backups exclude keys, AI settings and pending photos. You can turn off AI or remove your key at any time. Read **More → Privacy** for details.
 
-**We measured which model to recommend.** We tested Gemini and Claude models on [456 photos of weighed meals](docs/AI_PHOTO_EVAL.md). **Gemini 4 Carbon** was the most accurate; the app starts on Gemini 3.1 Flash Lite because it is quicker and costs a tenth as much:
+### How the models compared
 
-| Model | Average error | Time per photo | Cost per month (3 photos a day) |
+The project compared model estimates with [456 weighed meals](docs/AI_PHOTO_EVAL.md) in November 2026. Carbon had the smallest average absolute calorie error in this test. Flash Lite, the default for Gemini, returned results faster at lower cost. The figures below cover calories. Accuracy for protein, fat and carbs can differ.
+
+The final column estimates provider costs at three photos per day using prices from the test. It excludes retries and second opinions.
+
+| Model | Mean absolute calorie error | Time per photo | Historical USD per month |
 |---|---|---|---|
-| **Gemini 4 Carbon** (most accurate) | 75 kcal | 14.6 s | $0.84 |
-| Gemini 3.8 Flash | 81 kcal | 5.2 s | $0.19 |
+| Gemini 4 Carbon | 75 kcal | 14.6 s | $0.84 |
+| Gemini 3.8 Flash, low thinking | 81 kcal | 5.2 s | $0.19 |
 | Gemini 3.1 Flash Lite (default) | 87 kcal | 4.4 s | $0.06 |
 | Claude Sonnet 5.5 | 91 kcal | 3.6 s | $0.41 |
 | Claude Haiku 5.5 | 102 kcal | 5.8 s | $0.04 |
@@ -118,9 +126,9 @@ Choose **More → AI logging**, check the destination and allow access. Saving t
 
 1. Download the latest APK from [Releases](https://github.com/SilverCrocus/OpenMacro/releases/latest). Most phones need the `arm64-v8a` one.
 2. Open it, and allow your browser or file manager to install apps if Android asks.
-3. That's it. OpenMacro checks for new versions when it opens and updates itself.
+3. The GitHub build checks for updates on launch.
 
-You can also add the repository to [Obtainium](https://github.com/ImranR98/Obtainium) to get updates. An iPhone version isn't available yet.
+You can also add the repository to [Obtainium](https://github.com/ImranR98/Obtainium) to get updates. The screenshots show the development build. The latest APK can differ. Store releases are in preparation.
 
 ## Contributing
 
