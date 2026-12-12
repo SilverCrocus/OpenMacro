@@ -1,6 +1,8 @@
 //! Profile, display, food database, connections, data and about: a short
 //! grouped list, each row opening its own page.
 
+mod colours;
+
 use dioxus::prelude::*;
 use openmacro_core::bmr::{self, ActivityLevel, BmrEquation, Sex};
 
@@ -128,6 +130,7 @@ pub fn MoreSection(section: String) -> Element {
     let title = match section.as_str() {
         "profile" => "Profile",
         "display" => "Display",
+        "colours" if colours::PREVIEW => "App colours",
         "foods" => "Food database",
         "ai" => "AI logging",
         "health" => "Health Connect",
@@ -135,8 +138,13 @@ pub fn MoreSection(section: String) -> Element {
         "about" => "About",
         _ => "More",
     };
+    let back = if section == "colours" && colours::PREVIEW {
+        page("display")
+    } else {
+        Route::More {}
+    };
     rsx! {
-        SubPageHeader { title, back: Route::More {} }
+        SubPageHeader { title, back }
         div { class: "subpage",
             match section.as_str() {
                 "profile" => rsx! {
@@ -145,6 +153,7 @@ pub fn MoreSection(section: String) -> Element {
                 "display" => rsx! {
                     DisplaySettings {}
                 },
+                "colours" if colours::PREVIEW => rsx! { colours::Preview {} },
                 "foods" => rsx! {
                     FoodDatabase {}
                 },
@@ -573,6 +582,27 @@ fn ExportData() -> Element {
     }
 }
 
+#[component]
+fn Appearance() -> Element {
+    let current = PREFS.read().theme;
+    rsx! {
+        div { class: "choice",
+            span { class: "choice-label", "Appearance" }
+            div { class: "segmented", role: "group", aria_label: "Appearance",
+                for theme in Theme::ALL {
+                    button {
+                        key: "{theme.label()}",
+                        class: if current == theme { "active" },
+                        aria_pressed: current == theme,
+                        onclick: move |_| PREFS.write().theme = theme,
+                        "{theme.label()}"
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Theme, units and clock.
 #[component]
 fn DisplaySettings() -> Element {
@@ -580,18 +610,9 @@ fn DisplaySettings() -> Element {
     rsx! {
         section { class: "card",
             h2 { "Display" }
-            div { class: "choice",
-                span { class: "choice-label", "Theme" }
-                div { class: "segmented",
-                    for theme in Theme::ALL {
-                        button {
-                            key: "{theme.label()}",
-                            class: if prefs.theme == theme { "active" },
-                            onclick: move |_| PREFS.write().theme = theme,
-                            "{theme.label()}"
-                        }
-                    }
-                }
+            Appearance {}
+            if colours::PREVIEW {
+                colours::ColourLink {}
             }
             div { class: "choice",
                 span { class: "choice-label", "Energy" }

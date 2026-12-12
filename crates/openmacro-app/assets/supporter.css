@@ -1,0 +1,238 @@
+/* Midnight Mint stays in main.css. Open Spoon and primary actions keep their
+   signature mint across every palette. The camera keeps its dark surfaces. */
+:root[data-palette="sea-glass"] {
+  --bg: #051a1c;
+  --surface: #10292c;
+  --surface-2: #193739;
+  --surface-3: #284a4d;
+  --text: #f1fcf9;
+  --muted: #a1c1c2;
+  --border: #244247;
+  --hairline: #1d393d;
+  --glow-center: #103335;
+  --glow-edge: #0a2426;
+  --tabbar-bg: #112b2e;
+  --plot-kcal: #97bdbc;
+  --plot-protein: #82f4d5;
+  --plot-fat: #b4c0ff;
+  --plot-carbs: #4bc6ed;
+  --kcal: #97bdbc;
+  --protein: #82f4d5;
+  --fat: #b4c0ff;
+  --carbs: #4bc6ed;
+  --accent-soft: #123f38;
+  --tab-active: #1b463f;
+  --water: #57c7ff;
+  --exp: #f2ca81;
+  --trend: #c3b8ff;
+}
+:root[data-palette="citrus"] {
+  --bg: #1d141b;
+  --surface: #302129;
+  --surface-2: #402e38;
+  --surface-3: #553d49;
+  --text: #fff9f4;
+  --muted: #cdb9c2;
+  --border: #49333f;
+  --hairline: #382831;
+  --glow-center: #38242c;
+  --glow-edge: #261a21;
+  --tabbar-bg: #31232b;
+  --plot-kcal: #ddbbad;
+  --plot-protein: #ff805c;
+  --plot-fat: #ffe38a;
+  --plot-carbs: #c29aff;
+  --kcal: #ddbbad;
+  --protein: #ff805c;
+  --fat: #ffe38a;
+  --carbs: #c29aff;
+  --accent-soft: #193c37;
+  --tab-active: #24403b;
+  --water: #69d5f0;
+  --exp: #ffa669;
+  --trend: #e7a7f6;
+}
+
+:root[data-palette="sea-glass"][data-theme="light"] {
+  --bg: #eff8f6;
+  --surface-2: #deeeea;
+  --surface-3: #bbdbd6;
+  --text: #092529;
+  --muted: #466766;
+  --border: #cce4df;
+  --hairline: #d7eae6;
+  --glow-center: #f9fffd;
+  --glow-edge: #ebf8f6;
+  --plot-kcal: #729994;
+  --plot-protein: #20c99b;
+  --plot-fat: #9098f5;
+  --plot-carbs: #28b1e3;
+  --kcal: #3e6761;
+  --protein: #006651;
+  --fat: #5048ac;
+  --carbs: #036694;
+  --accent: #00634c;
+  --accent-soft: #cef2e3;
+  --tab-active: #c5f4df;
+  --water: #055b82;
+  --exp: #945400;
+  --trend: #7547b6;
+}
+:root[data-palette="citrus"][data-theme="light"] {
+  --bg: #fdf6ed;
+  --surface: #fffdf8;
+  --surface-2: #f5e7da;
+  --surface-3: #e5d3c4;
+  --text: #281820;
+  --muted: #70575e;
+  --border: #ebdccf;
+  --hairline: #f1e3d9;
+  --glow-center: #fffcf7;
+  --glow-edge: #fdf5eb;
+  --tabbar-bg: #fffdf8;
+  --plot-kcal: #b68f80;
+  --plot-protein: #f36741;
+  --plot-fat: #f6bf41;
+  --plot-carbs: #a582f4;
+  --kcal: #795243;
+  --protein: #b33211;
+  --fat: #815300;
+  --carbs: #703bac;
+  --accent: #00674b;
+  --accent-soft: #d5f4e2;
+  --tab-active: #c9f0db;
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-palette="sea-glass"][data-theme="system"] {
+    --bg: #eff8f6;
+    --surface-2: #deeeea;
+    --surface-3: #bbdbd6;
+    --text: #092529;
+    --muted: #466766;
+    --border: #cce4df;
+    --hairline: #d7eae6;
+    --glow-center: #f9fffd;
+    --glow-edge: #ebf8f6;
+    --plot-kcal: #729994;
+    --plot-protein: #20c99b;
+    --plot-fat: #9098f5;
+    --plot-carbs: #28b1e3;
+    --kcal: #3e6761;
+    --protein: #006651;
+    --fat: #5048ac;
+    --carbs: #036694;
+    --accent: #00634c;
+    --accent-soft: #cef2e3;
+    --tab-active: #c5f4df;
+    --water: #055b82;
+    --exp: #945400;
+    --trend: #7547b6;
+  }
+  :root[data-palette="citrus"][data-theme="system"] {
+    --bg: #fdf6ed;
+    --surface: #fffdf8;
+    --surface-2: #f5e7da;
+    --surface-3: #e5d3c4;
+    --text: #281820;
+    --muted: #70575e;
+    --border: #ebdccf;
+    --hairline: #f1e3d9;
+    --glow-center: #fffcf7;
+    --glow-edge: #fdf5eb;
+    --tabbar-bg: #fffdf8;
+    --plot-kcal: #b68f80;
+    --plot-protein: #f36741;
+    --plot-fat: #f6bf41;
+    --plot-carbs: #a582f4;
+    --kcal: #795243;
+    --protein: #b33211;
+    --fat: #815300;
+    --carbs: #703bac;
+    --accent: #00674b;
+    --accent-soft: #d5f4e2;
+    --tab-active: #c9f0db;
+  }
+}
+
+[data-swatch="midnight"] {
+  background: #161f33;
+  --swatch-p: #ff78b8;
+  --swatch-f: #ffd255;
+  --swatch-c: #8ca6ff;
+}
+[data-swatch="sea-glass"] {
+  background: #10292c;
+  --swatch-p: #82f4d5;
+  --swatch-f: #b4c0ff;
+  --swatch-c: #4bc6ed;
+}
+[data-swatch="citrus"] {
+  background: #302129;
+  --swatch-p: #ff805c;
+  --swatch-f: #ffe38a;
+  --swatch-c: #c29aff;
+}
+
+.colour-link, .colour-heading, .colour-heading span, .colour-dots, .palette-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.colour-link, .colour-day { color: var(--text); text-decoration: none; }
+.colour-link { min-height: 46px; font-weight: 570; margin: -6px 0 16px; font-size: 14px; }
+.colour-link .icon { color: var(--muted); width: 16px; height: 16px; }
+.colour-dots { gap: 0; padding-left: 4px; }
+.colour-dots i { display: block; width: 15px; height: 15px; border-radius: 50%; margin-left: -4px; box-shadow: 0 0 0 1.5px var(--surface); }
+.colour-dots i:first-child { background: var(--plot-protein); }
+.colour-dots i:nth-child(2) { background: var(--plot-fat); }
+.colour-dots i:last-child { background: var(--plot-carbs); }
+.colour-value { margin-left: auto; color: var(--muted); font-weight: 500; text-align: right; }
+.palette-preview { margin-top: 4px; }
+.colour-day {
+  display: block;
+  padding: 16px 18px 18px;
+  border-radius: 24px;
+  background: radial-gradient(circle at 23% 60%, var(--glow-center), transparent 62%), var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.colour-heading { justify-content: space-between; font-size: 18px; letter-spacing: -.035em; }
+.colour-heading span { color: var(--accent); font-size: 13px; font-weight: 600; gap: 3px; letter-spacing: -.015em; }
+.colour-heading .icon { width: 15px; height: 15px; }
+.colour-summary { display: grid; grid-template-columns: 49% 1fr; align-items: center; gap: 6%; margin-top: 10px; }
+.colour-dial { display: grid; place-items: center; aspect-ratio: 1; container-type: inline-size; }
+.colour-dial > * { grid-area: 1 / 1; }
+.colour-dial .dial-fill { filter: drop-shadow(0 0 10px color-mix(in srgb, currentColor 35%, transparent)); }
+.colour-dial div { text-align: center; }
+.colour-dial strong { display: block; font-weight: 780; font-size: 26px; font-size: 20cqi; line-height: 1.1; letter-spacing: -.065em; }
+.colour-dial strong.long { font-size: 14cqi; }
+.colour-dial span { font-size: 12px; font-weight: 560; }
+.colour-macros { display: grid; gap: 12px; }
+.colour-meter { display: grid; align-items: baseline; grid-template-columns: 1fr auto; gap: 4px; font-size: 13px; font-weight: 570; }
+.colour-meter b { color: var(--text); }
+.colour-meter.protein { color: var(--protein); --bar: var(--plot-protein); }
+.colour-meter.fat { color: var(--fat); --bar: var(--plot-fat); }
+.colour-meter.carbs { color: var(--carbs); --bar: var(--plot-carbs); }
+.colour-meter i { grid-column: 1 / -1; height: 6px; border-radius: 10px; background: linear-gradient(to right, var(--bar) var(--amount), var(--surface-2) var(--amount)); }
+.palette-preview .choice { margin: 18px 0; }
+.palette-preview .segmented button { flex: 1; min-height: 38px; }
+.palette-list { background: var(--surface); padding: 0 16px; border-radius: var(--radius); }
+.palette-row { width: 100%; padding: 12px 0; gap: 14px; background: none; border: 0; color: var(--text); text-align: left; }
+.palette-row + .palette-row { box-shadow: inset 0 1px 0 var(--border); }
+.palette-tile { width: 50px; height: 50px; padding: 7px; border-radius: 15px; box-shadow: inset 0 0 0 1px #ffffff13; }
+.palette-tile svg { width: 100%; height: 100%; }
+.palette-name { font-size: 16px; letter-spacing: -.02em; font-weight: 640; }
+.palette-name small { display: block; font-size: 13px; font-weight: 450; letter-spacing: 0; color: var(--muted); margin-top: 2px; }
+.palette-check { display: grid; place-items: center; margin-left: auto; height: 24px; width: 24px; border-radius: 50%; border: 2px solid var(--muted); }
+.palette-check .icon { width: 16px; height: 16px; }
+.palette-row[aria-pressed="true"] .palette-check { background: var(--brand); border: none; color: var(--ink); }
+.palette-note { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 13px 4px 16px; }
+@media (max-width: 360px) {
+  .palette-preview .choice { margin: 12px 0; }
+  .palette-note { margin-top: 9px; }
+  .palette-row { padding: 8px 0; gap: 11px; }
+  .colour-day { padding: 12px; }
+  .colour-macros { gap: 7px; }
+  .colour-meter { font-size: 12px; }
+  .colour-link { gap: 6px; font-size: 13px; }
+}
