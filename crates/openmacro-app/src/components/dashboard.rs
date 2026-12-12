@@ -643,7 +643,7 @@ fn TileHead(title: &'static str, icon: &'static str) -> Element {
 /// unit. Both are rounded before subtracting, so the number always matches
 /// the "eaten / target" figures shown beside it. `{:.0}` rounds ties to
 /// even, so this rounds the same way.
-fn remaining_text(eaten: f64, target: f64) -> (String, bool) {
+pub(super) fn remaining_text(eaten: f64, target: f64) -> (String, bool) {
     let left = target.round_ties_even() - eaten.round_ties_even();
     (fmt0(left.abs()), left < 0.0)
 }

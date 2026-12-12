@@ -69,6 +69,6 @@ What's done for the iPhone version, and what's left before it can go to the App 
   - Read weight and body fat; write the food log, water and weight, as Health Connect does on Android.
   - Needs the HealthKit entitlement, the `NSHealthShareUsageDescription` and `NSHealthUpdateUsageDescription` texts, and a Swift or objc2 bridge where `health.rs` has its Health Connect bridge.
   - **iCloud rule:** Guideline 5.1.3 says apps may not store personal health information in iCloud. If App Review counts iCloud *backups* of the database, exclude it from backups and rely on the app's own backup file.
-- **The paid AI subscription:** must use Apple's in-app purchase (Guideline 3.1.1). See the plan in [the roadmap](ROADMAP.md).
+- **Optional purchases.** [Supporter and hosted AI](SUPPORTER.md) are separate proposals. No products, prices or purchase controls are live.
 - **Native sharing:** a share sheet for exports, as well as the Files app.
 - **Keyboard bar:** the keyboard shows the web view's form bar (previous, next, done) above it, as in Safari. Hiding it needs a change in the web view.

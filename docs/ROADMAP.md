@@ -55,6 +55,7 @@ Status of the features in [FEATURES.md](FEATURES.md), in the order we plan to bu
 
 | Feature | Notes |
 |---|---|
+| 🕓 [Supporter](SUPPORTER.md) | A one-time unlock for extra colours. The web and debug builds include a preview. Assess hosted AI separately after measuring costs and accuracy. |
 | 🕓 Nutrition label scan | Photograph a label to fill in a custom food. Needs an AI vision model (see below). |
 | 🕓 AI logging V2 | Offer each AI item's matching database food, with its vitamins and minerals, when it is clearly the same food (the matcher now finds the same food, or none, without costing accuracy; see the [comparison](AI_PHOTO_EVAL.md#matching-foods-to-the-database)); remember corrections |
 | 🕓 More recipe features | Import from a link (schema.org Recipe), split a logged recipe into ingredients, recipes inside recipes |

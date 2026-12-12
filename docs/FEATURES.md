@@ -260,7 +260,7 @@ The program card shows a 7-day bar chart with calories and P/F/C for each weekda
 | Theme | Light, dark or system | P0 |
 | Reduce motion | Disable animated transitions and celebrations. The system's reduced-motion preference also applies. | P1 |
 | Haptic feedback | Optional on iOS and Android. Successful saves and selections use the device's native feedback. | P1 |
-| Accent colour and alternate app icons | | P2 |
+| App colours | Midnight Mint. Web and debug builds also offer temporary [Supporter previews](SUPPORTER.md) for Sea Glass and Citrus. | P2 |
 | Language | i18n-ready strings from day one | P1 |
 | Logger options | Hour range, alignment, "+" per hour, timestamps, hourly totals, week banner | P1 |
 | Shortcuts | Customizable shortcuts sheet | P2 |
@@ -277,5 +277,5 @@ The program card shows a 7-day bar chart with calories and P/F/C for each weekda
 ## 9. Out of scope (for now)
 
 - A workout / strength-training logger. The reference app ships this as a separate product.
-- Paywalls, subscriptions and usage quotas. OpenMacro is free.
+- Paywalls for core tracking. The [optional Supporter proposal](SUPPORTER.md) keeps tracking free. Purchases and hosted AI are outside the current release.
 - Mini-games and other easter eggs.
