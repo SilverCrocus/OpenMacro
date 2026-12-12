@@ -2,7 +2,8 @@
 //!
 //! Three files: every food log entry with its nutrients, every weigh-in, and
 //! one row per day with intake, weight trend, expenditure and targets.
-//! Android saves them to Downloads/OpenMacro, iOS to the app's Documents
+//! Android 8–9 prompts for a ZIP, Android 10+ saves to Downloads/OpenMacro,
+//! iOS to the app's Documents
 //! folder (shown in the Files app), the web preview downloads them, and
 //! desktop builds write them to ~/Downloads/OpenMacro.
 
@@ -223,13 +224,31 @@ pub async fn save(files: Vec<ExportFile>) -> Result<String, String> {
     platform::save(files).await
 }
 
+/// MediaStore.Downloads arrived in Android 10. Earlier releases need
+/// the system document picker and may label JSON as generic binary data.
+pub fn uses_document_picker() -> bool {
+    #[cfg(target_os = "android")]
+    return crate::android::sdk_version().is_none_or(|v| v < 29);
+    #[cfg(not(target_os = "android"))]
+    false
+}
+
 #[cfg(target_os = "android")]
 mod platform {
+    use jni::objects::{JObject, JValue};
+
     use super::{ExportFile, FOLDER};
+    use crate::android;
 
     pub async fn save(files: Vec<ExportFile>) -> Result<String, String> {
-        if crate::android::sdk_version().is_some_and(|v| v < 29) {
-            return Err("Exporting needs Android 10 or later.".into());
+        android::off_thread(move || save_sync(files))
+            .await
+            .ok_or("Couldn’t save the export.")?
+    }
+
+    fn save_sync(files: Vec<ExportFile>) -> Result<String, String> {
+        if super::uses_document_picker() {
+            return choose_destination(&files);
         }
         for file in &files {
             crate::android::save_to_downloads(
@@ -244,6 +263,33 @@ mod platform {
             "Saved {} to Downloads/{FOLDER}.",
             super::count(files.len())
         ))
+    }
+
+    fn choose_destination(files: &[ExportFile]) -> Result<String, String> {
+        let result = android::with_activity(|env, activity| {
+            let n = files.len() as i32;
+            let names = env.new_object_array(n, "java/lang/String", JObject::null())?;
+            let data = env.new_object_array(n, "[B", JObject::null())?;
+            for (i, file) in files.iter().enumerate() {
+                let name = env.new_string(&file.name)?;
+                let bytes = env.byte_array_from_slice(file.contents.as_bytes())?;
+                env.set_object_array_element(&names, i as i32, name)?;
+                env.set_object_array_element(&data, i as i32, bytes)?;
+            }
+            env.call_method(
+                activity,
+                "saveDocument",
+                "([Ljava/lang/String;[[B)I",
+                &[JValue::Object(&names), JValue::Object(&data)],
+            )?
+            .i()
+        });
+        match result {
+            Some(0) => Ok("Save cancelled.".into()),
+            Some(1) if files.len() == 1 => Ok("Backup saved in your chosen location.".into()),
+            Some(1) => Ok(format!("Saved {} CSV files in one ZIP.", files.len())),
+            _ => Err("Couldn’t save. Try another folder with enough space.".into()),
+        }
     }
 }
 
@@ -280,21 +326,13 @@ mod platform {
 /// the Files app shows it as OpenMacro under On My iPhone.
 #[cfg(target_os = "ios")]
 mod platform {
-    use std::path::PathBuf;
-
     use super::ExportFile;
 
     pub async fn save(files: Vec<ExportFile>) -> Result<String, String> {
-        let home = std::env::var_os("HOME").ok_or("No folder to save to.")?;
-        let dir = PathBuf::from(home).join("Documents");
-        std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create the folder: {e}"))?;
-        for file in &files {
-            std::fs::write(dir.join(&file.name), &file.contents)
-                .map_err(|e| format!("Couldn't save {}: {e}", file.name))?;
-        }
+        crate::ios_storage::save_exports(&files)?;
         let them = if files.len() == 1 { "it" } else { "them" };
         Ok(format!(
-            "Saved {}. Find {them} in the Files app, in OpenMacro under On My iPhone.",
+            "Saved {}. Find {them} in Files → On My iPhone → OpenMacro. Keep a secure copy elsewhere before deleting the app.",
             super::count(files.len())
         ))
     }

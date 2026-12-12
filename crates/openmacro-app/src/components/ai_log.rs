@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::Icon;
 use crate::Route;
-use crate::ai::{self, KEY, SETTINGS};
+use crate::ai::{self, SETTINGS};
 use crate::state::{AppState, PlateItem};
 
 /// Asks for a photo from the gallery and returns it as a JPEG data URL, at
@@ -140,6 +140,7 @@ pub(crate) fn ask(state: AppState, correction: Option<String>) {
     if ROUND.peek().phase == Phase::Asking {
         return;
     }
+    let service = ai::first_choice();
     let (photo, note, previous, asked, plate) = {
         let mut round = ROUND.write();
         round.phase = Phase::Asking;
@@ -171,7 +172,7 @@ pub(crate) fn ask(state: AppState, correction: Option<String>) {
     // Not tied to the tab: switching tabs while waiting still fills the plate.
     spawn_forever(async move {
         let bytes = photo.as_deref().and_then(jpeg_bytes);
-        let result = ai::estimate(bytes, note.clone()).await;
+        let result = ai::estimate(&service, bytes, note.clone()).await;
         let mut round = ROUND.write();
         // The plate was logged or discarded while waiting: the answer is
         // for a meal that's finished, so it isn't added to the next one.
@@ -237,11 +238,25 @@ fn put_on_plate(state: AppState, round: &mut Round, estimate: Estimate) {
     round.phase = Phase::Added;
 }
 
+/// Manual additions may also come from an earlier AI estimate. Reserve
+/// IDs even when the user removed an item, as Undo may put it back.
+pub(crate) fn reserved_ids(number: u32) -> Vec<String> {
+    let round = ROUND.peek();
+    if round.plate != number {
+        return Vec::new();
+    }
+    let mut ids = round.plate_ids.clone();
+    if let Second::Applied(before) = &round.second {
+        ids.extend(before.plate.iter().filter_map(|i| i.food_id.clone()));
+    }
+    ids
+}
+
 /// Gives the answer's foods ids of their own where the plate already holds
 /// the same food from an earlier photo ("ai:rice" becomes "ai:rice#2"), so
 /// a correction or second opinion replaces only this answer's foods. Foods
 /// named alike within one answer keep sharing an id.
-fn own_ids(added: &mut [PlateItem], taken: &[String]) {
+pub(crate) fn own_ids(added: &mut [PlateItem], taken: &[String]) {
     let mut renamed: Vec<(String, String)> = Vec::new();
     for item in added.iter_mut() {
         let Some(id) = item.food_id.clone() else {
@@ -484,10 +499,9 @@ pub(crate) fn service_label() -> &'static str {
     SETTINGS.read().provider.label()
 }
 
-#[component]
-pub fn AiTab() -> Element {
-    let state = use_context::<AppState>();
-
+/// The camera can switch from Barcode to Meal without opening the AI tab.
+/// Initialise both entry points against the plate that's actually open.
+pub(super) fn use_plate_round(state: AppState) {
     // A meal is finished once its plate has been logged or discarded, or
     // its foods taken off the plate. A photo or note left unsent goes too.
     use_hook(move || {
@@ -505,9 +519,6 @@ pub fn AiTab() -> Element {
             let round = ROUND.peek();
             (round.phase.clone(), round.plate)
         };
-        if phase == Phase::Asking {
-            return;
-        }
         if plate != number {
             *ROUND.write() = Round {
                 plate: number,
@@ -517,19 +528,27 @@ pub fn AiTab() -> Element {
             start_over();
         }
     });
+}
+
+#[component]
+pub fn AiTab() -> Element {
+    let state = use_context::<AppState>();
+    use_plate_round(state);
 
     if !ai::ready() {
         return rsx! {
             div { class: "pad ai-setup",
-                p { "Log a meal from a photo, or by describing it in a few words." }
+                Icon { name: "ai" }
+                h2 { "Log a meal with AI" }
+                p { "Take a photo or describe a meal, then check the foods and portions before logging." }
                 p { class: "muted small",
-                    "It uses an AI service with your own API key, such as Google Gemini (which has a free tier) or OpenRouter. Set one up first."
+                    "Connect your own API key. Your chosen AI service receives the photos and descriptions you submit."
                 }
                 button {
                     class: "primary",
                     onclick: move |_| {
                         state.hide_plate();
-                        navigator().push(Route::More {});
+                        navigator().push(Route::MoreSection { section: "ai".into() });
                     },
                     "Set up AI logging"
                 }
@@ -794,7 +813,8 @@ const OTHER_MODEL: &str = "other";
 pub fn AiSettingsCard() -> Element {
     let state = use_context::<AppState>();
     let settings = SETTINGS.read().clone();
-    let key = KEY.read().clone();
+    let ready = ai::ready();
+    let has_key = ai::has_key();
     let mut new_key = use_signal(String::new);
     // Naming a model that isn't in the list.
     let listed = settings
@@ -815,29 +835,33 @@ pub fn AiSettingsCard() -> Element {
     let mut test_result = use_signal(|| None::<Result<String, String>>);
     let custom = settings.provider == Provider::Custom;
     let recommended = settings.provider.default_model();
-    let key_hint = key.as_ref().map(|k| {
-        let tail: String = k
-            .chars()
-            .rev()
-            .take(4)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect();
-        format!("A key ending in {tail} is saved on this phone.")
-    });
+    let key_hint = ai::key_hint(&settings);
+    let reuse = key_hint.is_some();
+    let destination = settings.destination();
+    let can_allow = !settings.model.trim().is_empty()
+        && destination.is_some()
+        && (reuse || custom || !new_key().trim().is_empty());
 
     rsx! {
-        section { class: "card",
+        section { class: "card ai-config",
             h2 { "AI logging" }
-            p { class: "muted small",
-                "Log a meal from a photo or a description. OpenMacro sends it to the AI service you choose, using your own API key, only when you log this way. A photo typically costs well under a cent. The key stays on this phone and isn't included in backups."
+            div { class: "ai-config-header",
+                Icon { name:"ai" }
+                div {
+                    h3 { if ready { "AI logging is on" } else { "Connect your own AI" } }
+                    p { "Food search, barcodes and manual entry work without AI." }
+                }
             }
             label { class: "field",
                 span { "Service" }
                 select {
                     onchange: move |e| {
                         if let Some(provider) = Provider::from_code(&e.value()) {
+                            if let Err(error) = ai::disconnect(state, false) {
+                                test_result.set(Some(Err(error)));
+                                return;
+                            }
+                            new_key.set(String::new());
                             let mut s = SETTINGS.write();
                             s.provider = provider;
                             s.model = provider.default_model().to_string();
@@ -860,7 +884,15 @@ pub fn AiSettingsCard() -> Element {
                         r#type: "url",
                         placeholder: "https://api.groq.com/openai/v1",
                         value: "{settings.base_url}",
-                        onchange: move |e| SETTINGS.write().base_url = e.value().trim().to_string(),
+                        oninput: move |e| {
+                            if let Err(error) = ai::disconnect(state, false) {
+                                test_result.set(Some(Err(error)));
+                                return;
+                            }
+                            new_key.set(String::new());
+                            test_result.set(None);
+                            SETTINGS.write().base_url = e.value().trim().to_string();
+                        },
                     }
                 }
             }
@@ -895,7 +927,7 @@ pub fn AiSettingsCard() -> Element {
                         "spellcheck": "false",
                         placeholder: if custom { "The service's model name" } else { recommended },
                         value: "{settings.model}",
-                        onchange: move |e| {
+                        oninput: move |e| {
                             SETTINGS.write().model = e.value().trim().to_string();
                             test_result.set(None);
                         },
@@ -946,65 +978,98 @@ pub fn AiSettingsCard() -> Element {
                     }
                 }
             }
-            p { class: "muted small",
-                "A second opinion asks a slower, more accurate model about each photo too. You see the first answer straight away; the second replaces it when it arrives (often 15 seconds or so), even after you've logged the meal, unless you've changed it. Each photo then costs both models' prices, and it's kept on this phone until the second answer arrives (at most a day)."
-            }
-            if let Some(hint) = key_hint {
-                p { class: "small", "{hint}" }
-                div { class: "button-row",
-                    button { onclick: move |_| ai::set_key(state, None), "Remove key" }
+            if !settings.second_model.is_empty() {
+                p { class:"muted small",
+                    "A second estimate can update a logged meal for up to a day. You can undo the change."
                 }
-            } else {
+            }
+            if !reuse {
                 label { class: "field",
-                    span {
-                        if custom { "API key (if the service needs one)" } else { "API key" }
+                    span { class: "ai-key-label",
+                        if custom { "API key (optional)" } else { "API key" }
+                        if let Some(page) = settings.provider.key_page() {
+                            a { class:"ai-key-page", href: page, target:"_blank", "Get a key" }
+                        }
                     }
                     input {
-                        r#type: "password",
-                        "autocomplete": "off",
-                        placeholder: "Paste your key",
-                        value: "{new_key}",
+                        r#type: "password", autocomplete: "off",
+                        placeholder: "Paste your key", value: "{new_key}",
                         oninput: move |e| new_key.set(e.value()),
                     }
                 }
-                div { class: "button-row",
-                    button {
-                        class: "primary",
-                        disabled: new_key().trim().is_empty(),
-                        onclick: move |_| {
-                            ai::set_key(state, Some(new_key()));
-                            new_key.set(String::new());
-                            test_result.set(None);
-                        },
-                        "Save key"
-                    }
-                    if let Some(page) = settings.provider.key_page() {
-                        a { href: page, target: "_blank", "Get a key" }
-                    }
+                if has_key {
+                    p { class:"muted small", "Your previous key stays disconnected. Allowing a new service replaces it." }
                 }
             }
-            if ai::ready() {
-                div { class: "button-row",
+            if let Some(hint) = key_hint {
+                p { class: "small", "{hint}" }
+            }
+            if let Some(destination) = destination {
+                div { class: "ai-permission",
+                    h3 { "Sharing with {destination}" }
+                    p { "This service receives the photos, text and corrections you submit. It uses your key to sign you in and may charge you or keep a copy of your submissions." }
+                    p { "Second opinions can resend photos. Backups exclude API keys." }
+                    if settings.provider == Provider::OpenRouter {
+                        p { "OpenRouter forwards requests to the model provider." }
+                    }
+                    if ready {
+                        p { "Test sends a sample banana description. Turning AI off cancels pending retries." }
+                    }
+                }
+            } else if custom && !settings.base_url.is_empty() {
+                p { class:"error small", "Use an HTTPS address or http://127.0.0.1. Leave out passwords, query strings and fragments." }
+            }
+            div { class: "button-row",
+                if ready {
+                    button {
+                        onclick: move |_| {
+                            test_result.set(ai::disconnect(state, false).err().map(Err));
+                        },
+                        "Turn off AI"
+                    }
                     button {
                         disabled: testing(),
                         onclick: move |_| {
+                            let service = ai::first_choice();
                             testing.set(true);
                             test_result.set(None);
-                            spawn_forever(async move {
-                                let result = ai::estimate(None, "one medium banana".into())
+                            spawn(async move {
+                                let result = ai::estimate(&service, None, "one medium banana".into())
                                     .await
                                     .and_then(|estimate| {
-                                        estimate
-                                            .items
-                                            .first()
-                                            .map(|i| format!("It works: {}, {:.0} g, {:.0} kcal.", i.name, i.grams, i.kcal))
-                                            .ok_or_else(|| "The service answered, but found no food in \"one medium banana\".".to_string())
+                                        estimate.items.first()
+                                            .map(|i| format!("Test complete. {}, {:.0} g, {:.0} kcal.", i.name, i.grams, i.kcal))
+                                            .ok_or_else(|| "The service answered but found no food in the example.".to_string())
                                     });
-                                test_result.set(Some(result));
+                                if ai::ready() && service == ai::first_choice() {
+                                    test_result.set(Some(result));
+                                }
                                 testing.set(false);
                             });
                         },
                         if testing() { "Testing…" } else { "Test" }
+                    }
+                } else {
+                    button {
+                        class: "primary",
+                        disabled: !can_allow,
+                        onclick: move |_| {
+                            match ai::allow(state, &new_key()) {
+                                Ok(()) => {
+                                    new_key.set(String::new());
+                                    test_result.set(None);
+                                    crate::feedback::Feedback::Selection.play();
+                                }
+                                Err(message) => test_result.set(Some(Err(message))),
+                            }
+                        },
+                        "Allow AI logging"
+                    }
+                }
+                if has_key {
+                    button { class:"danger",
+                        onclick: move |_| test_result.set(ai::disconnect(state, true).err().map(Err)),
+                        "Remove key"
                     }
                 }
             }

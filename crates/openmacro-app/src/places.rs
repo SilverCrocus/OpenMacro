@@ -51,11 +51,26 @@ mod bundled {
     pub static PLACES_DB: Asset = asset!("/assets/places.db");
 }
 
-/// Copies the bundled places database into a private folder that isn't
-/// backed up (once per build of the database) and opens it. `None` when no
-/// database is bundled.
+/// iOS has a readable bundle path. Open the SQLite asset in place.
+/// Android's asset manager needs a separate copy.
 pub async fn open_bundled() -> Option<PlacesDatabase> {
-    #[cfg(all(not(target_arch = "wasm32"), feature = "bundled-places"))]
+    #[cfg(all(target_os = "ios", feature = "bundled-places"))]
+    {
+        use dioxus::logger::tracing::warn;
+
+        let path = dioxus::asset_resolver::asset_path(bundled::PLACES_DB)
+            .map_err(|e| warn!("could not find the places database: {e}"))
+            .ok()?;
+        let db = PlacesDatabase::open(&path)
+            .map_err(|e| warn!("could not open the places database: {e}"))
+            .ok()?;
+        crate::ios_storage::remove_legacy_cache("places");
+        return Some(db);
+    }
+    #[cfg(all(
+        not(any(target_arch = "wasm32", target_os = "ios")),
+        feature = "bundled-places"
+    ))]
     {
         use std::hash::{Hash, Hasher};
 
@@ -105,7 +120,7 @@ pub fn nearby(db: Option<&PlacesDatabase>, lat: f64, lon: f64) -> (f64, Vec<Near
     })
 }
 
-/// Suburbs whose name starts with `query`, the busiest first.
+/// Suburbs whose name or postcode starts with `query`, the busiest first.
 pub fn suburbs(db: Option<&PlacesDatabase>, query: &str, limit: usize) -> Vec<Suburb> {
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(db) = db {
@@ -118,7 +133,9 @@ pub fn suburbs(db: Option<&PlacesDatabase>, query: &str, limit: usize) -> Vec<Su
     }
     SAMPLE_SUBURBS
         .iter()
-        .filter(|(name, ..)| name.to_lowercase().starts_with(&query))
+        .filter(|(name, _, postcode, ..)| {
+            name.to_lowercase().starts_with(&query) || postcode.starts_with(&query)
+        })
         .take(limit)
         .map(|&(name, state, postcode, lat, lon)| Suburb {
             name: name.into(),
@@ -564,6 +581,8 @@ mod tests {
         }
         assert_eq!(suburbs(None, "fitz", 5)[0].label(), "Fitzroy VIC 3065");
         assert!(suburbs(None, " ", 5).is_empty());
+        assert_eq!(suburbs(None, "30", 2).len(), 2);
+        assert_eq!(suburbs(None, " 3065 ", 6)[0].label(), "Fitzroy VIC 3065");
         // Every sample's hours can be read.
         for (name, hours) in SAMPLE_HOURS {
             assert!(SAMPLES.iter().any(|s| s.0 == *name), "{name}");

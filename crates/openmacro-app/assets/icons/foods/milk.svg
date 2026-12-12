@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="milk-white" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffffff"/>
+<stop offset="33%" stop-color="#f6fbff"/>
+<stop offset="70%" stop-color="#dce4ff"/>
+<stop offset="100%" stop-color="#9dbcef"/>
+</radialGradient>
+<radialGradient id="milk-blue" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#b5f7ff"/>
+<stop offset="33%" stop-color="#6fc7ff"/>
+<stop offset="70%" stop-color="#4583fc"/>
+<stop offset="100%" stop-color="#3343c6"/>
+</radialGradient>
+<radialGradient id="milk-sky" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#dfffff"/>
+<stop offset="33%" stop-color="#9aecff"/>
+<stop offset="70%" stop-color="#44cbfa"/>
+<stop offset="100%" stop-color="#3586f3"/>
+</radialGradient>
+</defs>
+<g transform="rotate(7 32 32)">
+<path d="M10 20L18 8V4L46 4V10L54 23V56L41 61L10 56Z" fill="url(#milk-white)"/>
+<path d="M41 60V22L46 10L54 21V56Z" fill="url(#milk-blue)"/>
+<path d="M10 20L18 8H46L41 23Z" fill="url(#milk-sky)"/>
+<rect x="17" y="3" width="30" height="6" rx="2" fill="url(#milk-blue)"/>
+<path d="M10 42Q24 34 41 44V61L10 56Z" fill="url(#milk-blue)"/>
+<circle cx="25" cy="38" r="11" fill="url(#milk-sky)"/>
+<path d="M25 28Q12 45 25 45Q38 45 25 28Z" fill="url(#milk-white)"/>
+<path d="M13 26V48" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.64"/>
+</g>
+</svg>

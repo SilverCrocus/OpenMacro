@@ -1,0 +1,139 @@
+/* Repeat a meal and food shortcuts */
+/* Android WebView 124 can repaint distant rows over the search field.
+   Only clip the scrolling list. Full-screen meal dialogs are siblings. */
+.food-logger > .food-search { contain: paint; }
+.repeat-heading, .meal-overlay .sheet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.repeat-heading { margin: 9px 0 4px; min-height: 44px; }
+.repeat-heading h3, .meal-overlay .sheet-header h2 {
+  font-size: 19px;
+  letter-spacing: -.035em;
+  font-weight: 670;
+  margin: 0;
+}
+.repeat-heading .link-btn, .meal-overlay .link-btn { min-height: 44px; font-size: 14px; font-weight: 600; }
+.repeat-heading .icon { width: 15px; height: 15px; }
+.repeat-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: radial-gradient(ellipse 36% 126% at 0% 50%, var(--glow), transparent), var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.repeat-main {
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 16px 0;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.repeat-info { min-width: 0; }
+.repeat-info strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 670;
+  font-size: 17px;
+  line-height: 1.2;
+  letter-spacing: -.032em;
+}
+.repeat-time { display: block; font-size: 12px; font-weight: 480; letter-spacing: -.015em; color: var(--muted); margin: 4px 0 9px; }
+.repeat-action { height: 44px; padding: 0 15px; font-size: 14px; }
+.meal-summary { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; font-size: 13px; letter-spacing: -.02em; }
+.meal-summary b { font-weight: 670; }
+.meal-summary > span { word-spacing: 2px; white-space: nowrap; }
+.meal-art { position: relative; display: block; flex: none; width: 56px; height: 60px; font-size: 40px; }
+.app .meal-art .food-icon {
+  position: absolute;
+  width: 1em;
+  height: 1em;
+  font-size: inherit;
+  filter: drop-shadow(0 2px 2px rgba(5, 10, 24, .26));
+}
+.meal-art .food-icon:first-child { right: -4%; top: 0; }
+.meal-art .food-icon:nth-child(2) { left: -6%; top: 24%; }
+.meal-art .food-icon:nth-child(3) { right: 1%; bottom: -5%; transform: scale(.85); }
+.meal-art .food-icon:nth-child(2):last-child { top: 35%; }
+.meal-art .food-icon:only-child { top: 12%; right: 16%; }
+.food-result .meal-art { width: 44px; height: 44px; font-size: 32px; }
+.food-shelf { display: flex; gap: 22px; border-bottom: 1px solid var(--hairline); margin-top: 12px; }
+.food-shelf button {
+  padding: 0 1px;
+  min-height: 48px;
+  margin-bottom: -1px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -.025em;
+  background: none;
+  color: var(--muted);
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+.food-shelf .icon, .meal-overlay .save-meal .icon, .save-favorite .icon { width: 18px; height: 18px; }
+.food-shelf [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.food-shelf button span { font-size: 12px; font-weight: 600; opacity: .88; }
+.empty-favorites { text-align: center; max-width: 280px; margin: 38px auto; font-size: 14px; }
+.empty-favorites .icon { width: 34px; height: 34px; color: var(--fat); }
+.empty-favorites p { color: var(--muted); margin: 6px 0; line-height: 1.5; }
+.empty-favorites h3 { margin: 10px 0 0; font-size: 18px; letter-spacing: -.03em; }
+.portion-reset { background: none; border: 0; color: var(--accent); padding: 8px 2px; font-size: 13px; }
+
+/* The review keeps the meal's original time separate from the destination. */
+.meal-overlay { z-index: 25; }
+.meal-overlay + .meal-overlay { z-index: 26; }
+.meal-overlay .sheet-header { padding: 12px 20px; border: 0; }
+.meal-overlay .sheet-header h2 { flex: 1; }
+.meal-overlay .sheet-header .icon-btn { height: 44px; width: 44px; }
+.meal-overlay .sheet-body { flex: 0 1 auto; padding-block: 6px calc(20px + env(safe-area-inset-bottom)); }
+.meal-list .repeat-card + .repeat-card { margin-top: 10px; }
+.meal-review .sheet-body { padding-bottom: 12px; }
+.meal-review h3 { font-size: 24px; font-weight: 680; letter-spacing: -.04em; overflow-wrap: anywhere; margin: 4px 0; }
+.meal-review .repeat-time { font-size: 14px; }
+.meal-review .meal-summary { margin: 14px 0 6px; font-size: 16px; justify-content: space-between; border-radius: 16px; background: var(--surface); padding: 15px; }
+.meal-ingredient { padding: 12px 0; font-size: 15px; letter-spacing: -.02em; }
+.meal-ingredient:last-child { border: none; }
+.meal-ingredient > div { flex: 1; overflow-wrap: anywhere; }
+.meal-ingredient strong { display: block; font-weight: 615; }
+.meal-ingredient > div span { display: block; font-size: 13px; color: var(--muted); margin-top: 3px; }
+.meal-ingredient b { font-weight: 580; font-size: 14px; }
+.meal-name { display: grid; gap: 6px; font-size: 14px; font-weight: 580; }
+.meal-name input { width: 100%; background: var(--surface); padding: 14px; font-size: 16px; border: 1px solid var(--border); border-radius: 14px; }
+.meal-review p { font-size: 14px; margin: 10px 0; line-height: 1.4; }
+.meal-review .sheet-footer { padding: 12px 20px calc(18px + env(safe-area-inset-bottom)); }
+.meal-review .sheet-footer > span { display: block; margin-bottom: 10px; font-size: 13px; text-align: center; }
+.meal-review .sheet-footer > div { display: flex; gap: 10px; }
+.meal-review .sheet-footer button { flex: 1; min-height: 50px; padding: 8px; font-size: 15px; }
+.save-favorite { display: flex; gap: 6px; align-items: center; justify-content: center; width: 100%; }
+@media (max-width: 374px) {
+  .repeat-card { padding-inline: 10px; gap: 5px; }
+  .repeat-main { gap: 8px; padding-block: 12px; }
+  .repeat-action { padding: 0 11px; }
+  .repeat-info strong { font-size: 15px; }
+  .repeat-time { font-size: 11px; }
+  .repeat-info .meal-summary { font-size: 12px; column-gap: 7px; }
+  .meal-art { width: 43px; height: 49px; font-size: 33px; }
+  .food-result .meal-art { width: 36px; height: 38px; font-size: 27px; }
+  .meal-overlay .sheet-header, .meal-review .sheet-footer { padding-inline: 14px; }
+}
+.repeat-heading h3, .meal-review h3, .empty-favorites h3 { color: var(--text); }
+.food-logger .keypad-dock { margin-inline: -20px; padding-inline: 20px; }
+@media (max-width: 374px) {
+  .food-logger .keypad-dock { margin-inline: -14px; padding-inline: 14px; }
+}

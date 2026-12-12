@@ -1,4 +1,4 @@
-/// Expose the `Java_dev_dioxus_main_WryActivity_create` function to the JNI layer.
+/// Expose the `Java_dev_dioxus_main_Rust_create` function to the JNI layer.
 /// We hardcode these to have a single trampoline for host Java code to call into.
 ///
 /// This saves us from having to plumb the top-level package name all the way down into
@@ -15,7 +15,7 @@ pub extern "C" fn start_app() {
     use dioxus_core::{Element, VirtualDom};
     use std::any::Any;
 
-    tao::android_binding!(dev_dioxus, main, WryActivity, wry::android_setup, root, tao);
+    tao::android_binding!(dev_dioxus, main, Rust, wry::android_setup, root, tao);
     wry::android_binding!(dev_dioxus, main, wry);
 
     #[cfg(target_os = "android")]

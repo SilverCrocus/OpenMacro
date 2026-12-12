@@ -10,30 +10,47 @@ mod cuisine_tips;
 mod custom_food;
 mod eat_out;
 mod export;
+mod feedback;
 mod food_icon;
 mod food_search;
 mod foods;
 #[cfg(not(target_arch = "wasm32"))]
 mod health;
+#[cfg(any(target_os = "ios", test))]
+mod ios_storage;
 mod keypad;
 mod near_filter;
+mod nearby_meals;
 mod persist;
 mod places;
+mod portions;
 mod prefs;
+mod repeat_meals;
 mod routes;
 mod second_opinion;
 mod seed;
 mod state;
 mod streak;
+#[cfg(not(feature = "play-store"))]
 mod updater;
 
 use dioxus::prelude::*;
 
-use components::check_for_update;
 pub use routes::Route;
 use state::{AppState, today};
 
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAIN_CSS: Asset = asset!("/assets/main.css");
+const DASHBOARD_CSS: Asset = asset!("/assets/dashboard.css");
+const DIARY_CSS: Asset = asset!("/assets/diary.css");
+const EAT_OUT_CSS: Asset = asset!("/assets/eat-out.css");
+const FAST_LOG_CSS: Asset = asset!("/assets/fast-log.css");
+const NEAR_COMPARE_CSS: Asset = asset!("/assets/near-compare.css");
+const PROGRESS_CSS: Asset = asset!("/assets/progress.css");
+const START_CSS: Asset = asset!("/assets/start.css");
+const FEEDBACK_CSS: Asset = asset!("/assets/feedback.css");
+const SUPPORTER_CSS: Asset = asset!("/assets/supporter.css");
+const ICONS_CSS: Asset = asset!("/assets/icons.css");
 const ICON: Asset = asset!("/assets/icon-192.png");
 const INTER: Asset = asset!("/assets/fonts/inter-variable.woff2");
 
@@ -47,6 +64,8 @@ fn font_face() -> String {
 }
 
 fn main() {
+    #[cfg(target_os = "android")]
+    android::wait_for_activity();
     #[cfg(feature = "mobile")]
     dioxus::LaunchBuilder::new()
         .with_cfg(first_paint())
@@ -67,13 +86,13 @@ fn first_paint() -> dioxus::mobile::Config {
         .unwrap_or_default()
         .theme;
     let background = match theme {
-        prefs::Theme::Light => (0xf2, 0xf2, 0xf6, 0xff),
+        prefs::Theme::Light => (0xf4, 0xf6, 0xfb, 0xff),
         // System could be either, so it's dark like the splash screen.
-        prefs::Theme::Dark | prefs::Theme::System => (0x00, 0x00, 0x00, 0xff),
+        prefs::Theme::Dark | prefs::Theme::System => (0x0b, 0x11, 0x20, 0xff),
     };
     dioxus::mobile::Config::new()
         .with_custom_head(format!(
-            r#"<style>{}</style><link rel="stylesheet" href="{MAIN_CSS}"><script>document.documentElement.dataset.theme = "{}";</script>"#,
+            r#"<style>{}</style><link rel="stylesheet" href="{MAIN_CSS}"><link rel="stylesheet" href="{DASHBOARD_CSS}"><link rel="stylesheet" href="{DIARY_CSS}"><link rel="stylesheet" href="{EAT_OUT_CSS}"><link rel="stylesheet" href="{NEAR_COMPARE_CSS}"><link rel="stylesheet" href="{FAST_LOG_CSS}"><link rel="stylesheet" href="{PROGRESS_CSS}"><link rel="stylesheet" href="{START_CSS}"><link rel="stylesheet" href="{FEEDBACK_CSS}"><link rel="stylesheet" href="{SUPPORTER_CSS}"><link rel="stylesheet" href="{ICONS_CSS}"><script>document.documentElement.dataset.theme = "{}";</script>"#,
             font_face(),
             theme.code()
         ))
@@ -86,9 +105,12 @@ fn App() -> Element {
     let coach = use_memo(move || state::CoachSnapshot::compute(&state.data(), today()));
     use_context_provider(|| coach);
 
-    // Look for a newer release once per launch (Android only).
-    let update = use_context_provider(|| Signal::new(updater::UpdateState::Idle));
-    use_hook(move || check_for_update(update));
+    // Only the GitHub APK checks for releases. Play updates its own app.
+    #[cfg(not(feature = "play-store"))]
+    {
+        let update = use_context_provider(|| Signal::new(updater::UpdateState::Idle));
+        use_hook(move || components::check_for_update(update));
+    }
 
     // The AI service and key for logging from photos.
     ai::use_ai_settings(state);
@@ -99,11 +121,11 @@ fn App() -> Element {
     #[cfg(not(target_arch = "wasm32"))]
     health::use_health_sync(state);
 
-    // The full food database, installed from the app bundle on first launch.
+    // The full food database, opened from the app bundle.
     let foods = use_resource(food_search::open_bundled);
     use_context_provider(|| foods);
 
-    // Places to eat near the user, installed from the app bundle on first use.
+    // Places to eat near the user, opened from the app bundle.
     let places = use_resource(places::open_bundled);
     use_context_provider(|| places);
 
@@ -111,6 +133,8 @@ fn App() -> Element {
     use_hook(move || {
         if let Some(saved) = state.persist.peek().load_prefs() {
             *prefs::PREFS.write() = saved;
+        } else if !state.new_install {
+            prefs::PREFS.write().setup = prefs::Setup::Finished;
         }
     });
     use_effect(move || {
@@ -159,11 +183,21 @@ fn App() -> Element {
     rsx! {
         document::Title { "OpenMacro" }
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" }
-        document::Meta { name: "theme-color", content: "#000000" }
+        document::Meta { name: "theme-color", content: "#0b1120" }
         // On Android the stylesheet is in the page's own head (see first_paint).
         if cfg!(not(feature = "mobile")) {
             document::Style { {font_face()} }
             document::Stylesheet { href: MAIN_CSS }
+            document::Stylesheet { href: DASHBOARD_CSS }
+            document::Stylesheet { href: DIARY_CSS }
+            document::Stylesheet { href: EAT_OUT_CSS }
+            document::Stylesheet { href: NEAR_COMPARE_CSS }
+            document::Stylesheet { href: FAST_LOG_CSS }
+            document::Stylesheet { href: PROGRESS_CSS }
+            document::Stylesheet { href: START_CSS }
+            document::Stylesheet { href: FEEDBACK_CSS }
+            document::Stylesheet { href: SUPPORTER_CSS }
+            document::Stylesheet { href: ICONS_CSS }
         }
         document::Link { rel: "icon", href: ICON }
         Router::<Route> {}

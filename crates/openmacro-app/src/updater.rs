@@ -7,8 +7,9 @@
 
 use serde_json::Value;
 
+use crate::VERSION;
+
 pub const REPO: &str = "SilverCrocus/OpenMacro";
-pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Release {
@@ -109,8 +110,10 @@ pub async fn check() -> Result<Option<Release>, String> {
         .await
         .map_err(|e| format!("Couldn't check for updates: {e}"))?;
     match reply["status"].as_u64() {
-        Some(200) => Ok(parse_release(&reply["body"], apk_suffix())
-            .filter(|r| is_newer(&r.version, CURRENT_VERSION))),
+        Some(200) => {
+            Ok(parse_release(&reply["body"], apk_suffix())
+                .filter(|r| is_newer(&r.version, VERSION)))
+        }
         // No published release yet.
         Some(404) => Ok(None),
         _ => Err("Couldn't reach GitHub. Check your connection and try again.".into()),

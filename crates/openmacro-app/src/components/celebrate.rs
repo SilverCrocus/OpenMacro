@@ -36,8 +36,14 @@ pub fn plate_logged() {
     *PLATES_LOGGED.write() += 1;
 }
 
+pub(super) fn clear() {
+    *SHOWING.write() = None;
+}
+
 fn show(celebration: Celebration) {
-    let id = SHOWING.peek().as_ref().map_or(1, |(id, _)| id + 1);
+    // The counter survives a manual dismissal so the old timer cannot hide
+    // a second milestone.
+    let id = *PLATES_LOGGED.peek();
     *SHOWING.write() = Some((id, celebration));
     spawn_forever(async move {
         let wait = format!("await new Promise((r) => setTimeout(r, {SHOWN_FOR_MS})); return true;");
@@ -99,7 +105,7 @@ pub fn Celebrations() -> Element {
             "flame",
             "streak",
             format!("{days} days in a row"),
-            "Every day you log makes your expenditure estimate sharper.".to_string(),
+            "You logged food on each of those days.".to_string(),
         ),
         Celebration::Protein(eaten, target) => (
             "drumstick",
@@ -114,7 +120,7 @@ pub fn Celebrations() -> Element {
             class: "celebration {tone}",
             role: "status",
             aria_live: "polite",
-            onclick: move |_| *SHOWING.write() = None,
+            onclick: move |_| clear(),
             span { class: "celebration-badge",
                 Icon { name: icon }
                 // Confetti bursting from the badge, in the macros' colours.

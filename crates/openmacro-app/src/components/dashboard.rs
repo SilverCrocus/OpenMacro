@@ -1,17 +1,137 @@
 //! Summary of the week, expenditure, weight trend and habits.
 
-use chrono::Duration;
-use dioxus::prelude::*;
-use openmacro_core::expenditure::{DayStatus, EstimateStatus};
-use openmacro_core::nutrients::Nutrient;
+mod dial;
+pub(super) use dial::MacroDial;
 
-use super::{Count, Icon, Ring, Sparkline, fmt0};
-use crate::prefs;
-use crate::state::{AppState, CoachSnapshot, day_totals, today, week_start};
+use chrono::{Duration, NaiveDate};
+use dioxus::prelude::*;
+use dioxus::router::Navigator;
+use openmacro_core::expenditure::{DayStatus, EstimateStatus};
+use openmacro_core::nutrients::{Nutrient, NutrientProfile};
+use openmacro_core::targets::MacroTargets;
+
+use super::{Icon, Sparkline, fmt0, grouped};
+use crate::state::{AppState, CoachSnapshot, current_hour, day_totals, today, week_start};
+use crate::{Route, prefs};
+
+pub(super) fn energy(kcal: f64) -> String {
+    grouped(prefs::energy(kcal))
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Meter {
+    pub(super) name: &'static str,
+    pub(super) tone: &'static str,
+    pub(super) eaten: f64,
+    pub(super) goal: f64,
+}
+
+impl Meter {
+    pub(super) fn fraction(self) -> f64 {
+        if self.goal > 0.0 {
+            (self.eaten / self.goal).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    pub(super) fn over(self) -> bool {
+        self.tone != "protein" && self.eaten > self.goal * 1.05
+    }
+}
+
+pub(super) fn macros(totals: &NutrientProfile, target: MacroTargets) -> [Meter; 3] {
+    [
+        Meter {
+            name: "Protein",
+            tone: "protein",
+            eaten: totals.get_or_zero(Nutrient::Protein),
+            goal: target.protein_g,
+        },
+        Meter {
+            name: "Fat",
+            tone: "fat",
+            eaten: totals.get_or_zero(Nutrient::Fat),
+            goal: target.fat_g,
+        },
+        Meter {
+            name: "Carbs",
+            tone: "carbs",
+            eaten: totals.get_or_zero(Nutrient::Carbs),
+            goal: target.carbs_g,
+        },
+    ]
+}
+
+struct Day {
+    date: NaiveDate,
+    meters: [Meter; 4],
+}
+
+impl Day {
+    fn new(date: NaiveDate, totals: &NutrientProfile, target: MacroTargets) -> Self {
+        let kcal = Meter {
+            name: "Calories",
+            tone: "kcal",
+            eaten: totals.get_or_zero(Nutrient::Energy),
+            goal: target.kcal,
+        };
+        let [protein, fat, carbs] = macros(totals, target);
+        Self {
+            date,
+            meters: [kcal, protein, fat, carbs],
+        }
+    }
+
+    fn description(&self) -> String {
+        let [kcal, protein, fat, carbs] = self.meters;
+        let mut text = format!(
+            "Open food log for {}. {} of {} {}.",
+            self.date.format("%A %-d %B"),
+            energy(kcal.eaten),
+            energy(kcal.goal),
+            prefs::energy_symbol()
+        );
+        for nutrient in [protein, fat, carbs] {
+            text.push_str(&format!(
+                " {} {:.0} of {:.0} grams.",
+                nutrient.name, nutrient.eaten, nutrient.goal
+            ));
+        }
+        text
+    }
+}
+
+fn weekly_column(day: Day, today: NaiveDate, mut state: AppState, nav: Navigator) -> Element {
+    let date = day.date;
+    let upcoming = date > today && day.meters.iter().all(|m| m.eaten <= 0.0);
+    rsx! {
+        button {
+            key: "{date}",
+            class: "weekly-column",
+            class: if upcoming { "future" },
+            aria_current: if date == today { "date" },
+            aria_label: day.description(),
+            onclick: move |_| {
+                state.selected_date.set(date);
+                nav.push(Route::FoodLog {});
+            },
+            span { class: "weekday", {date.format("%a").to_string()} }
+            for meter in day.meters {
+                span {
+                    class: "weekly-meter {meter.tone}",
+                    class: if meter.over() { "over" } else if meter.fraction() >= 1.0 { "met" },
+                    span { style: "height: {meter.fraction() * 100.0:.2}%" }
+                }
+            }
+        }
+    }
+}
 
 #[component]
 pub fn Dashboard() -> Element {
-    let state = use_context::<AppState>();
+    let mut state = use_context::<AppState>();
+    let nav = navigator();
     let coach = use_context::<Memo<CoachSnapshot>>();
     let coach = coach.read();
     let today = today();
@@ -20,29 +140,28 @@ pub fn Dashboard() -> Element {
 
     // This week, consumed vs target.
     let start = week_start(today);
-    let week: Vec<(String, f64, f64, bool)> = (0..7)
+    let check_ins = state.check_ins.read();
+    let statuses = state.day_status.read();
+    let target_on = |date| {
+        crate::state::target_on(date, &check_ins, &coach).unwrap_or_else(|| coach.target_for(date))
+    };
+    let complete = |date: NaiveDate| {
+        date < today && statuses.get(&date).copied().unwrap_or_default() == DayStatus::Normal
+    };
+    let week: Vec<_> = (0..7)
         .map(|i| {
             let date = start + Duration::days(i);
-            let eaten = day_totals(&log, date).get_or_zero(Nutrient::Energy);
-            (
-                date.format("%a").to_string(),
-                eaten,
-                coach.target_for(date).kcal,
-                date == today,
-            )
+            Day::new(date, &day_totals(&log, date), target_on(date))
         })
         .collect();
-    let bar_max = week
-        .iter()
-        .map(|(_, e, t, _)| e.max(*t))
-        .fold(1.0, f64::max);
     let week_logged: Vec<f64> = week
         .iter()
-        .map(|(_, e, _, _)| *e)
+        .filter(|day| complete(day.date))
+        .map(|day| day.meters[0].eaten)
         .filter(|e| *e > 0.0)
         .collect();
     let week_avg = (!week_logged.is_empty())
-        .then(|| prefs::energy(week_logged.iter().sum::<f64>() / week_logged.len() as f64));
+        .then(|| energy(week_logged.iter().sum::<f64>() / week_logged.len() as f64));
 
     let today_totals = day_totals(&log, today);
     // Days in a row with food logged, shown by the title.
@@ -50,40 +169,18 @@ pub fn Dashboard() -> Element {
     let today_targets = coach.target_for(today);
     let today_kcal = today_totals.get_or_zero(Nutrient::Energy);
     let today_target = today_targets.kcal;
-    // Name, tone, icon, eaten and target.
-    let today_macros = [
-        (
-            "Protein",
-            "protein",
-            "drumstick",
-            today_totals.get_or_zero(Nutrient::Protein),
-            today_targets.protein_g,
-        ),
-        (
-            "Fat",
-            "fat",
-            "drop",
-            today_totals.get_or_zero(Nutrient::Fat),
-            today_targets.fat_g,
-        ),
-        (
-            "Carbs",
-            "carbs",
-            "wheat",
-            today_totals.get_or_zero(Nutrient::Carbs),
-            today_targets.carbs_g,
-        ),
-    ];
+    let today_macros = macros(&today_totals, today_targets);
     let (left_text, is_over) = remaining_text(
         prefs::energy_value(today_kcal),
         prefs::energy_value(today_target),
     );
     let left_word = if is_over { "over" } else { "left" };
-    // The figures count as the ring draws: eaten up from nothing, and what's
-    // left down from the target.
-    let left_value: i64 = left_text.parse().unwrap_or_default();
-    let eaten_value = prefs::energy_value(today_kcal).round_ties_even() as i64;
-    let target_value = prefs::energy_value(today_target).round_ties_even() as i64;
+    let figure_class = match left_text.len() {
+        0..=4 => "dial-figure",
+        5 => "dial-figure long",
+        _ => "dial-figure extra-long",
+    };
+    let left_text = grouped(left_text);
 
     // Expenditure tile.
     let expenditure = coach.expenditure_kcal();
@@ -118,7 +215,6 @@ pub fn Dashboard() -> Element {
     // expenditure estimate and its insight page count them: partly logged
     // days are left out, fasted days are 0, and each day is set against that
     // day's expenditure. Eaten and burned are each day's, averaged.
-    let statuses = state.day_status.read();
     let week_balance: Vec<(f64, f64)> = (1..=7)
         .map(|i| today - Duration::days(i))
         .filter_map(|date| {
@@ -136,7 +232,7 @@ pub fn Dashboard() -> Element {
             Some((eaten, burned))
         })
         .collect();
-    drop(statuses);
+
     let days = week_balance.len() as f64;
     let eaten_avg = (days > 0.0).then(|| week_balance.iter().map(|d| d.0).sum::<f64>() / days);
     let burned_avg = if days > 0.0 {
@@ -152,10 +248,11 @@ pub fn Dashboard() -> Element {
     // Calories and protein over the last 7 complete days that were logged.
     let recent: Vec<(f64, f64, f64, f64)> = (1..=7)
         .map(|i| today - Duration::days(i))
+        .filter(|date| complete(*date))
         .filter_map(|date| {
             let totals = day_totals(&log, date);
             let kcal = totals.get(Nutrient::Energy).filter(|k| *k > 0.0)?;
-            let target = coach.target_for(date);
+            let target = target_on(date);
             Some((
                 kcal,
                 target.kcal,
@@ -258,7 +355,7 @@ pub fn Dashboard() -> Element {
         })
         .count();
 
-    let date_text = today.format("%A %-d %B").to_string();
+    let date_text = today.format("%a, %-d %B").to_string();
     let trend_text = trend_now.map_or("—".into(), |kg| prefs::weight(kg, 1));
     let trend_change_text = trend_change.map_or("Not enough data".into(), |c| {
         format!(
@@ -274,97 +371,103 @@ pub fn Dashboard() -> Element {
     let empty = state.is_empty();
     drop((log, weigh_ins));
 
+    #[cfg(not(feature = "play-store"))]
+    let updates = rsx! { super::update::UpdateCard {} };
+    #[cfg(feature = "play-store")]
+    let updates = rsx! {};
     rsx! {
-        header { class: "page-header",
-            div { class: "page-title",
-                span { class: "eyebrow", "{date_text}" }
-                h1 { "Dashboard" }
+        header { class: "dashboard-header",
+            h1 { Icon { name: "brand" } "OpenMacro" }
+            button {
+                class: "nearby-link",
+                onclick: move |_| state.open_nearby(today, current_hour()),
+                Icon { name: "nearby" }
+                "Near me"
             }
             if streak > 0 {
                 span {
                     class: "streak-chip",
                     role: "img",
                     aria_label: if streak == 1 { "Logged 1 day in a row" } else { "Logged {streak} days in a row" },
-                    Icon { name: "flame" }
-                    span { "{streak}" }
+                    Icon { name: "streak" }
+                    span { if streak == 1 { "1 day" } else { "{streak} days" } }
                 }
             }
         }
-        super::update::UpdateCard {}
+        {updates}
         if !empty {
             super::checkin::CheckInCard { only_when_due: true }
         }
         if empty {
             section { class: "card welcome",
-                h2 { "Welcome to OpenMacro" }
-                p { class: "muted",
-                    "Log what you eat with the + button and weigh in when you can. After a few days your expenditure estimate starts adapting to you."
-                }
-                p { class: "muted", "Set your age, height and weight under More so the starting estimate fits you." }
-                // Only in the web preview: on a phone, demo data would mix
-                // into real history and be sent to Health Connect.
-                if cfg!(target_arch = "wasm32") {
-                    button {
-                        class: "primary",
-                        onclick: move |_| state.replace_data(crate::seed::demo(today)),
-                        "Explore with demo data"
-                    }
-                }
-            }
-        }
-        // Number first: what's left today, with the ring beside it.
-        section { class: if is_over { "card hero over" } else { "card hero" },
-            div { class: "hero-text",
-                span { class: "hero-figure",
-                    Count { value: left_value, from: if is_over { 0 } else { target_value } }
-                }
-                span { class: "hero-label", "{energy_unit} {left_word}" }
-                span { class: "hero-chip",
-                    span { class: "num", Count { value: eaten_value, from: 0 } }
-                    " eaten · "
-                    span { class: "num", {prefs::energy(today_target)} }
-                    " target"
-                }
-            }
-            div { class: "hero-ring",
-                Ring { fraction: today_kcal / today_target.max(1.0), size: 104, tone: "glow" }
-                span { class: "hero-ring-icon", Icon { name: "flame" } }
-            }
-        }
-        div { class: "macro-tiles",
-            for (label , tone , icon , eaten , goal) in today_macros {
-                section {
-                    key: "{tone}",
-                    class: if eaten > goal * 1.05 { "card macro-tile {tone} over" } else { "card macro-tile {tone}" },
-                    div { class: "macro-tile-num",
-                        span { class: "num", {fmt0(eaten)} }
-                        span { class: "unit", " / {fmt0(goal)} g" }
-                    }
-                    span { class: "macro-tile-label", "{label}" }
-                    div { class: "macro-tile-ring",
-                        Ring { fraction: eaten / goal.max(1.0), size: 56, tone }
-                        span { class: "macro-tile-icon", Icon { name: icon } }
-                    }
-                }
-            }
-        }
-        div { class: "section-head",
-            h2 { "This week" }
-            if let Some(avg) = week_avg {
-                span { class: "card-head-note", "Avg {avg} {energy_unit}" }
-            }
-        }
-        section { class: "card",
-            div { class: "week-bars",
-                for (label , eaten , target , is_today) in week {
-                    div { key: "{label}", class: if is_today { "week-col today" } else { "week-col" },
-                        div { class: "week-bar-area",
-                            div { class: "week-track" }
-                            div { class: "week-bar", style: "height: {eaten / bar_max * 100.0}%" }
-                            div { class: "week-target", style: "bottom: {target / bar_max * 100.0}%" }
+                if prefs::PREFS.read().setup == prefs::Setup::Skipped && state.can_start_setup() {
+                    h2 { "Set your own targets" }
+                    p { "The dial shows example targets until you set up your profile." }
+                    div { class: "welcome-actions",
+                        button { class: "primary", onclick: move |_| prefs::PREFS.write().setup = prefs::Setup::Pending,
+                            "Set up my plan"
                         }
-                        span { class: "week-label", "{label}" }
                     }
+                } else {
+                    h2 { "Log your first meal" }
+                    p { "Use + to add food or try Near me to find a meal that fits." }
+                    div { class: "welcome-actions",
+                        Link { to: Route::MoreSection { section: "profile".into() },
+                            "Edit profile" Icon { name: "right" }
+                        }
+                        button { class: "primary", onclick: move |_| state.open_plate(today,current_hour()), "Log food" }
+                    }
+                }
+            }
+        }
+        button {
+            class: "daily-summary",
+            onclick: move |_| {
+                state.selected_date.set(today);
+                nav.push(Route::FoodLog {});
+            },
+            MacroDial { totals: today_totals, target: today_targets }
+            span { class: "dial-numbers",
+                span { class: "visually-hidden", "Open today's food log. " }
+                span { class: "dial-date", "{date_text}" }
+                span { class: figure_class, "{left_text}" }
+                span { class: "dial-unit", class: if is_over { "over" }, "{energy_unit} {left_word}" }
+                span { class: "dial-context",
+                    span { b { {energy(today_kcal)} } "Eaten" }
+                    span { b { {energy(today_target)} } "Target" }
+                }
+            }
+        }
+        div { class: "daily-macros",
+            for meter in today_macros {
+                div { key: "{meter.tone}", class: "{meter.tone}",
+                    span { "{meter.name}" }
+                    b { class: if meter.over() { "over" }, {fmt0(meter.eaten)} }
+                    small { " / {fmt0(meter.goal)} g" }
+                }
+            }
+        }
+        section { class: "weekly-summary",
+            div { class: "section-head",
+                h2 {
+                    Link { class: "review-link", to: super::insight::route("week"), aria_label: "Open this week’s review",
+                        "This week" Icon { name: "right" }
+                    }
+                }
+                if let Some(avg) = week_avg {
+                    span { class: "weekly-average", "Avg " strong { "{avg}" } " {energy_unit}" }
+                }
+            }
+            div { class: "weekly-grid",
+                div { class: "weekly-column labels", aria_hidden: "true",
+                    span { }
+                    span { class: "kcal", if energy_unit == "kJ" { "Energy" } else { "Calories" } }
+                    for meter in today_macros {
+                        span { class: "{meter.tone}", "{meter.name}" }
+                    }
+                }
+                for day in week {
+                    {weekly_column(day, today, state, nav)}
                 }
             }
         }
@@ -386,20 +489,20 @@ pub fn Dashboard() -> Element {
                 }
             }
             div { class: "energy-axis", aria_hidden: "true",
-                span { "−{prefs::energy(scale_kcal)}" }
+                span { "−{energy(scale_kcal)}" }
                 span { "0" }
-                span { "+{prefs::energy(scale_kcal)}" }
+                span { "+{energy(scale_kcal)}" }
             }
             div { class: "energy-legend",
                 span {
                     Icon { name: "utensils" }
                     "Eating "
-                    b { {eaten_avg.map_or("—".into(), prefs::energy)} }
+                    b { {eaten_avg.map_or("—".into(), energy)} }
                 }
                 span {
                     Icon { name: "flame" }
                     "Burning "
-                    b { {prefs::energy(burned_avg)} }
+                    b { {energy(burned_avg)} }
                 }
                 span { class: "energy-legend-plan",
                     "Plan "
@@ -413,12 +516,12 @@ pub fn Dashboard() -> Element {
         div { class: "tiles",
             Link { to: super::insight::route("expenditure"), class: "card tile link-tile tone-exp",
                 TileHead { title: "Expenditure", icon: "flame" }
-                div { class: "tile-num", {prefs::energy(expenditure)} span { class: "unit", " {energy_unit}" } }
+                div { class: "tile-num", {energy(expenditure)} span { class: "unit", " {energy_unit}" } }
                 div { class: "muted", "{status}" }
                 Sparkline { values: exp_series, class: "exp" }
             }
             Link { to: super::insight::route("weight"), class: "card tile link-tile tone-trend",
-                TileHead { title: "Weight trend", icon: "scale" }
+                TileHead { title: "Weight trend", icon: "trend" }
                 div { class: "tile-num", "{trend_text}" span { class: "unit", " {weight_unit}" } }
                 div { class: "muted", "{trend_change_text}" }
                 Sparkline { values: trend_series, class: "trend" }
@@ -464,7 +567,7 @@ pub fn Dashboard() -> Element {
                 }
             }
             Link { to: super::insight::route("body"), class: "card tile link-tile",
-                TileHead { title: "Body", icon: "ruler" }
+                TileHead { title: "Body", icon: "body" }
                 match body_latest {
                     Some((label, text)) => rsx! {
                         div { class: "tile-num", "{text}" }
@@ -478,7 +581,7 @@ pub fn Dashboard() -> Element {
             }
             section { class: "card tile tone-water",
                 TileHead { title: "Water", icon: "drop" }
-                div { class: "tile-num", {fmt0(water_ml)} span { class: "unit", " / {fmt0(water_goal)} ml" } }
+                div { class: "tile-num", {grouped(fmt0(water_ml))} span { class: "unit", " / {grouped(fmt0(water_goal))} ml" } }
                 div { class: "bar-track tile-progress",
                     div { class: "bar-fill water-fill", style: "width: {(water_ml / water_goal.max(1.0) * 100.0).min(100.0):.0}%" }
                 }
@@ -495,12 +598,12 @@ pub fn Dashboard() -> Element {
                 }
             }
             section { class: "card tile",
-                TileHead { title: "Habits", icon: "calendar-check" }
+                TileHead { title: "Habits", icon: "habits" }
                 div { class: "habit", span { "Weigh-ins" } span { class: "num", "{weighed_days}/7" } }
                 div { class: "habit", span { "Days logged" } span { class: "num", "{logged_days}/7" } }
             }
         }
-        WeighInCard {}
+        super::weigh_in::WeighInCard {}
     }
 }
 
@@ -512,9 +615,9 @@ fn signed(value: f64) -> String {
     if rounded == 0.0 {
         "0".into()
     } else if rounded > 0.0 {
-        format!("+{rounded:.0}")
+        format!("+{}", grouped(fmt0(rounded)))
     } else {
-        format!("−{:.0}", rounded.abs())
+        format!("−{}", grouped(fmt0(rounded.abs())))
     }
 }
 
@@ -540,67 +643,57 @@ fn TileHead(title: &'static str, icon: &'static str) -> Element {
     }
 }
 
-/// What is left of today's target, or how far past it, in the user's energy
-/// unit. Both are rounded before subtracting, so the number always matches
-/// the "eaten / target" figures shown beside it. `{:.0}` rounds ties to
-/// even, so this rounds the same way.
-fn remaining_text(eaten: f64, target: f64) -> (String, bool) {
-    let left = target.round_ties_even() - eaten.round_ties_even();
-    (fmt0(left.abs()), left < 0.0)
+/// Subtract the two visible figures. This matches `{:.0}` for energy and
+/// grams, even when either value is exactly halfway between integers.
+pub(super) fn displayed_left(eaten: f64, target: f64) -> f64 {
+    target.round_ties_even() - eaten.round_ties_even()
 }
 
-#[component]
-fn WeighInCard() -> Element {
-    let state = use_context::<AppState>();
-    let mut input = use_signal(String::new);
-    let mut saved = use_signal(|| false);
-    let value = input()
-        .trim()
-        .replace(',', ".")
-        .parse::<f64>()
-        .ok()
-        .map(prefs::kg_from_input)
-        .filter(|kg| (20.0..400.0).contains(kg));
-    let unit = prefs::weight_symbol();
-    rsx! {
-        section { class: "card",
-            h2 { "Weigh in" }
-            div { class: "amount-row",
-                input {
-                    class: "qty",
-                    r#type: "text",
-                    "inputmode": "decimal",
-                    placeholder: "{unit}",
-                    aria_label: "Weight in {unit}",
-                    value: "{input}",
-                    oninput: move |e| {
-                        input.set(e.value());
-                        saved.set(false);
-                    },
-                }
-                button {
-                    class: "primary",
-                    disabled: value.is_none(),
-                    onclick: move |_| {
-                        if let Some(kg) = value {
-                            state.add_weigh_in(today(), kg);
-                            input.set(String::new());
-                            saved.set(true);
-                        }
-                    },
-                    "Save"
-                }
-            }
-            if saved() {
-                p { class: "muted pad", "Saved. Your trend and expenditure have been updated." }
-            }
-        }
-    }
+/// Convert both totals before rounding, including when displaying kJ.
+pub(super) fn energy_left(eaten: f64, target: f64) -> f64 {
+    displayed_left(prefs::energy_value(eaten), prefs::energy_value(target))
+}
+
+pub(super) fn remaining_text(eaten: f64, target: f64) -> (String, bool) {
+    let left = displayed_left(eaten, target);
+    (fmt0(left.abs()), left < 0.0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dial_numbers_use_grouped_digits() {
+        for (raw, shown) in [
+            ("0", "0"),
+            ("999", "999"),
+            ("-999", "-999"),
+            ("-1200", "-1,200"),
+            ("1548", "1,548"),
+            ("12345", "12,345"),
+            ("1234567", "1,234,567"),
+        ] {
+            assert_eq!(grouped(raw.to_string()), shown);
+        }
+    }
+
+    #[test]
+    fn each_row_uses_its_own_target() {
+        let profile = NutrientProfile::from_macros(1000.0, 140.0, 75.0, 20.0);
+        let target = MacroTargets {
+            kcal: 2000.0,
+            protein_g: 100.0,
+            fat_g: 60.0,
+            carbs_g: 0.0,
+        };
+        let day = Day::new(NaiveDate::default(), &profile, target);
+        assert_eq!(day.meters.map(Meter::fraction), [0.5, 1.0, 1.0, 0.0]);
+        assert_eq!(day.meters.map(Meter::over), [false, false, true, true]);
+        let empty = Day::new(NaiveDate::default(), &NutrientProfile::default(), target);
+        assert_eq!(empty.meters.map(Meter::fraction), [0.0; 4]);
+        assert_eq!(empty.meters.map(Meter::over), [false; 4]);
+    }
 
     #[test]
     fn remaining_against_target() {
@@ -654,6 +747,7 @@ mod tests {
     fn balances_read_with_their_sign() {
         assert_eq!(signed(120.4), "+120");
         assert_eq!(signed(-463.0), "−463");
+        assert_eq!(signed(-1234.9), "−1,235");
         assert_eq!(signed(0.3), "0");
         assert_eq!(signed(-0.4), "0");
     }

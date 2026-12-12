@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="ground-beef-iris" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#f9f5ff"/>
+<stop offset="33%" stop-color="#b7baff"/>
+<stop offset="70%" stop-color="#827aff"/>
+<stop offset="100%" stop-color="#4047d8"/>
+</radialGradient>
+<radialGradient id="ground-beef-white" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffffff"/>
+<stop offset="33%" stop-color="#f6fbff"/>
+<stop offset="70%" stop-color="#dce4ff"/>
+<stop offset="100%" stop-color="#9dbcef"/>
+</radialGradient>
+<radialGradient id="ground-beef-red" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffb861"/>
+<stop offset="33%" stop-color="#ff674b"/>
+<stop offset="70%" stop-color="#ff3956"/>
+<stop offset="100%" stop-color="#ce1848"/>
+</radialGradient>
+<radialGradient id="ground-beef-cream" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdf2"/>
+<stop offset="33%" stop-color="#fff3d6"/>
+<stop offset="70%" stop-color="#ffcf8f"/>
+<stop offset="100%" stop-color="#ffab63"/>
+</radialGradient>
+</defs>
+<g transform="rotate(-13 32 32)">
+<rect x="3" y="10" width="58" height="44" rx="9" fill="url(#ground-beef-iris)"/>
+<rect x="3" y="7" width="58" height="44" rx="9" fill="url(#ground-beef-white)"/>
+<rect x="7" y="11" width="50" height="35" rx="7" fill="url(#ground-beef-red)"/>
+<g transform="translate(12.0 16)">
+<path d="M0 1C8 11 -7 15 1 25" fill="none" stroke="#b9233e" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0C8 10 -7 14 1 24" fill="none" stroke="#ff9281" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g transform="translate(19.5 16)">
+<path d="M0 1C8 11 -7 15 1 25" fill="none" stroke="#b9233e" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0C8 10 -7 14 1 24" fill="none" stroke="#ff9281" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g transform="translate(27.0 16)">
+<path d="M0 1C8 11 -7 15 1 25" fill="none" stroke="#b9233e" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0C8 10 -7 14 1 24" fill="none" stroke="#ff9281" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g transform="translate(34.5 16)">
+<path d="M0 1C8 11 -7 15 1 25" fill="none" stroke="#b9233e" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0C8 10 -7 14 1 24" fill="none" stroke="#ff9281" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g transform="translate(42.0 16)">
+<path d="M0 1C8 11 -7 15 1 25" fill="none" stroke="#b9233e" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0C8 10 -7 14 1 24" fill="none" stroke="#ff9281" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g transform="translate(49.5 16)">
+<path d="M0 1C8 11 -7 15 1 25" fill="none" stroke="#b9233e" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0C8 10 -7 14 1 24" fill="none" stroke="#ff9281" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<rect x="36" y="29" width="22" height="14" rx="3" fill="url(#ground-beef-cream)"/>
+<path d="M40 33H53M40 38H48" fill="none" stroke="#863225" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+</svg>

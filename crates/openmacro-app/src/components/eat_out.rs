@@ -8,21 +8,102 @@ use dioxus::prelude::*;
 use openmacro_core::eat_out::{Pick, Suggestions, suggest};
 use openmacro_core::food::{Amount, Food};
 use openmacro_core::hours::Status;
+use openmacro_core::nutrients::Nutrient;
 use openmacro_core::places::{Nearby, distance_text, walk_minutes};
+use openmacro_core::targets::MacroTargets;
 
-use super::Icon;
+use super::dashboard::{displayed_left, energy, energy_left};
 use super::logger::{ResultSection, amount_summary};
 use super::menu_snap::SnapTheMenu;
-use super::near_map::{NearMap, Pin};
+use super::{Icon, fmt0, food_icon, grouped, macro_tags};
 use crate::back::use_back_handler;
 use crate::cuisine_tips;
 use crate::eat_out::{self, Chain, MenuItem, Part};
 use crate::food_search::{EAT_OUT_SOURCE, FoundFood};
 use crate::foods::plate_item;
-use crate::near_filter::{self, Facts, Filter};
+use crate::near_filter;
+use crate::nearby_meals::Dish;
 use crate::places::{self, NEAR_ME, Origin, PlacesDatabase};
 use crate::prefs;
 use crate::state::AppState;
+
+mod compare;
+mod nearby;
+pub(super) use nearby::{AreaButton, use_nearby_session};
+use nearby::{PlaceList, Session};
+
+/// Exact intake from the log and draft plate. Keep ranking in kcal and round
+/// only the values the user will see after the selected serving is logged.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct MealBudget {
+    pub(super) target: MacroTargets,
+    pub(super) kcal: f64,
+    pub(super) protein: f64,
+}
+
+impl MealBudget {
+    pub(super) fn kcal_left(self) -> f64 {
+        self.target.kcal - self.kcal
+    }
+
+    pub(super) fn energy_after(self, extra_kcal: f64) -> f64 {
+        energy_left(self.kcal + extra_kcal, self.target.kcal)
+    }
+
+    pub(super) fn protein_after(self, extra_grams: f64) -> f64 {
+        displayed_left(self.protein + extra_grams, self.target.protein_g)
+    }
+
+    fn energy_text(self) -> String {
+        format!(
+            "{} {}",
+            grouped(fmt0(self.energy_after(0.0).max(0.0))),
+            prefs::energy_symbol()
+        )
+    }
+}
+
+pub(super) fn amount_status(left: f64) -> (String, &'static str) {
+    (
+        grouped(fmt0(left.abs())),
+        if left < 0.0 { "over" } else { "left" },
+    )
+}
+
+fn meal_art(dish: &Dish) -> Element {
+    let name = &dish.food.name;
+    if matches!(dish.category, "Pizza" | "Sushi")
+        || crate::food_icon::food_icon(name) == crate::food_icon::FALLBACK
+    {
+        place_art(dish.category)
+    } else {
+        food_icon(name)
+    }
+}
+
+fn portion(dish: &Dish) -> String {
+    crate::foods::amount_label(dish.food, dish.amount).unwrap_or_default()
+}
+
+/// All three views log the displayed portion. The existing plate flow
+/// keeps drafts and recipes open, and offers undo for an instant log.
+#[component]
+fn LogDish(dish: Dish) -> Element {
+    let state = use_context::<AppState>();
+    let instant = state.plate.read().items.is_empty() && state.recipe_edit.read().is_none();
+    let action = if instant { "Log" } else { "Add" };
+    let Some(item) = plate_item(dish.food, dish.amount) else {
+        return rsx! {};
+    };
+    rsx! {
+        button {
+            class: "near-log",
+            aria_label: "{action} {dish.food.name}, {item.amount}",
+            onclick: move |_| state.log_serving(item.clone()),
+            "{action}"
+        }
+    }
+}
 
 /// Suggestions shown above a menu.
 const SUGGESTED: usize = 3;
@@ -31,12 +112,12 @@ const SUGGESTED: usize = 3;
 /// while one of its items is looked at.
 #[component]
 pub fn EatOutTab(
+    compact: bool,
     chain: Signal<Option<String>>,
-    kcal_left: f64,
-    kcal_target: f64,
-    protein_left: f64,
+    budget: MealBudget,
     hour: u32,
     on_select: EventHandler<Food>,
+    on_adjust: EventHandler<(Food, Amount)>,
 ) -> Element {
     let mut chain = chain;
     let near = NEAR_ME();
@@ -48,8 +129,7 @@ pub fn EatOutTab(
         return rsx! {
             Menu {
                 id: open.id.clone(),
-                kcal_left,
-                kcal_target,
+                budget,
                 hour,
                 place,
                 on_back: move |_| {
@@ -57,29 +137,34 @@ pub fn EatOutTab(
                     NEAR_ME.write().place = None;
                 },
                 on_select,
+                on_adjust,
             }
         };
     }
     rsx! {
-        div { class: "segmented even eat-out-mode",
-            button {
-                class: if !near.open { "active" },
-                onclick: move |_| NEAR_ME.write().open = false,
-                "Chains"
-            }
-            button {
-                class: if near.open { "active" },
-                onclick: move |_| NEAR_ME.write().open = true,
-                "Near me"
+        if !compact {
+            div { class: "segmented even eat-out-mode",
+                button {
+                    class: if !near.open { "active" },
+                    onclick: move |_| NEAR_ME.write().open = false,
+                    "Chains"
+                }
+                button {
+                    class: if near.open { "active" },
+                    onclick: move |_| NEAR_ME.write().open = true,
+                    "Near me"
+                }
             }
         }
         if near.open {
-            NearMe { chain, kcal_left, kcal_target, protein_left, hour }
+            NearMe { chain, compact, budget, hour,
+                on_edit: move |dish: Dish| on_adjust.call((dish.food.clone(), dish.amount)),
+            }
         } else {
             p { class: "muted pad",
                 "Pick a chain to see its Australian menu, with suggestions that fit the rest of your day."
             }
-            ul { class: "results",
+            ul { class: "results chain-list",
                 for c in eat_out::chains() {
                     li { key: "{c.id}", class: "result",
                         button {
@@ -89,8 +174,12 @@ pub fn EatOutTab(
                                 NEAR_ME.write().place = None;
                                 chain.set(Some(c.id.clone()));
                             },
-                            div { class: "entry-name", "{c.name}" }
-                            div { class: "entry-sub", "{c.items.len()} items" }
+                            {chain_art(c)}
+                            div { class: "result-info",
+                                div { class: "entry-name", "{c.name}" }
+                                div { class: "entry-sub", "{c.items.len()} items" }
+                            }
+                            Icon { name: "right" }
                         }
                     }
                 }
@@ -115,10 +204,10 @@ pub fn saving(part: &Part) -> String {
 /// Leaving off less than this isn't worth a tip.
 const TIP_KCAL: f64 = 40.0;
 
-/// "Ask for no mayo to save 146 kcal", for the part that saves the most.
+/// "Skip mayo to save 146 kcal", for the part that saves the most.
 fn tip(item: &MenuItem) -> Option<String> {
     let part = item.parts.first().filter(|p| p.kcal() >= TIP_KCAL)?;
-    Some(format!("Ask for no {} to save {}", part.name, saving(part)))
+    Some(format!("Skip {} to save {}", part.name, saving(part)))
 }
 
 fn found(item: &MenuItem) -> FoundFood {
@@ -128,16 +217,37 @@ fn found(item: &MenuItem) -> FoundFood {
     }
 }
 
+// Use the chain's own menu as the source of its illustration.
+fn chain_art(chain: &Chain) -> Element {
+    let kind = chain
+        .items
+        .iter()
+        .find(|item| item.is_main(12))
+        .or_else(|| chain.items.first())
+        .map_or("", |item| item.category.as_str());
+    place_art(kind)
+}
+
+fn place_art(kind: &str) -> Element {
+    food_icon(match kind {
+        "Drinks" => "juice",
+        "Café" => "coffee",
+        "Vegetarian" => "salad",
+        "Chicken" => "chicken breast",
+        other => other,
+    })
+}
+
 /// A chain's menu. `place` is the branch it was opened from, if any.
 #[component]
 fn Menu(
     id: String,
-    kcal_left: f64,
-    kcal_target: f64,
+    budget: MealBudget,
     hour: u32,
     place: Option<Nearby>,
     on_back: EventHandler<()>,
     on_select: EventHandler<Food>,
+    on_adjust: EventHandler<(Food, Amount)>,
 ) -> Element {
     // Back goes to the chain list (or the places near you) rather than
     // closing the sheet.
@@ -145,8 +255,13 @@ fn Menu(
     let Some(chain) = eat_out::chain(&id) else {
         return rsx! {};
     };
-    let suggestions = suggest(&chain.choices(hour), kcal_left, kcal_target, SUGGESTED);
-    let why = why_text(&suggestions, kcal_left);
+    let suggestions = suggest(
+        &chain.choices(hour),
+        budget.kcal_left(),
+        budget.target.kcal,
+        SUGGESTED,
+    );
+    let why = why_text(&suggestions, budget);
     let picks = suggestions.picks().to_vec();
     rsx! {
         button { class: "link-btn", onclick: move |_| on_back.call(()),
@@ -157,12 +272,15 @@ fn Menu(
                 "All chains"
             }
         }
-        h2 { class: "detail-title", "{chain.name}" }
-        if let Some(near) = place {
-            PlaceInfo { near }
+        div { class: "chain-heading",
+            {chain_art(chain)}
+            h2 { class: "detail-title", "{chain.name}" }
+            if let Some(near) = place {
+                PlaceInfo { near }
+            }
         }
         if !picks.is_empty() {
-            Suggested { key: "suggested-{chain.id}", chain: chain.id.clone(), picks, on_select }
+            Suggested { key: "suggested-{chain.id}", chain: chain.id.clone(), picks, budget, on_adjust }
             p { class: "muted small", "{why}" }
         }
         for (category , items) in chain.sections() {
@@ -182,99 +300,185 @@ fn Menu(
 }
 
 /// Why these suggestions: they fit, or they're the lightest.
-pub(super) fn why_text(suggestions: &Suggestions, kcal_left: f64) -> String {
-    let left = prefs::energy_text(kcal_left.max(0.0));
+pub(super) fn why_text(suggestions: &Suggestions, budget: MealBudget) -> String {
+    let left = budget.energy_text();
     match suggestions {
         Suggestions::Fits(_) => format!(
-            "Meal-sized picks that fit the {left} you have left today, with the most protein for their calories."
+            "Meal-sized picks that fit the {left} you have left, with the most protein for their calories."
         ),
-        Suggestions::Lightest(_) if kcal_left > 0.0 => format!(
-            "Nothing here is meal-sized for the {left} you have left today, so these are the lightest."
+        Suggestions::Lightest(_) if budget.energy_after(0.0) > 0.0 => format!(
+            "Nothing here is meal-sized for the {left} you have left, so these are the lightest."
         ),
         Suggestions::Lightest(_) => {
-            "You've reached today's target, so these are the lightest.".to_string()
+            "You've reached your target, so these are the lightest.".to_string()
         }
     }
 }
 
-/// The suggested orders, each at its count: a pizza as several slices.
+/// The preview and action use the same amount, including a multi-slice meal.
+fn pick_amount(pick: Pick) -> Amount {
+    Amount::Servings {
+        index: 0,
+        count: f64::from(pick.count),
+    }
+}
+
 #[component]
-fn Suggested(chain: String, picks: Vec<Pick>, on_select: EventHandler<Food>) -> Element {
+fn Suggested(
+    chain: String,
+    picks: Vec<Pick>,
+    budget: MealBudget,
+    on_adjust: EventHandler<(Food, Amount)>,
+) -> Element {
     let state = use_context::<AppState>();
-    let Some(chain): Option<&Chain> = eat_out::chain(&chain) else {
+    let mut selected = use_signal(|| None::<Pick>);
+    let Some(chain) = eat_out::chain(&chain) else {
         return rsx! {};
     };
+    // A change to the plate or hour can change both picks and counts.
+    let Some(current) = selected()
+        .filter(|p| picks.contains(p))
+        .or_else(|| picks.first().copied())
+    else {
+        return rsx! {};
+    };
+    let food = &chain.items[current.index].food;
+    let Some(serving) = plate_item(food, pick_amount(current)) else {
+        return rsx! {};
+    };
+    let kcal = serving.nutrients.get_or_zero(Nutrient::Energy);
+    let (remaining, status) = amount_status(budget.energy_after(kcal));
+    let (protein, protein_status) =
+        amount_status(budget.protein_after(serving.nutrients.get_or_zero(Nutrient::Protein)));
+    let kcal_target = budget.target.kcal;
+    let before = budget.kcal.max(0.0);
+    let scale = kcal_target.max(before + kcal).max(1.0);
+    let eaten_width = 100.0 * before / scale;
+    let dish_width = 100.0 * kcal / scale;
+    let staged = !state.plate.read().items.is_empty();
+    let instant = !staged && state.recipe_edit.read().is_none();
+    let action = if instant { "Log" } else { "Add to plate" };
+    let count = if current.count > 1 {
+        format!("{} × ", current.count)
+    } else {
+        String::new()
+    };
     rsx! {
-        h3 { class: "section-title result-section", "Suggested for you" }
-        ul { class: "results",
-            for pick in picks {
-                {
-                    let item = &chain.items[pick.index];
-                    let food = item.food.clone();
-                    let amount = Amount::Servings {
-                        index: 0,
-                        count: f64::from(pick.count),
-                    };
-                    let (open, add) = (food.clone(), food.clone());
-                    let tip = tip(item);
-                    rsx! {
-                        li { key: "{food.id}", class: "result",
-                            {super::food_icon(&food.name)}
-                            button { class: "result-main", onclick: move |_| on_select.call(open.clone()),
-                                div { class: "entry-name", "{food.name}" }
-                                div { class: "entry-sub", {amount_summary(&food, amount)} }
-                                if let Some(tip) = tip {
-                                    div { class: "entry-tip", "{tip}" }
-                                }
-                                div { class: "entry-origin", "{chain.name} · {EAT_OUT_SOURCE}" }
-                            }
-                            button {
-                                class: "icon-btn add",
-                                aria_label: "Add {food.name} to plate",
-                                onclick: move |_| {
-                                    if let Some(item) = plate_item(&add, amount) {
-                                        state.add_to_plate(item);
+        section { class: "order-preview",
+            div { class: "meal-budget", aria_live: "polite", aria_atomic: "true",
+                div { class: "meal-caption", "After {current.count} × {food.name}" }
+                div { class: "meal-numbers",
+                    span {
+                        b { "{remaining}" }
+                        " {prefs::energy_symbol()} {status}"
+                    }
+                    span {
+                        b { class: "macro-tag protein", "{protein} g" }
+                        " protein {protein_status}"
+                    }
+                }
+                div { class: "meal-meter", aria_hidden: "true",
+                    span { width: "{eaten_width}%" }
+                    span { width: "{dish_width}%" }
+                }
+                div { class: "meal-legend",
+                    span { {energy(before)} if staged { " incl. plate" } else { " eaten" } }
+                    span { "+" {prefs::energy_text(kcal)} }
+                    span { {energy(kcal_target)} " target" }
+                }
+            }
+            h3 { class: "section-title result-section", "Suggested for you" }
+            p { class: "muted small",
+                "Tap a dish to preview it. Use + to adjust its portion."
+            }
+            ul { class: "results order-list",
+                for pick in picks {
+                    {
+                        let item = &chain.items[pick.index];
+                        let food = &item.food;
+                        let active = pick == current;
+                        rsx! {
+                            li { key: "{food.id}", class: "result",
+                                button {
+                                    class: "result-main",
+                                    aria_pressed: "{active}",
+                                    onclick: move |_| selected.set(Some(pick)),
+                                    if item.category == "Sushi" || item.category == "Pizza" {
+                                        {food_icon(&item.category)}
+                                    } else {
+                                        {food_icon(&food.name)}
                                     }
-                                },
-                                Icon { name: "plus" }
+                                    div { class: "result-info",
+                                        div { class: "entry-name",
+                                            if pick.count > 1 { "{pick.count} × " }
+                                            "{food.name}"
+                                        }
+                                        div { class: "entry-sub",
+                                            if pick.count > 1 {
+                                                if let Some(n) = food.nutrients_for(pick_amount(pick)) {
+                                                    {prefs::energy_text(n.get_or_zero(Nutrient::Energy))} " · " {macro_tags(&n)}
+                                                }
+                                            } else {
+                                                {amount_summary(food, pick_amount(pick))}
+                                            }
+                                        }
+                                        if let Some(tip) = tip(item) {
+                                            div { class: "entry-tip", "{tip}" }
+                                        }
+                                    }
+                                }
+                                button {
+                                    class: "icon-btn add",
+                                    aria_label: "Adjust portions for {food.name}",
+                                    onclick: move |_| on_adjust.call((food.clone(), pick_amount(pick))),
+                                    Icon { name: "plus" }
+                                }
                             }
                         }
                     }
+                }
+            }
+            div { class: "meal-confirm",
+                button {
+                    class: "primary wide",
+                    onclick: move |_| {
+                        if instant { state.log_serving(serving.clone()); }
+                        else { state.add_to_plate(serving.clone()); }
+                    },
+                    "{action} {count}{food.name} · " {prefs::energy_text(kcal)}
                 }
             }
         }
     }
 }
 
-/// Most places shown in the Near me list.
-const NEAR_LIMIT: usize = 60;
-
 /// Places to eat near the user: where to look from first, then the list,
 /// or a place without a menu that was opened from it.
 #[component]
 fn NearMe(
+    compact: bool,
+    on_edit: EventHandler<Dish>,
     chain: Signal<Option<String>>,
-    kcal_left: f64,
-    kcal_target: f64,
-    protein_left: f64,
+    budget: MealBudget,
     hour: u32,
 ) -> Element {
     let near = NEAR_ME();
+    let session = use_context::<Session>();
     // A chain branch is shown through its chain's menu (`EatOutTab`). The
     // sheet forgets the open menu when it closes, so a branch kept from
     // before falls back to the list rather than showing as a place with no
     // menu.
     if let Some(open) = near.place.filter(|n| n.place.chain.is_none()) {
         return rsx! {
-            PlaceDetail { near: open, kcal_left, kcal_target, protein_left }
+            PlaceDetail { near: open, budget }
         };
     }
-    match near.origin {
+    match near.origin.filter(|_| !(session.changing_area)()) {
         None => rsx! {
             ChooseOrigin {}
         },
         Some(origin) => rsx! {
-            PlaceList { origin, chain, kcal_left, kcal_target, protein_left, hour }
+            PlaceList { origin, chain, compact, budget, hour, on_edit }
         },
     }
 }
@@ -282,10 +486,13 @@ fn NearMe(
 /// Asks where to look from: the device's location, or a suburb.
 #[component]
 fn ChooseOrigin() -> Element {
+    let session = use_context::<Session>();
     let db = use_context::<Resource<Option<PlacesDatabase>>>();
     let mut busy = use_signal(|| false);
     let mut problem = use_signal(|| None::<&'static str>);
     let mut query = use_signal(String::new);
+    let mut search = use_signal(|| None::<std::rc::Rc<MountedData>>);
+    let sample = matches!(db.read().as_ref(), Some(None));
     let found = {
         let guard = db.read();
         places::suburbs(guard.as_ref().and_then(Option::as_ref), &query(), 6)
@@ -296,7 +503,7 @@ fn ChooseOrigin() -> Element {
         spawn(async move {
             match places::current_position().await {
                 Ok((lat, lon)) => {
-                    NEAR_ME.write().origin = Some(Origin {
+                    session.set_origin(Origin {
                         lat,
                         lon,
                         label: "you".into(),
@@ -308,31 +515,81 @@ fn ChooseOrigin() -> Element {
         });
     };
     rsx! {
-        h3 { class: "section-title", "Find food near you" }
-        p { class: "muted small",
-            "See places to eat nearby, and what to order at the chains whose nutrition OpenMacro has."
+        if (session.changing_area)() {
+            nearby::CancelArea {}
         }
-        p { class: "muted small",
-            "Your location stays on this phone: places are looked up in a file that comes with the app. Only the map's pictures load from the internet, for the area on screen."
-        }
-        button { class: "primary wide", disabled: busy(), onclick: locate,
-            if busy() {
-                "Finding where you are…"
-            } else {
-                "Use my location"
+        div { class: "find-food",
+            if query.read().is_empty() {
+                div { class: "area-art", aria_hidden: "true",
+                    svg { "viewBox": "0 0 240 112", fill: "none",
+                        path {
+                            d: "M8 94 L40 23 L94 35 L145 13 L205 27 L232 93 L157 83 L95 103 Z",
+                            fill: "var(--surface-2)",
+                        }
+                        path { d: "M12 93 L74 61 L100 71 L175 38 L217 54 M70 30 L102 99 M150 15 L159 81 M35 35 L70 52 L203 80", stroke: "var(--surface-3)", stroke_width: "5" }
+                        path { d: "M44 69 C62 92 105 96 120 73 S161 43 197 49", stroke: "var(--accent)", stroke_width: "3", stroke_dasharray: "2 7", stroke_linecap: "round" }
+                    }
+                    {food_icon("Burger")}
+                    Icon { name: "nearby" }
+                    {food_icon("Salad")}
+                }
+                h2 { "Find food near you" }
+                p { "Find meals that fit your day, compare dishes or explore the map." }
+            }
+            if sample {
+                div { class: "sample-area",
+                    "This preview includes sample places in Melbourne."
+                    button {
+                        class: "link-btn",
+                        onclick: move |_| {
+                            if let Some(suburb) = places::suburbs(None, "Melbourne", 1).first() {
+                                session.set_origin(Origin {
+                                    lat: suburb.lat, lon: suburb.lon, label: suburb.label(),
+                                });
+                            }
+                        },
+                        "Explore Melbourne" Icon { name: "right" }
+                    }
+                }
+            }
+            button { class: "primary wide", disabled: busy(), onclick: locate,
+                if busy() { "Finding where you are…" } else { "Use my location" }
             }
         }
         if let Some(problem) = problem() {
             p { class: "muted small", "{problem}" }
         }
-        label { class: "field near-suburb",
-            span { "Or choose a suburb" }
-            input {
-                r#type: "search",
-                placeholder: "Suburb",
-                value: query(),
-                oninput: move |e| query.set(e.value()),
+        div { class: "field near-suburb",
+            label { r#for: "area-input", "Or search by suburb or postcode" }
+            div { class: "area-field",
+                input {
+                    id: "area-input",
+                    r#type: "search",
+                    placeholder: "Melbourne or 3000",
+                    "autocorrect": "off",
+                    "spellcheck": "false",
+                    value: query(),
+                    onmounted: move |e| search.set(Some(e.data())),
+                    oninput: move |e| query.set(e.value()),
+                }
+                if !query.read().is_empty() {
+                    button {
+                        class: "icon-btn area-clear",
+                        aria_label: "Clear area search",
+                        onmousedown: move |e| e.prevent_default(),
+                        onclick: move |_| {
+                            query.set(String::new());
+                            if let Some(input) = search.peek().clone() {
+                                spawn(async move { let _ = input.set_focus(true).await; });
+                            }
+                        },
+                        Icon { name: "close" }
+                    }
+                }
             }
+        }
+        if found.is_empty() && !query.read().trim().is_empty() {
+            p { class: "muted small", "No matching area. Try a nearby suburb or postcode." }
         }
         ul { class: "results",
             for suburb in found {
@@ -342,7 +599,7 @@ fn ChooseOrigin() -> Element {
                         onclick: {
                             let suburb = suburb.clone();
                             move |_| {
-                                NEAR_ME.write().origin = Some(Origin {
+                                session.set_origin(Origin {
                                     lat: suburb.lat,
                                     lon: suburb.lon,
                                     label: suburb.label(),
@@ -355,340 +612,8 @@ fn ChooseOrigin() -> Element {
                 }
             }
         }
-    }
-}
-
-/// The order a chain's menu suggests for the rest of the day.
-struct BestPick {
-    name: String,
-    kcal: f64,
-    protein_g: f64,
-    /// "38P 12F 30C".
-    macros: String,
-    /// It fits what's left; otherwise it's the lightest main.
-    fits: bool,
-}
-
-fn best_pick(chain_id: &str, kcal_left: f64, kcal_target: f64, hour: u32) -> Option<BestPick> {
-    let chain = eat_out::chain(chain_id)?;
-    let suggestions = suggest(&chain.choices(hour), kcal_left, kcal_target, 1);
-    let pick = suggestions.picks().first()?;
-    let item = chain.items.get(pick.index)?;
-    Some(BestPick {
-        name: if pick.count > 1 {
-            format!("{} × {}", pick.count, item.food.name)
-        } else {
-            item.food.name.clone()
-        },
-        kcal: item.kcal() * f64::from(pick.count),
-        protein_g: item.protein_g() * f64::from(pick.count),
-        macros: item
-            .food
-            .nutrients_for(Amount::Servings {
-                index: 0,
-                count: f64::from(pick.count),
-            })
-            .map(|n| super::macro_line(&n))
-            .unwrap_or_default(),
-        fits: matches!(suggestions, Suggestions::Fits(_)),
-    })
-}
-
-/// A place's pin on the map: chain branches show the chain and their best
-/// pick's energy, "Grill'd · 402".
-fn pin(near: &Nearby, kcal_left: f64, kcal_target: f64, hour: u32) -> Pin {
-    let label = near.place.chain.as_deref().and_then(|id| {
-        let chain = eat_out::chain(id)?;
-        Some(match best_pick(id, kcal_left, kcal_target, hour) {
-            Some(pick) => format!("{} · {}", chain.name, prefs::energy(pick.kcal)),
-            None => chain.name.clone(),
-        })
-    });
-    Pin {
-        id: near.place.id,
-        name: near.place.name.clone(),
-        lat: near.place.lat,
-        lon: near.place.lon,
-        label,
-    }
-}
-
-/// Opens a place from the list or the map: a chain branch opens its chain's
-/// menu, other places their details.
-fn open_place(near: &Nearby, mut chain: Signal<Option<String>>) {
-    let id = near.place.chain.clone();
-    NEAR_ME.write().place = Some(near.clone());
-    if id.is_some() {
-        chain.set(id);
-    }
-}
-
-/// A place in the list, with what it shows under its name.
-#[derive(Clone, PartialEq)]
-struct Row {
-    near: Nearby,
-    /// "Burgers · 450 m · Open until 10 pm".
-    sub: String,
-    /// What to order, or the dish a search found.
-    tip: Option<String>,
-}
-
-/// Whether a place passes the chips and the search, and what its row says.
-#[allow(clippy::too_many_arguments)]
-fn row(
-    near: Nearby,
-    filters: &[Filter],
-    words: &[String],
-    now: chrono::NaiveDateTime,
-    clock_24h: bool,
-    kcal_left: f64,
-    kcal_target: f64,
-    hour: u32,
-) -> Option<Row> {
-    let place = &near.place;
-    let chain = place.chain.as_deref().and_then(eat_out::chain);
-    let pick = place
-        .chain
-        .as_deref()
-        .and_then(|id| best_pick(id, kcal_left, kcal_target, hour));
-    let status = near_filter::status(place, now);
-    let facts = Facts {
-        nutrition: chain.is_some(),
-        protein_share: pick
-            .as_ref()
-            .filter(|p| p.kcal > 0.0)
-            .map(|p| p.protein_g * 4.0 / p.kcal),
-        chain_bowls: chain.is_some_and(|c| c.items.iter().any(|i| i.category == "Bowls & salads")),
-        open: status.map(Status::is_open),
-    };
-    if !near_filter::passes(place, &facts, filters) {
-        return None;
-    }
-    // A search finds a place by its name or kind, or a chain by a dish:
-    // words not in the name or kind ("hotbird" in "grilld hotbird") must
-    // all be in one of its dishes.
-    let named = format!("{} {}", place.name, place.kind);
-    let rest: Vec<String> = words
-        .iter()
-        .filter(|w| !near_filter::found_in(std::slice::from_ref(*w), &named))
-        .cloned()
-        .collect();
-    let dish = if rest.is_empty() {
-        None
-    } else {
-        let item = chain?
-            .items
-            .iter()
-            .find(|i| near_filter::found_in(&rest, &i.food.name))?;
-        Some(format!(
-            "Has {}, {}",
-            item.food.name,
-            prefs::energy_text(item.kcal())
-        ))
-    };
-    let mut sub = format!("{} · {}", place.kind, distance_text(near.metres));
-    if let Some(status) = status {
-        let weekday = now.weekday().num_days_from_monday() as usize;
-        sub.push_str(&format!(" · {}", status.text(weekday, clock_24h)));
-    }
-    let tip = dish.or_else(|| {
-        let Some(pick) = pick else {
-            // A chain with no meals, such as a juice bar.
-            return chain.map(|_| "Nutrition published: see the menu".to_string());
-        };
-        let kcal = prefs::energy_text(pick.kcal);
-        Some(if pick.fits {
-            format!("Fits your day: {}, {kcal} · {}", pick.name, pick.macros)
-        } else {
-            format!("Lightest: {}, {kcal} · {}", pick.name, pick.macros)
-        })
-    });
-    Some(Row { near, sub, tip })
-}
-
-/// The places near `origin`, nearest first.
-#[component]
-fn PlaceList(
-    origin: Origin,
-    chain: Signal<Option<String>>,
-    kcal_left: f64,
-    kcal_target: f64,
-    protein_left: f64,
-    hour: u32,
-) -> Element {
-    let mut locating = use_signal(|| None::<&'static str>);
-    let db = use_context::<Resource<Option<PlacesDatabase>>>();
-    let (radius, found) = {
-        let guard = db.read();
-        places::nearby(
-            guard.as_ref().and_then(Option::as_ref),
-            origin.lat,
-            origin.lon,
-        )
-    };
-    let state = NEAR_ME();
-    let words = near_filter::words(&state.query);
-    let now = chrono::Local::now().naive_local();
-    let clock_24h = prefs::PREFS().clock_24h;
-    // *Open now* only where enough of the places nearby have hours.
-    let known = found
-        .iter()
-        .filter(|n| near_filter::status(&n.place, now).is_some())
-        .count();
-    let open_now = near_filter::open_now_useful(known, found.len());
-    let filters: Vec<Filter> = state
-        .filters
-        .iter()
-        .copied()
-        .filter(|f| open_now || *f != Filter::OpenNow)
-        .collect();
-    let chips: Vec<Filter> = Filter::ALL
-        .into_iter()
-        .filter(|f| open_now || *f != Filter::OpenNow)
-        .collect();
-    let rows: Vec<Row> = found
-        .into_iter()
-        .filter_map(|n| {
-            row(
-                n,
-                &filters,
-                &words,
-                now,
-                clock_24h,
-                kcal_left,
-                kcal_target,
-                hour,
-            )
-        })
-        .take(NEAR_LIMIT)
-        .collect();
-    let km = radius / 1000.0;
-    let pins: Vec<Pin> = rows
-        .iter()
-        .map(|r| pin(&r.near, kcal_left, kcal_target, hour))
-        .collect();
-    let on_map: Vec<Nearby> = rows.iter().map(|r| r.near.clone()).collect();
-    let narrowed = !filters.is_empty() || !words.is_empty();
-    let left = if kcal_left > 0.0 {
-        format!(
-            "For your {} and {:.0} g protein left today",
-            prefs::energy_text(kcal_left),
-            protein_left.max(0.0)
-        )
-    } else {
-        "You've reached today's calories, so picks are the lightest.".to_string()
-    };
-    // From your location, the map's button finds you again.
-    let locate = (origin.label == "you").then_some(EventHandler::new(move |_| {
-        locating.set(Some("Finding you…"));
-        spawn(async move {
-            match places::current_position().await {
-                Ok((lat, lon)) => {
-                    locating.set(None);
-                    NEAR_ME.write().origin = Some(Origin {
-                        lat,
-                        lon,
-                        label: "you".into(),
-                    });
-                }
-                Err(e) => locating.set(Some(e.message())),
-            }
-        });
-    }));
-    rsx! {
-        div { class: "near-head",
-            div { class: "entry-name", "Near {origin.label}" }
-            button {
-                class: "link-btn",
-                onclick: move |_| NEAR_ME.write().origin = None,
-                "Change"
-            }
-        }
-        p { class: "muted small near-left", "{left}" }
-        label { class: "near-search",
-            span { class: "visually-hidden", "Search places or dishes" }
-            Icon { name: "search" }
-            input {
-                r#type: "search",
-                placeholder: "Search places or dishes",
-                value: "{state.query}",
-                oninput: move |e| NEAR_ME.write().query = e.value(),
-            }
-        }
-        div { class: "chip-row near-chips",
-            for filter in chips {
-                {
-                    let on = state.filters.contains(&filter);
-                    rsx! {
-                        button {
-                            key: "{filter.label()}",
-                            class: if on { "chip active" } else { "chip" },
-                            aria_pressed: "{on}",
-                            onclick: move |_| {
-                                let mut near = NEAR_ME.write();
-                                if let Some(i) = near.filters.iter().position(|f| *f == filter) {
-                                    near.filters.remove(i);
-                                } else {
-                                    near.filters.push(filter);
-                                }
-                            },
-                            "{filter.label()}"
-                        }
-                    }
-                }
-            }
-        }
-        if let Some(message) = locating() {
-            p { class: "muted small", role: "status", "{message}" }
-        }
-        NearMap {
-            lat: origin.lat,
-            lon: origin.lon,
-            you: origin.label == "you",
-            pins,
-            on_locate: locate,
-            on_pick: move |id: i64| {
-                if let Some(near) = on_map.iter().find(|n| n.place.id == id) {
-                    open_place(near, chain);
-                }
-            },
-        }
-        if rows.is_empty() {
-            p { class: "muted pad",
-                if narrowed {
-                    "Nothing within {km} km matches. Try fewer filters or another search."
-                } else {
-                    "No places to eat found within {km} km."
-                }
-            }
-            if filters.contains(&Filter::OpenNow) {
-                p { class: "muted small",
-                    "Open now only shows places whose opening hours are known."
-                }
-            }
-        }
-        ul { class: "results",
-            for r in rows {
-                li { key: "{r.near.place.id}", class: "result",
-                    button {
-                        class: "result-main",
-                        onclick: {
-                            let near = r.near.clone();
-                            move |_| open_place(&near, chain)
-                        },
-                        div { class: "entry-name", "{r.near.place.name}" }
-                        div { class: "entry-sub", "{r.sub}" }
-                        if let Some(tip) = r.tip {
-                            div { class: "entry-tip", "{tip}" }
-                        } else {
-                            div { class: "entry-origin", "No nutrition published. Snap the menu to get picks." }
-                        }
-                    }
-                }
-            }
-        }
-        p { class: "muted small pad",
-            "Places within {km} km, from Overture Maps; opening hours from OpenStreetMap where known. Your location isn't sent anywhere; the map loads pictures of the area shown."
+        p { class: "area-privacy muted small",
+            "OpenMacro looks up places on this device. Map tiles load online for the area you view."
         }
     }
 }
@@ -705,11 +630,17 @@ fn PlaceInfo(near: Nearby) -> Element {
             walk_minutes(near.metres)
         ),
     ];
+    if let Some(chain) = place.chain.as_deref().and_then(eat_out::chain)
+        && chain.name != place.name
+    {
+        line.insert(0, place.name.clone());
+    }
     if let Some(suburb) = &place.suburb {
         line.push(suburb.clone());
     }
     let now = chrono::Local::now().naive_local();
-    let hours = near_filter::status(place, now).map(|s| {
+    let status = near_filter::status(place, now);
+    let hours = status.map(|s| {
         s.text(
             now.weekday().num_days_from_monday() as usize,
             prefs::PREFS().clock_24h,
@@ -718,13 +649,14 @@ fn PlaceInfo(near: Nearby) -> Element {
     rsx! {
         p { class: "place-meta", {line.join(" · ")} }
         if let Some(hours) = hours {
-            p { class: "place-meta place-hours", "{hours}" }
+            p { class: "place-meta place-hours", class: if status.is_some_and(Status::is_open) { "place-open" }, "{hours}" }
         }
         div { class: "button-row place-actions",
             a {
                 class: "button",
                 href: places::directions_url(place),
                 target: "_blank",
+                Icon { name: "send" }
                 "Directions"
             }
             if let Some(site) = place.website.clone() {
@@ -736,7 +668,7 @@ fn PlaceInfo(near: Nearby) -> Element {
 
 /// A place whose menu OpenMacro doesn't have.
 #[component]
-fn PlaceDetail(near: Nearby, kcal_left: f64, kcal_target: f64, protein_left: f64) -> Element {
+fn PlaceDetail(near: Nearby, budget: MealBudget) -> Element {
     let back = move || NEAR_ME.write().place = None;
     use_back_handler(move |_| back());
     rsx! {
@@ -751,9 +683,7 @@ fn PlaceDetail(near: Nearby, kcal_left: f64, kcal_target: f64, protein_left: f64
         }
         SnapTheMenu {
             place: near.place.clone(),
-            kcal_left,
-            kcal_target,
-            protein_left,
+            budget,
         }
         if let Some(tips) = cuisine_tips::for_kind(&near.place.kind) {
             h3 { class: "section-title", "Ordering lighter" }
@@ -769,90 +699,68 @@ fn PlaceDetail(near: Nearby, kcal_left: f64, kcal_target: f64, protein_left: f64
 
 #[cfg(test)]
 mod tests {
-    use chrono::NaiveDate;
-    use openmacro_core::places::Place;
-
     use super::*;
+    use crate::prefs::{EnergyUnit, PREFS};
 
-    fn near(name: &str, kind: &str, chain: Option<&str>, hours: Option<&str>) -> Nearby {
-        Nearby {
-            place: Place {
-                id: 1,
-                name: name.into(),
-                lat: -37.81,
-                lon: 144.96,
-                kind: kind.into(),
-                chain: chain.map(Into::into),
-                suburb: None,
-                website: None,
-                hours: hours.map(Into::into),
-                vegetarian: false,
+    fn example() -> MealBudget {
+        MealBudget {
+            kcal: 345.9,
+            protein: 26.6,
+            target: MacroTargets {
+                kcal: 1894.4,
+                protein_g: 120.0,
+                fat_g: 63.0,
+                carbs_g: 212.0,
             },
-            metres: 420.0,
         }
     }
 
-    /// Runs `f` where the app's preferences (a global signal) can be read.
-    fn with_prefs(f: impl FnOnce()) {
+    #[test]
+    fn projected_balance_matches_the_saved_dial_in_both_units() {
         let mut dom = VirtualDom::new(|| rsx! {});
         dom.rebuild_in_place();
-        dom.in_scope(ScopeId::ROOT, f);
+        dom.in_scope(ScopeId::ROOT, || {
+            let budget = example();
+            for unit in [EnergyUnit::Kilocalories, EnergyUnit::Kilojoules] {
+                PREFS.write().energy = unit;
+                // Ranking must not depend on which display unit the user selected.
+                assert_eq!(budget.kcal_left(), 1548.5);
+                let target = prefs::energy(budget.target.kcal).parse::<i32>().unwrap();
+                for dish in [0.0, 592.8, 714.9, 1548.7, 1600.0] {
+                    let eaten = prefs::energy(budget.kcal + dish).parse::<i32>().unwrap();
+                    assert_eq!(budget.energy_after(dish), f64::from(target - eaten));
+                }
+            }
+            PREFS.write().energy = EnergyUnit::Kilocalories;
+            assert_eq!(budget.energy_text(), "1,548 kcal");
+            assert_eq!(budget.energy_after(592.8), 955.0);
+            assert_eq!(
+                amount_status(budget.energy_after(1548.5)),
+                ("0".into(), "left")
+            );
+            assert_eq!(
+                amount_status(budget.energy_after(1600.0)),
+                ("52".into(), "over")
+            );
+        });
     }
 
     #[test]
-    fn rows_filter_search_and_show_hours() {
-        with_prefs(|| {
-            // Tuesday 1 December 2026, 12:30.
-            let now = NaiveDate::from_ymd_opt(2026, 12, 1)
-                .unwrap()
-                .and_hms_opt(12, 30, 0)
-                .unwrap();
-            let row = |n: Nearby, filters: &[Filter], query: &str| {
-                let words = near_filter::words(query);
-                super::row(n, filters, &words, now, false, 1_500.0, 2_000.0, 12)
-            };
-            let cafe = near("Pause & Sip", "Café", None, Some("Mo-Fr 07:00-15:00"));
-            let grilld = near("Grill'd Melbourne Central", "Burgers", Some("grilld"), None);
-
-            let r = row(cafe.clone(), &[], "").unwrap();
-            assert_eq!(r.sub, "Café · 420 m · Open until 3 pm");
-            assert!(r.tip.is_none());
-            assert!(row(cafe.clone(), &[Filter::OpenNow], "").is_some());
-            assert!(row(cafe.clone(), &[Filter::Nutrition], "").is_none());
-            assert!(row(cafe.clone(), &[], "sip").is_some());
-            assert!(row(cafe, &[], "hotbird").is_none(), "no menu to search");
-
-            let r = row(grilld.clone(), &[], "").unwrap();
-            assert_eq!(r.sub, "Burgers · 420 m");
-            let tip = r.tip.unwrap();
-            assert!(tip.starts_with("Fits your day: "), "{tip}");
-            assert!(tip.contains("P ") && tip.ends_with('C'), "{tip}");
-            assert!(
-                row(grilld.clone(), &[Filter::OpenNow], "").is_none(),
-                "hours unknown"
-            );
-            // A dish on the menu: the row says which.
-            let tip = row(grilld.clone(), &[], "hot bird").unwrap().tip.unwrap();
-            assert!(tip.starts_with("Has HotBird"), "{tip}");
-            // The chain's name and a dish together.
-            let tip = row(grilld.clone(), &[], "grilld hotbird")
-                .unwrap()
-                .tip
-                .unwrap();
-            assert!(tip.starts_with("Has HotBird"), "{tip}");
-            assert!(row(grilld.clone(), &[], "grilld sushi").is_none());
-            assert!(row(grilld, &[Filter::Nutrition], "grilld").is_some());
-
-            // A juice bar has nutrition but no meals to pick from.
-            let boost = near(
-                "Boost Juice",
-                "Juice & smoothies",
-                Some("boost-juice"),
-                None,
-            );
-            let r = row(boost.clone(), &[Filter::Nutrition], "").unwrap();
-            assert_eq!(r.tip.as_deref(), Some("Nutrition published: see the menu"));
-            assert!(row(boost, &[Filter::HighProtein], "").is_none());
-        });
+    fn draft_and_dish_count_together_before_rounding_protein() {
+        let budget = example();
+        assert_eq!(budget.protein_after(0.0), 93.0);
+        assert_eq!(budget.protein_after(83.8), 10.0);
+        let staged = MealBudget {
+            protein: budget.protein + 10.0,
+            ..budget
+        };
+        assert_eq!(
+            amount_status(staged.protein_after(83.8)),
+            ("0".into(), "left")
+        );
+        assert_eq!(
+            amount_status(staged.protein_after(85.0)),
+            ("2".into(), "over")
+        );
     }
 }

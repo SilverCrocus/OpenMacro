@@ -1,6 +1,6 @@
 //! A picture for each food in a list, worked out from its name.
 //!
-//! The foods have no categories, so a short table of words picks an emoji:
+//! The foods have no categories, so a short table of words picks a picture:
 //! the first entry with a word the name has wins, so phrases and dishes come
 //! before what they're made of ("peanut butter" before "butter", "chicken
 //! salad" is a salad). A word matches the start of a word in the name, so
@@ -8,18 +8,23 @@
 //! "chickpeas". A trailing space makes it a whole word: "tea " isn't
 //! "teaspoon".
 //!
-//! Emoji are the phone's own, so they cost nothing to ship. The app runs on
-//! Android 8, whose emoji end at Unicode 10, so none here are newer (no
-//! butter, beans or bagel); foods that only those would fit get the plate.
+//! Foods with matching Glaze illustrations use the bundled artwork. Other
+//! categories keep a platform emoji compatible with Android 8.
 
-/// What a food with no better match shows: a plate with a knife and fork.
-pub const FALLBACK: &str = "🍽";
+use Picture::{Art, Emoji};
 
-/// Words, and the emoji for names that have one. Order matters: see the
-/// module's notes.
-const TABLE: &[(&[&str], &str)] = &[
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum Picture {
+    /// A bundled filename chosen by the table, never text from the user.
+    Art(&'static str),
+    Emoji(&'static str),
+}
+
+pub const FALLBACK: Picture = Art("plate");
+
+const TABLE: &[(&[&str], Picture)] = &[
     // Phrases that would otherwise match a word inside them.
-    (&["peanut butter", "almond butter"], "🥜"),
+    (&["peanut butter", "almond butter"], Art("peanut")),
     (
         &[
             "chocolate milk",
@@ -28,28 +33,45 @@ const TABLE: &[(&[&str], &str)] = &[
             "oat milk",
             "rice milk",
         ],
-        "🥛",
+        Art("milk"),
     ),
-    (&["ice cream", "gelato", "frozen yog"], "🍨"),
-    (&["rice cake", "rice cracker"], "🍘"),
-    (&["sweet potato", "kumara"], "🍠"),
-    (&["butter chicken", "tikka masala"], "🍛"),
-    (&["hot dog"], "🌭"),
-    (&["egg noodle"], "🍜"),
-    (&["eggplant", "aubergine"], "🍆"),
+    (&["ice cream", "gelato", "frozen yog"], Emoji("🍨")),
+    (&["rice cake", "rice cracker"], Emoji("🍘")),
+    (&["sweet potato", "kumara"], Emoji("🍠")),
+    (&["butter chicken", "tikka masala"], Emoji("🍛")),
+    (&["hot dog"], Emoji("🌭")),
+    (&["egg noodle"], Emoji("🍜")),
+    (&["eggplant", "aubergine"], Emoji("🍆")),
+    // A few menu items have no category in the name once logged.
+    (
+        &[
+            "protein pro ",
+            "double burger",
+            "double cheeseburger",
+            "cheeseburger double",
+            "double big mac",
+            "double quarter pounder",
+        ],
+        Art("double-burger"),
+    ),
     (
         &[
             "big mac",
             "whopper",
-            "mcchicken",
             "cheeseburger",
             "hamburger",
+            "quarter pounder",
+            "big arch",
+            "filet o fish",
+            "barbeque powerhouse",
+            "simply grill d",
+            "betty s classic",
         ],
-        "🍔",
+        Art("burger"),
     ),
     (
         &["fries", "hot chips", "potato chips", "crisps", "wedges"],
-        "🍟",
+        Emoji("🍟"),
     ),
     // Drinks.
     (
@@ -62,15 +84,13 @@ const TABLE: &[(&[&str], &str)] = &[
             "mocha",
             "americano",
         ],
-        "☕",
+        Art("coffee"),
     ),
-    (&["tea ", "teas ", "matcha", "chai"], "🍵"),
+    (&["tea ", "teas ", "matcha", "chai"], Emoji("🍵")),
     (
         &[
             "smoothie",
             "shake",
-            "protein powder",
-            "whey",
             "juice",
             "cola",
             "soft drink",
@@ -79,22 +99,46 @@ const TABLE: &[(&[&str], &str)] = &[
             "energy drink",
             "sports drink",
         ],
-        "🥤",
+        Emoji("🥤"),
     ),
-    (&["beer", "lager", "cider"], "🍺"),
-    (&["wine", "champagne", "prosecco"], "🍷"),
+    (&["beer", "lager", "cider"], Emoji("🍺")),
+    (&["wine", "champagne", "prosecco"], Emoji("🍷")),
     // Dishes, before what's in them.
-    (&["salad", "coleslaw"], "🥗"),
-    (&["sandwich", "wrap", "sub ", "panini", "toastie"], "🥪"),
-    (&["burger"], "🍔"),
-    (&["pizza"], "🍕"),
-    (&["sushi", "sashimi", "nigiri", "poke"], "🍣"),
-    (&["burrito", "quesadilla", "enchilada"], "🌯"),
-    (&["taco", "nachos"], "🌮"),
-    (&["kebab", "gyro", "souvlaki", "falafel", "shawarma"], "🥙"),
-    (&["dumpling", "gyoza", "dim sim", "dim sum", "bao "], "🥟"),
-    (&["curry", "dal ", "dhal"], "🍛"),
-    (&["soup", "stew", "broth", "chowder", "casserole"], "🍲"),
+    (&["salad", "coleslaw"], Art("salad")),
+    (
+        &["sandwich", "wrap", "sub ", "panini", "toastie"],
+        Art("sandwich"),
+    ),
+    (&["protein pickle", "pickle burger"], Art("pickle-burger")),
+    (
+        &[
+            "hotbird",
+            "chicken burger",
+            "mcchicken",
+            "zinger burger",
+            "zen hen",
+            "chicken blt burger",
+        ],
+        Art("chicken-burger"),
+    ),
+    (&["burger"], Art("burger")),
+    (&["pizza"], Art("pizza")),
+    (&["sushi", "sashimi", "nigiri", "poke"], Emoji("🍣")),
+    (&["burrito", "quesadilla", "enchilada"], Emoji("🌯")),
+    (&["taco", "nachos"], Emoji("🌮")),
+    (
+        &["kebab", "gyro", "souvlaki", "falafel", "shawarma"],
+        Emoji("🥙"),
+    ),
+    (
+        &["dumpling", "gyoza", "dim sim", "dim sum", "bao "],
+        Emoji("🥟"),
+    ),
+    (&["curry", "dal ", "dhal"], Emoji("🍛")),
+    (
+        &["soup", "stew", "broth", "chowder", "casserole"],
+        Emoji("🍲"),
+    ),
     (
         &[
             "noodle",
@@ -105,7 +149,7 @@ const TABLE: &[(&[&str], &str)] = &[
             "pad thai",
             "chow mein",
         ],
-        "🍜",
+        Emoji("🍜"),
     ),
     (
         &[
@@ -120,9 +164,12 @@ const TABLE: &[(&[&str], &str)] = &[
             "ravioli",
             "tortellini",
         ],
-        "🍝",
+        Art("pasta"),
     ),
-    (&["fried rice", "risotto", "paella", "sushi rice"], "🍚"),
+    (
+        &["fried rice", "risotto", "paella", "sushi rice"],
+        Art("white-rice"),
+    ),
     (
         &[
             "oat",
@@ -135,16 +182,19 @@ const TABLE: &[(&[&str], &str)] = &[
             "weetbix",
             "bran ",
         ],
-        "🥣",
+        Art("oats"),
     ),
-    (&["pancake", "crepe", "waffle", "pikelet"], "🥞"),
-    (&["omelet", "frittata", "scrambled"], "🍳"),
+    (&["pancake", "crepe", "waffle", "pikelet"], Emoji("🥞")),
+    (&["omelet", "frittata", "scrambled"], Emoji("🍳")),
     // Bakery and sweets.
-    (&["croissant"], "🥐"),
-    (&["pie ", "pies ", "tart ", "quiche"], "🥧"),
-    (&["cookie", "biscuit", "cracker"], "🍪"),
-    (&["cake", "brownie", "muffin", "cupcake", "slice "], "🍰"),
-    (&["donut", "doughnut"], "🍩"),
+    (&["croissant"], Emoji("🥐")),
+    (&["pie ", "pies ", "tart ", "quiche"], Emoji("🥧")),
+    (&["cookie", "biscuit", "cracker"], Emoji("🍪")),
+    (
+        &["cake", "brownie", "muffin", "cupcake", "slice "],
+        Emoji("🍰"),
+    ),
+    (&["donut", "doughnut"], Emoji("🍩")),
     (
         &[
             "bread",
@@ -162,10 +212,10 @@ const TABLE: &[(&[&str], &str)] = &[
             "naan",
             "focaccia",
         ],
-        "🍞",
+        Art("whole-wheat-bread"),
     ),
-    (&["pretzel"], "🥨"),
-    (&["chocolate", "cocoa", "nutella"], "🍫"),
+    (&["pretzel"], Emoji("🥨")),
+    (&["chocolate", "cocoa", "nutella"], Emoji("🍫")),
     (
         &[
             "candy",
@@ -175,12 +225,14 @@ const TABLE: &[(&[&str], &str)] = &[
             "jelly bean",
             "marshmallow",
         ],
-        "🍬",
+        Emoji("🍬"),
     ),
-    (&["popcorn"], "🍿"),
-    (&["honey", "maple syrup", "jam "], "🍯"),
+    (&["popcorn"], Emoji("🍿")),
+    (&["honey", "maple syrup", "jam "], Emoji("🍯")),
     // Dairy and eggs.
-    (&["yogurt", "yoghurt", "skyr"], "🥣"),
+    (&["protein powder", "whey"], Art("whey-protein-powder")),
+    (&["butter "], Art("salted-butter")),
+    (&["yogurt", "yoghurt", "skyr"], Art("yogurt")),
     (
         &[
             "cheese",
@@ -193,11 +245,25 @@ const TABLE: &[(&[&str], &str)] = &[
             "halloumi",
             "cottage",
         ],
-        "🧀",
+        Art("cheddar-cheese"),
     ),
-    (&["milk", "cream ", "kefir"], "🥛"),
-    (&["egg"], "🥚"),
+    (&["milk", "cream ", "kefir"], Art("milk")),
+    (&["egg"], Art("whole-eggs")),
     // Meat and seafood.
+    (
+        &["peri peri chicken", "periperi chicken"],
+        Art("peri-chicken"),
+    ),
+    (
+        &["half chicken", "whole chicken", "roast chicken"],
+        Art("roast-chicken"),
+    ),
+    (&["chicken breast", "chicken fillet"], Art("chicken")),
+    (
+        &["ground beef", "minced beef", "beef mince", "beef ground"],
+        Art("ground-beef"),
+    ),
+    (&["salmon"], Art("atlantic-salmon")),
     (
         &[
             "chicken",
@@ -208,26 +274,25 @@ const TABLE: &[(&[&str], &str)] = &[
             "zinger",
             "schnitzel",
         ],
-        "🍗",
+        Emoji("🍗"),
     ),
     (
         &["bacon", "ham ", "prosciutto", "salami", "pepperoni"],
-        "🥓",
+        Emoji("🥓"),
     ),
-    (&["sausage", "frankfurt", "chorizo", "kransky"], "🌭"),
+    (&["sausage", "frankfurt", "chorizo", "kransky"], Emoji("🌭")),
     (
         &[
             "beef", "steak", "lamb", "pork", "veal", "mince", "meat", "venison", "kangaroo",
             "brisket", "ribs",
         ],
-        "🥩",
+        Emoji("🥩"),
     ),
-    (&["prawn", "shrimp"], "🍤"),
-    (&["crab", "lobster", "crayfish"], "🦀"),
-    (&["squid", "calamari", "octopus"], "🦑"),
+    (&["prawn", "shrimp"], Emoji("🍤")),
+    (&["crab", "lobster", "crayfish"], Emoji("🦀")),
+    (&["squid", "calamari", "octopus"], Emoji("🦑")),
     (
         &[
-            "salmon",
             "tuna",
             "fish",
             "cod ",
@@ -240,13 +305,16 @@ const TABLE: &[(&[&str], &str)] = &[
             "basa",
             "hoki",
         ],
-        "🐟",
+        Emoji("🐟"),
     ),
     // Fruit.
-    (&["coconut"], "🥥"),
-    (&["pineapple"], "🍍"),
-    (&["watermelon"], "🍉"),
-    (&["melon", "rockmelon", "cantaloupe", "honeydew"], "🍈"),
+    (&["coconut"], Emoji("🥥")),
+    (&["pineapple"], Emoji("🍍")),
+    (&["watermelon"], Emoji("🍉")),
+    (
+        &["melon", "rockmelon", "cantaloupe", "honeydew"],
+        Emoji("🍈"),
+    ),
     (
         &[
             "strawberr",
@@ -256,14 +324,17 @@ const TABLE: &[(&[&str], &str)] = &[
             "berries",
             "cranberr",
         ],
-        "🍓",
+        Emoji("🍓"),
     ),
-    (&["cherr"], "🍒"),
-    (&["grape", "raisin", "sultana"], "🍇"),
-    (&["banana"], "🍌"),
-    (&["apple"], "🍎"),
-    (&["pear"], "🍐"),
-    (&["peach", "nectarine", "apricot", "plum", "mango"], "🍑"),
+    (&["cherr"], Emoji("🍒")),
+    (&["grape", "raisin", "sultana"], Emoji("🍇")),
+    (&["banana"], Art("banana")),
+    (&["apple"], Art("apple")),
+    (&["pear"], Emoji("🍐")),
+    (
+        &["peach", "nectarine", "apricot", "plum", "mango"],
+        Emoji("🍑"),
+    ),
     (
         &[
             "orange",
@@ -272,23 +343,24 @@ const TABLE: &[(&[&str], &str)] = &[
             "tangerine",
             "grapefruit",
         ],
-        "🍊",
+        Emoji("🍊"),
     ),
-    (&["lemon", "lime"], "🍋"),
-    (&["kiwi"], "🥝"),
-    (&["avocado", "guacamole"], "🥑"),
+    (&["lemon", "lime"], Emoji("🍋")),
+    (&["kiwi"], Emoji("🥝")),
+    (&["avocado", "guacamole"], Art("avocado")),
     // Vegetables.
-    (&["tomato", "passata"], "🍅"),
-    (&["potato", "mash", "hash brown"], "🥔"),
-    (&["carrot"], "🥕"),
-    (&["broccoli", "broccolini", "cauliflower"], "🥦"),
+    (&["tomato", "passata"], Emoji("🍅")),
+    (&["potato", "mash", "hash brown"], Art("potato")),
+    (&["carrot"], Emoji("🥕")),
+    (&["broccoli", "broccolini"], Art("broccoli")),
+    (&["cauliflower"], Emoji("🥦")),
     (
         &["cucumber", "zucchini", "courgette", "pickle", "gherkin"],
-        "🥒",
+        Emoji("🥒"),
     ),
-    (&["corn"], "🌽"),
-    (&["mushroom"], "🍄"),
-    (&["chilli", "chili", "jalapeno"], "🌶"),
+    (&["corn"], Emoji("🌽")),
+    (&["mushroom"], Emoji("🍄")),
+    (&["chilli", "chili", "jalapeno"], Emoji("🌶")),
     (
         &[
             "lettuce",
@@ -300,13 +372,14 @@ const TABLE: &[(&[&str], &str)] = &[
             "silverbeet",
             "greens",
         ],
-        "🥗",
+        Art("salad"),
     ),
     // Grains, nuts and the rest.
-    (&["rice"], "🍚"),
+    (&["rice"], Art("white-rice")),
+    (&["almond"], Art("almonds")),
+    (&["black bean"], Art("black-beans")),
     (
         &[
-            "almond",
             "cashew",
             "walnut",
             "peanut",
@@ -317,7 +390,7 @@ const TABLE: &[(&[&str], &str)] = &[
             "nut ",
             "nuts ",
         ],
-        "🥜",
+        Emoji("🥜"),
     ),
     (
         &[
@@ -328,13 +401,14 @@ const TABLE: &[(&[&str], &str)] = &[
             "edamame",
             "baked beans",
         ],
-        "🥫",
+        Emoji("🥫"),
     ),
-    (&["water"], "💧"),
+    (&["olive oil"], Art("olive-oil")),
+    (&["water"], Emoji("💧")),
 ];
 
-/// The emoji for a food called `name`, or [`FALLBACK`].
-pub fn food_icon(name: &str) -> &'static str {
+/// The picture for a food called `name`, or [`FALLBACK`].
+pub fn food_icon(name: &str) -> Picture {
     // Lower case, punctuation as spaces, with a space at each end so every
     // word starts after one and a trailing space marks a word's end.
     let mut words = String::with_capacity(name.len() + 2);
@@ -362,7 +436,7 @@ pub fn food_icon(name: &str) -> &'static str {
                 words.contains(&needle)
             })
         })
-        .map_or(FALLBACK, |(_, icon)| icon)
+        .map_or(FALLBACK, |(_, icon)| *icon)
 }
 
 #[cfg(test)]
@@ -371,43 +445,96 @@ mod tests {
 
     #[test]
     fn foods_from_the_database_get_their_picture() {
-        assert_eq!(food_icon("Egg, whole, cooked"), "🥚");
-        assert_eq!(food_icon("Oats, rolled, dry"), "🥣");
-        assert_eq!(food_icon("Greek yogurt, plain, nonfat"), "🥣");
-        assert_eq!(food_icon("Peanut butter, smooth"), "🥜");
-        assert_eq!(food_icon("Chicken breast, roasted, skinless"), "🍗");
-        assert_eq!(food_icon("Salmon, raw"), "🐟");
-        assert_eq!(food_icon("Whole wheat bread"), "🍞");
-        assert_eq!(food_icon("Avocado, raw"), "🥑");
-        assert_eq!(food_icon("Potato, baked, with skin"), "🥔");
-        assert_eq!(food_icon("Water"), "💧");
+        assert_eq!(food_icon("Egg, whole, cooked"), Art("whole-eggs"));
+        assert_eq!(food_icon("Oats, rolled, dry"), Art("oats"));
+        assert_eq!(food_icon("Greek yogurt, plain, nonfat"), Art("yogurt"));
+        assert_eq!(food_icon("Peanut butter, smooth"), Art("peanut"));
+        assert_eq!(
+            food_icon("Chicken breast, roasted, skinless"),
+            Art("chicken")
+        );
+        assert_eq!(food_icon("Salmon, raw"), Art("atlantic-salmon"));
+        assert_eq!(food_icon("Whole wheat bread"), Art("whole-wheat-bread"));
+        assert_eq!(food_icon("Avocado, raw"), Art("avocado"));
+        assert_eq!(food_icon("Potato, baked, with skin"), Art("potato"));
+        assert_eq!(food_icon("Water"), Emoji("💧"));
+        assert_eq!(food_icon("Olive oil"), Art("olive-oil"));
     }
 
     #[test]
     fn a_word_matches_only_at_the_start_of_a_word() {
         // Not chicken, tea, apple, egg or milk.
-        assert_eq!(food_icon("Chickpeas, canned"), "🥫");
-        assert_eq!(food_icon("Beef steak, grilled"), "🥩");
-        assert_eq!(food_icon("Pineapple, fresh"), "🍍");
-        assert_eq!(food_icon("Eggplant, raw"), "🍆");
-        assert_eq!(food_icon("Veggie burger"), "🍔");
+        assert_eq!(food_icon("Chickpeas, canned"), Emoji("🥫"));
+        assert_eq!(food_icon("Beef steak, grilled"), Emoji("🥩"));
+        assert_eq!(food_icon("Pineapple, fresh"), Emoji("🍍"));
+        assert_eq!(food_icon("Eggplant, raw"), Emoji("🍆"));
+        assert_eq!(food_icon("Veggie burger"), Art("burger"));
         assert_eq!(food_icon("Sugar, 1 teaspoon"), FALLBACK);
     }
 
     #[test]
     fn dishes_come_before_what_is_in_them() {
-        assert_eq!(food_icon("Caesar salad with chicken"), "🥗");
-        assert_eq!(food_icon("Chicken soup"), "🍲");
-        assert_eq!(food_icon("Ham and cheese sandwich"), "🥪");
-        assert_eq!(food_icon("Cheese pizza"), "🍕");
-        assert_eq!(food_icon("Coffee with milk"), "☕");
-        assert_eq!(food_icon("Carrot cake"), "🍰");
-        assert_eq!(food_icon("Oat milk"), "🥛");
+        assert_eq!(food_icon("Caesar salad with chicken"), Art("salad"));
+        assert_eq!(food_icon("Chicken soup"), Emoji("🍲"));
+        assert_eq!(food_icon("Ham and cheese sandwich"), Art("sandwich"));
+        assert_eq!(food_icon("Cheese pizza"), Art("pizza"));
+        assert_eq!(food_icon("Coffee with milk"), Art("coffee"));
+        assert_eq!(food_icon("Carrot cake"), Emoji("🍰"));
+        assert_eq!(food_icon("Oat milk"), Art("milk"));
+    }
+
+    #[test]
+    fn meals_and_similar_ingredients_stay_distinct() {
+        assert_eq!(food_icon("Tuna in spring water"), Emoji("🐟"));
+        assert_eq!(food_icon("Ground beef, 90% lean"), Art("ground-beef"));
+        assert_eq!(food_icon("Roast beef"), Emoji("🥩"));
+        assert_eq!(food_icon("Black beans"), Art("black-beans"));
+        assert_eq!(food_icon("Salted butter"), Art("salted-butter"));
+        assert_eq!(food_icon("Butter chicken"), Emoji("🍛"));
+        assert_eq!(food_icon("Chicken burger"), Art("chicken-burger"));
+        assert_eq!(food_icon("Half Chicken"), Art("roast-chicken"));
+        assert_eq!(food_icon("Half PERi-PERi Chicken"), Art("peri-chicken"));
+
+        assert_eq!(food_icon("Whey protein powder"), Art("whey-protein-powder"));
+        assert_eq!(food_icon("Protein shake"), Emoji("🥤"));
+    }
+
+    #[test]
+    fn restaurant_burgers_keep_their_picture_when_customised() {
+        assert_eq!(food_icon("Barbeque Powerhouse"), Art("burger"));
+        assert_eq!(
+            food_icon("Protein Pro, no crispy bacon"),
+            Art("double-burger")
+        );
+        assert_eq!(food_icon("HotBird, no mayo"), Art("chicken-burger"));
+        assert_eq!(food_icon("Protein Pickle"), Art("pickle-burger"));
+        assert_eq!(food_icon("Double Quarter Pounder"), Art("double-burger"));
+    }
+
+    #[test]
+    fn illustrations_exist() {
+        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons/foods");
+        let drawings: std::collections::BTreeSet<_> = directory
+            .read_dir()
+            .unwrap()
+            .map(|file| file.unwrap().path())
+            .filter(|file| file.extension().is_some_and(|ext| ext == "svg"))
+            .collect();
+        let referenced = TABLE
+            .iter()
+            .map(|(_, picture)| *picture)
+            .chain(std::iter::once(FALLBACK))
+            .filter_map(|picture| match picture {
+                Art(file) => Some(directory.join(format!("{file}.svg"))),
+                Emoji(_) => None,
+            })
+            .collect();
+        assert_eq!(drawings, referenced);
     }
 
     #[test]
     fn unknown_foods_get_the_plate() {
-        assert_eq!(food_icon("Quinoa, cooked"), FALLBACK);
+        assert_eq!(food_icon("Quinoa, cooked"), Art("plate"));
         assert_eq!(food_icon(""), FALLBACK);
     }
 }

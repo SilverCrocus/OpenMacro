@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="broccoli-lime" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#edff94"/>
+<stop offset="33%" stop-color="#bbf05a"/>
+<stop offset="70%" stop-color="#77cb32"/>
+<stop offset="100%" stop-color="#179544"/>
+</radialGradient>
+<radialGradient id="broccoli-green" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#aff791"/>
+<stop offset="33%" stop-color="#4dd86e"/>
+<stop offset="70%" stop-color="#11ad59"/>
+<stop offset="100%" stop-color="#03875e"/>
+</radialGradient>
+</defs>
+<path d="M24 58L26 39L9 28L16 20L29 28L32 14L39 15L37 31L51 22L55 30L39 40L40 58Q31 63 24 58Z" fill="url(#broccoli-lime)"/>
+<path d="M28 56L30 40" fill="none" stroke="#fffca6" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<g transform="translate(16 24) scale(1)">
+<circle cx="-6" cy="1" r="9.4" fill="url(#broccoli-green)"/>
+<circle cx="5" cy="2" r="9.4" fill="url(#broccoli-green)"/>
+<circle cx="0" cy="-5" r="9.4" fill="url(#broccoli-green)"/>
+<ellipse cx="-4" cy="-9" rx="5" ry="2.45" fill="#fff" opacity="0.69" transform="rotate(-30 -4 -9)"/>
+</g>
+<g transform="translate(47 25) scale(0.98)">
+<circle cx="-6" cy="1" r="9.4" fill="url(#broccoli-green)"/>
+<circle cx="5" cy="2" r="9.4" fill="url(#broccoli-green)"/>
+<circle cx="0" cy="-5" r="9.4" fill="url(#broccoli-green)"/>
+<ellipse cx="-4" cy="-9" rx="5" ry="2.45" fill="#fff" opacity="0.69" transform="rotate(-30 -4 -9)"/>
+</g>
+<g transform="translate(32 17) scale(1.14)">
+<circle cx="-6" cy="1" r="9.4" fill="url(#broccoli-green)"/>
+<circle cx="5" cy="2" r="9.4" fill="url(#broccoli-green)"/>
+<circle cx="0" cy="-5" r="9.4" fill="url(#broccoli-green)"/>
+<ellipse cx="-4" cy="-9" rx="5" ry="2.45" fill="#fff" opacity="0.69" transform="rotate(-30 -4 -9)"/>
+</g>
+</svg>

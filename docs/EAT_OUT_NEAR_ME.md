@@ -1,8 +1,45 @@
 # Eat out near me
 
-**Status:** all four phases built in December 2026, on Android and iOS: the list, the map (with filters, search and opening hours), more menus with cuisine tips, and Snap the menu. Snap the menu's accuracy was measured on 1 December 2026: about half of dishes within 20% of the published energy (see [Accuracy results](#accuracy-results)). Australia only.
+## Current experience
 
-## What's built
+Open **Near me** from the dashboard for a focused meal list, or choose **+ → Eat out → Near me** to keep the logger tabs visible. The dashboard starts at the current day and hour. An existing plate keeps its date, hour and items. Choose **Use my location** or search for a suburb. Tap the area name to change it. Coverage is Australian. The web preview and builds without `places.db` offer **Explore Melbourne** with sample places.
+
+To search without location permission, type the start of a suburb or postcode. OpenMacro shows up to six choices from the local database, busiest first. Duplicate spellings with the same name, state and postcode share the busiest result’s centre. Melbourne, Melbourne CBD and Melbourne Airport remain separate. Postcodes with leading zeroes work.
+
+The dials show energy and protein left or over for the selected day, including the draft plate. **Best fit** ranks one portion per branch using remaining energy, protein and estimated walk. The first meal previews **After this meal**. The daily balance uses the same rounding as the dashboard, so logging that serving keeps the projected balance. Other sorts are **Shortest walk**, **Most protein** and **Fewest calories** (**Least energy** in kJ). See [how portions and ranks are calculated](ALGORITHMS.md#nearby-meals).
+
+- Tap the dish or portion to adjust the exact serving shown. Tap the restaurant to browse its full menu. **Log** records the displayed portion at the selected time and offers **Undo**. **Add** keeps it on an existing plate or in a recipe being edited.
+- **Compare** shows up to two portions side by side, including walk, energy, macros and the balance after each choice. **Switch dish** replaces either column when another meal is available. **Filters** opens search and sorting in Compare. A count shows how many constraints and sort changes are active. **Done** closes the controls without resetting the pair. The list and map keep search visible.
+- **Map** uses the same results. Tap an energy label or dot, or use the **Place** selector, to preview a meal or place and get **Directions**. The selected meal comes first when returning to **List**. Changing the area, search, filters or sort clears the selection.
+- Places without a suggested meal follow the meals in distance order. They can still offer a menu or, where OpenMacro lacks one, cuisine tips and **Snap the menu**. AI estimates require review on the plate. See the [accuracy results](#accuracy-results).
+
+| Meals | Map | Compare |
+|---|---|---|
+| ![Meal list and the projected daily balance](screenshots/nearby-meals.png) | ![Map and selected branch in Melbourne](screenshots/nearby-map.png) | ![Two meals and the totals after each](screenshots/nearby-compare.png) |
+
+The list and map show the web preview’s Melbourne sample. Compare shows the Android app with an example diary. Map data from OpenFreeMap, OpenMapTiles and OpenStreetMap contributors.
+
+### Search and filters
+
+Search matches a place's name, chain, kind or suburb. Each remaining word must appear in the name or category of the same menu item. For example, `grilld hot bird` finds HotBird at Grill'd. Accents, case and apostrophes are ignored. Explicit dish searches can find sides, drinks and breakfast items at any time.
+
+All selected filters apply together.
+
+| Filter | Rule |
+|---|---|
+| High protein | The dish gets at least 25% of its energy from protein. |
+| Walk ≤ 5 min | The displayed estimate is at most five minutes, based on straight-line distance at 5 km/h. |
+| Under budget | The portion fits the energy left for the selected day. |
+| Bowls & salads | The dish belongs to this menu section. Places without menus qualify by kind, including salad, poke, açaí and health-food venues. |
+| Open now | Known hours indicate the place is open at the device's current local time. The chip appears when at least a quarter of nearby places have readable hours. |
+| Has nutrition | OpenMacro has a menu for the branch, including venues with only drinks or snacks. |
+| Vegetarian options | The venue has a vegetarian or vegan tag. Individual dishes are unverified, so this filter shows places only. |
+
+The search checks 2, 5 and 10 km in turn, stopping at the first radius with at least ten places before filtering. It displays up to 60 results. Place lookup runs on the device. The list works offline. Opening the map loads tiles from OpenFreeMap for the area shown.
+
+## Original implementation history
+
+The four phases below record the December 2026 implementation and tests. Their descriptions of the original layout, filters and pin actions predate the [current experience](#current-experience).
 
 ### Phase 4: Snap the menu
 
@@ -123,7 +160,7 @@ Run on 1 December 2026 over the 19 chain menus (908 dishes, typed out with their
 ### Phase 1: the list
 
 - **Where:** the logging sheet's Eat out tab has *Chains* and *Near me* at the top, rather than a separate full-screen page; the page gets its own space when the map comes.
-- **Location ask:** *Use my location* or *Or choose a suburb*, with the privacy line: places are looked up on the phone, and only the map's pictures load from the internet.
+- **Location ask:** *Use my location* or *Or search by suburb or postcode*, with the privacy line: places are looked up on the phone, and only the map's pictures load from the internet.
 - **The list:** places nearest first, out to 2, 5 or 10 km. Each shows its kind and distance. A branch of one of the chains with menus (13 then, 19 now) shows its best pick for the day ("Fits your day: HotBird, 1680 kJ"); other places say "No nutrition published". A *Has nutrition* chip shows only the chain branches.
 - **A chain branch** opens that chain's menu as usual, with the branch's distance, walking time, *Directions* and *Website* above it. *Directions* opens Apple Maps on iPhone and Google Maps elsewhere.
 - **Other places** show the same details and how to log a meal there. Cuisine tips came with phase 3.
@@ -145,7 +182,11 @@ The plan below asked for these. They were left out when the phases were built (D
 | A map strip on a chain branch's page | Dropped | The user arrives from the map, and *Directions* is on the page. A second map would also mean a second WebGL map running on a phone. |
 | Matching branches by Wikidata brand ID | Dropped | Overture's brand field is missing from most Australian branches and sometimes names another business: it made a pizza place a Pizza Hut. Matching by the place's own name, with two targeted rules, finds the branches. |
 | A tip on each dish Snap the menu reads | Later | The model would write the tips, and could quote figures, which the cuisine tips are written never to do. *Ordering lighter* already shows tips for the kind of place on the same page. |
-| A dashboard tile | Open question | It's a choice about the app's entry points, not part of this feature. See [Open questions](#open-questions). |
+| A dashboard tile | Resolved | The dashboard now has a **Near me** shortcut. |
+
+## Original plan and research
+
+The following sections preserve the original proposals, source notes and decisions. See [Current experience](#current-experience) for the implemented flow.
 
 A map and list of places to eat near the user, showing what to order at each one to fit the rest of the day. Chains whose nutrition we have open their Eat out menu. Other places get ordering tips for their kind of food, and the user can photograph the menu so AI suggests what to order.
 
@@ -305,11 +346,11 @@ The build follows the same steps as `foods.db`:
 - Read once when the page opens, and again from the centre button, with `navigator.geolocation.getCurrentPosition` through `document::eval`.
   - No background location.
   - The position is kept in memory only: it isn't saved, synced or put in backups.
-- **Why no Kotlin shim:** wry 0.53.5 (our version, through Dioxus 0.7.10) already handles the WebView's location prompt.
+- **Why no Kotlin shim:** [Wry 0.55.1](../vendor/README.md#android) already handles the WebView's location prompt.
   - Its `onGeolocationPermissionsShowPrompt` asks Android for location, then allows the page.
   - Android only lets secure pages ask for location. Dioxus serves the app from an `https` scheme on Android, so that's satisfied.
 - **Manifest:** add both `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`.
-  - wry 0.53.5 asks for both, and only counts it as granted when both are allowed.
+  - Wry asks for both. Android 12 and later can grant approximate location alone.
   - With coarse only, location would be refused on Android 8–11 (our minimum is Android 8).
   - On Android 12+ the user can still choose *Approximate*, which is plenty for this page.
 - **To check on a device:** this is from wry's source and hasn't been tried in the app yet.
@@ -417,4 +458,4 @@ The user photographs the menu (up to 3 photos, or a screenshot of the place's on
 - **Hours coverage:** answered. OSM gives hours for about 5.5% of places (6–12% in the capitals), so *Open now* stays hidden until a quarter of the places nearby have hours.
 - **Map wrapper:** answered. Our own JavaScript bridge over `document::eval` (`components/near_map.rs`).
 - **Location on devices:** still open. It's tested on the iOS Simulator and an Android 15 emulator, not on real phones, nor on Android 8–11.
-- **Entry points:** still open. Besides the Eat out tab, should there be another way in, such as a dashboard tile?
+- The dashboard shortcut and the Eat out tab both open **Near me**.

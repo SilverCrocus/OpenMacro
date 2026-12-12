@@ -18,10 +18,13 @@ use crate::state::Data;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::Persistence;
-#[cfg(all(not(target_arch = "wasm32"), feature = "bundled-foods"))]
+#[cfg(all(
+    not(any(target_arch = "wasm32", target_os = "ios")),
+    feature = "bundled-foods"
+))]
 pub use native::data_dir;
 #[cfg(all(
-    not(target_arch = "wasm32"),
+    not(any(target_arch = "wasm32", target_os = "ios")),
     any(feature = "bundled-foods", feature = "bundled-places")
 ))]
 pub use native::no_backup_dir;
@@ -49,7 +52,8 @@ mod native {
     const AI: &str = "ai_logging";
     /// The AI service's API key, kept out of the database (and so out of
     /// backup files) in a folder Android's automatic backup skips.
-    const AI_KEY_FILE: &str = "ai-api-key";
+    const AI_KEY_FILE: &str = "ai-api-key"; // Earlier releases
+    const AI_ACCESS_FILE: &str = "ai-access.json";
     /// Second opinions still to apply to logged meals, with their photos,
     /// kept beside the key so they stay out of backups too.
     const SECOND_OPINIONS_FILE: &str = "ai-second-opinions.json";
@@ -77,7 +81,11 @@ mod native {
             let store = std::fs::create_dir_all(&dir)
                 .map_err(|e| warn!("could not create {}: {e}", dir.display()))
                 .ok()
-                .and_then(|_| report("open the database", Store::open(&path)));
+                .and_then(|_| {
+                    #[cfg(target_os = "ios")]
+                    crate::ios_storage::prepare(&dir);
+                    report("open the database", Store::open(&path))
+                });
             Self {
                 store,
                 path: Some(path),
@@ -199,28 +207,19 @@ mod native {
             report("load the AI settings", self.store.as_ref()?.setting(AI))?
         }
 
-        /// Saves the AI service's key, or removes it when `None`.
-        pub fn save_ai_key(&self, key: Option<&str>) {
-            let Some(path) = secrets_dir().map(|d| d.join(AI_KEY_FILE)) else {
-                return;
-            };
-            let result = match key {
-                Some(key) => path
-                    .parent()
-                    .map_or(Ok(()), std::fs::create_dir_all)
-                    .and_then(|_| std::fs::write(&path, key)),
-                None if path.exists() => std::fs::remove_file(&path),
-                None => Ok(()),
-            };
-            if let Err(e) = result {
-                warn!("could not save the AI key: {e}");
-            }
+        // Store the service binding and key together. An old unscoped key
+        // is available for review only, never for an automatic request.
+        pub fn save_ai_access(&self, access: &crate::ai::Access) -> Result<(), String> {
+            let error = "Could not save AI permissions on this device.";
+            let dir = secrets_dir().ok_or(error)?;
+            write_access(&dir, access).map_err(|_| error.into())
         }
 
-        pub fn load_ai_key(&self) -> Option<String> {
-            let path = secrets_dir()?.join(AI_KEY_FILE);
-            let key = std::fs::read_to_string(path).ok()?;
-            Some(key.trim().to_string()).filter(|k| !k.is_empty())
+        pub fn load_ai_access(&self) -> crate::ai::Access {
+            secrets_dir()
+                .as_deref()
+                .map(|dir| read_access(dir, self.load_ai_settings().as_ref()))
+                .unwrap_or_default()
         }
 
         /// Saves the second opinions still to apply, removing the file
@@ -414,9 +413,14 @@ mod native {
             )?
         }
 
-        /// Everything saved, for a backup.
+        /// Portable data only. Connections stay on this installation.
         pub fn snapshot(&self) -> Option<openmacro_store::Snapshot> {
-            report("read data for a backup", self.store.as_ref()?.snapshot())
+            let mut data = report("read data for a backup", self.store.as_ref()?.snapshot())?;
+            // Connections and their permission belong to this installation.
+            for key in [AI, HEALTH] {
+                data.settings.remove(key);
+            }
+            Some(data)
         }
 
         /// Replaces everything with a backup's contents.
@@ -425,8 +429,18 @@ mod native {
                 .store
                 .as_mut()
                 .ok_or("There's no database on this device to restore into.")?;
+            let mut data = snapshot.clone();
+            for key in [AI, HEALTH] {
+                data.settings.remove(key);
+                if let Some(value) = store
+                    .setting::<serde_json::Value>(key)
+                    .map_err(|_| "Could not read device settings.")?
+                {
+                    data.settings.insert(key.into(), value);
+                }
+            }
             store
-                .restore(snapshot)
+                .restore(&data)
                 .map_err(|e| format!("Couldn't restore the backup: {e}"))
         }
 
@@ -438,6 +452,49 @@ mod native {
                     .as_mut()?
                     .replace_history(&data.log, &data.weigh_ins, &data.day_status),
             )
+        }
+    }
+
+    fn write_access(dir: &std::path::Path, access: &crate::ai::Access) -> std::io::Result<()> {
+        std::fs::create_dir_all(dir)?;
+        let temporary = dir.join("ai-access.tmp");
+        let bytes = serde_json::to_vec(access)?;
+        std::fs::write(&temporary, bytes)?;
+        let result = std::fs::rename(&temporary, dir.join(AI_ACCESS_FILE));
+        if result.is_err() {
+            let _ = std::fs::remove_file(temporary);
+        }
+        result?;
+        match std::fs::remove_file(dir.join(AI_KEY_FILE)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+
+    fn read_access(
+        dir: &std::path::Path,
+        saved: Option<&crate::ai::AiSettings>,
+    ) -> crate::ai::Access {
+        match std::fs::read(dir.join(AI_ACCESS_FILE)) {
+            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                std::fs::read_to_string(dir.join(AI_KEY_FILE))
+                    .ok()
+                    .map(|value| value.trim().to_owned())
+                    .filter(|v| !v.is_empty())
+                    .map(|key| {
+                        // Pin a legacy key before the user can change services.
+                        // A failed migration must never enable automatic reuse.
+                        let scoped = crate::ai::Access::legacy(key.clone(), saved);
+                        if write_access(dir, &scoped).is_ok() {
+                            scoped
+                        } else {
+                            crate::ai::Access::legacy(key, None)
+                        }
+                    })
+                    .unwrap_or_default()
+            }
+            Err(_) => crate::ai::Access::default(),
         }
     }
 
@@ -462,17 +519,6 @@ mod native {
         context_dir("getNoBackupFilesDir")
     }
 
-    /// On iOS, the app's Caches folder, which backups skip. iOS may empty it
-    /// when the phone runs low on space; the database is then copied again
-    /// the next time the app opens.
-    #[cfg(all(
-        target_os = "ios",
-        any(feature = "bundled-foods", feature = "bundled-places")
-    ))]
-    pub fn no_backup_dir() -> Option<PathBuf> {
-        home().map(|home| home.join("Library/Caches/openmacro"))
-    }
-
     #[cfg(all(
         not(any(target_os = "android", target_os = "ios")),
         any(feature = "bundled-foods", feature = "bundled-places")
@@ -494,32 +540,15 @@ mod native {
     fn secrets_dir() -> Option<PathBuf> {
         let dir = data_dir()?.join("secrets");
         std::fs::create_dir_all(&dir).ok()?;
-        exclude_from_backup(&dir);
+        if let Err(error) = crate::ios_storage::exclude_from_backup(&dir) {
+            warn!("AI folder: {error}");
+        }
         Some(dir)
     }
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn secrets_dir() -> Option<PathBuf> {
         data_dir()
-    }
-
-    /// Marks `path` (and, for a folder, everything in it) as not to be
-    /// backed up.
-    #[cfg(target_os = "ios")]
-    fn exclude_from_backup(path: &std::path::Path) {
-        use objc2::runtime::AnyObject;
-        use objc2_foundation::{NSNumber, NSString, NSURL, NSURLIsExcludedFromBackupKey};
-
-        let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
-        let yes = NSNumber::numberWithBool(true);
-        let value: &AnyObject = &yes;
-        // SAFETY: the backup key's value is an NSNumber holding a bool, and
-        // the key is a static the Foundation framework defines.
-        let result =
-            unsafe { url.setResourceValue_forKey_error(Some(value), NSURLIsExcludedFromBackupKey) };
-        if let Err(e) = result {
-            warn!("could not exclude {} from backups: {e:?}", path.display());
-        }
     }
 
     /// The app's own container on iOS (its sandbox).
@@ -554,7 +583,7 @@ mod native {
     }
 
     /// The app's private data folder: on iOS, Application Support in its
-    /// container, which iCloud and computer backups include.
+    /// container. Marked to skip automatic backups before opening SQLite.
     #[cfg(target_os = "ios")]
     pub fn data_dir() -> Option<PathBuf> {
         home().map(|home| home.join("Library/Application Support/openmacro"))
@@ -569,6 +598,118 @@ mod native {
                 std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
             })
             .map(|dir| dir.join("openmacro"))
+    }
+
+    #[cfg(test)]
+    mod backup_tests {
+        use super::*;
+
+        /// Build a portable QA diary without opening a live profile, reading
+        /// device settings or adding a demo switch to mobile release builds.
+        fn example_diary(now: chrono::DateTime<chrono::Utc>) -> crate::backup::BackupFile {
+            let data = crate::seed::demo(now.with_timezone(&chrono::Local).date_naive());
+            let mut example = Persistence {
+                store: Some(Store::open_in_memory().unwrap()),
+                path: None,
+            };
+            example.replace_history(&data).unwrap();
+            example.save_settings(&data.profile, &data.goal, &data.program);
+            example.save_prefs(&crate::prefs::Prefs {
+                setup: crate::prefs::Setup::Finished,
+                ..Default::default()
+            });
+            crate::backup::BackupFile::new(example.snapshot().unwrap(), now)
+        }
+
+        #[test]
+        fn example_diary_restores_without_device_connections() {
+            let example = example_diary(chrono::Utc::now());
+            let parsed = crate::backup::BackupFile::parse(&example.to_json()).unwrap();
+            assert!(!parsed.data.settings.contains_key(AI));
+            assert!(!parsed.data.settings.contains_key(HEALTH));
+            assert!(parsed.data.settings.contains_key(PREFS));
+            let mut device = Persistence {
+                store: Some(Store::open_in_memory().unwrap()),
+                path: None,
+            };
+            device.restore(&parsed.data).unwrap();
+            let restored = device.load().unwrap();
+            assert!(restored.log.len() > 100);
+            assert_eq!(restored.log.len(), example.data.log.len());
+            assert_eq!(restored.weigh_ins, example.data.weigh_ins);
+            assert_eq!(
+                device.load_prefs().unwrap().setup,
+                crate::prefs::Setup::Finished
+            );
+        }
+
+        #[test]
+        #[ignore = "Set OPENMACRO_DEMO_OUTPUT to a new file for a test device"]
+        fn write_example_diary() {
+            use std::io::Write;
+            let path =
+                std::env::var_os("OPENMACRO_DEMO_OUTPUT").expect("Set OPENMACRO_DEMO_OUTPUT");
+            let example = example_diary(chrono::Utc::now());
+            std::fs::File::create_new(path)
+                .expect("Choose a new output path")
+                .write_all(example.to_json().as_bytes())
+                .unwrap();
+        }
+
+        #[test]
+        fn portable_backups_cannot_transfer_connections_or_replace_local_approval() {
+            let mut device = Persistence {
+                store: Some(Store::open_in_memory().unwrap()),
+                path: None,
+            };
+            let local = crate::ai::AiSettings::default();
+            device.save_ai_settings(&local);
+            device.save_prefs(&crate::prefs::Prefs::default());
+            let mut portable = device.snapshot().unwrap();
+            assert!(!portable.settings.contains_key(AI));
+            assert!(!portable.settings.contains_key(HEALTH));
+            assert!(portable.settings.contains_key(PREFS));
+
+            portable
+                .settings
+                .insert(HEALTH.into(), serde_json::json!({"enabled":true}));
+            portable.settings.insert(
+                AI.into(),
+                serde_json::json!({"provider":"Custom","base_url":"https://example.org"}),
+            );
+            device.restore(&portable).unwrap();
+            assert_eq!(device.load_ai_settings(), Some(local));
+            assert!(device.load_health().is_none());
+            assert!(device.load_prefs().is_some());
+            let mut fresh = Persistence {
+                store: Some(Store::open_in_memory().unwrap()),
+                path: None,
+            };
+            fresh.restore(&portable).unwrap();
+            assert!(fresh.load_ai_settings().is_none());
+            assert!(fresh.load_health().is_none());
+        }
+
+        #[test]
+        fn removing_an_old_key_cannot_fall_back_to_its_legacy_file() {
+            let dir = std::env::temp_dir().join(format!(
+                "om-access-{}-{}",
+                std::process::id(),
+                chrono::Utc::now().timestamp_micros()
+            ));
+            std::fs::create_dir(&dir).unwrap();
+            let legacy = dir.join(AI_KEY_FILE);
+            std::fs::write(&legacy, "sample-key").unwrap();
+            let settings = crate::ai::AiSettings::default();
+            let migrated = crate::ai::Access::legacy("sample-key".into(), Some(&settings));
+            assert!(read_access(&dir, Some(&settings)) == migrated);
+            assert!(!legacy.exists());
+            assert!(read_access(&dir, None) == migrated);
+            write_access(&dir, &crate::ai::Access::default()).unwrap();
+            assert!(!legacy.exists());
+            assert!(read_access(&dir, None) == crate::ai::Access::default());
+            std::fs::remove_dir_all(dir).unwrap();
+        }
     }
 }
 
@@ -652,8 +793,10 @@ mod web {
             None
         }
 
-        /// The web preview keeps the key in memory only.
-        pub fn save_ai_key(&self, _key: Option<&str>) {}
+        /// Web preview access lasts for the current session only.
+        pub fn save_ai_access(&self, _access: &crate::ai::Access) -> Result<(), String> {
+            Ok(())
+        }
 
         pub fn save_second_opinions(&self, _jobs: &[crate::second_opinion::Job]) {}
 
@@ -661,8 +804,8 @@ mod web {
             Vec::new()
         }
 
-        pub fn load_ai_key(&self) -> Option<String> {
-            None
+        pub fn load_ai_access(&self) -> crate::ai::Access {
+            crate::ai::Access::default()
         }
 
         pub fn load_prefs(&self) -> Option<crate::prefs::Prefs> {

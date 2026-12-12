@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<linearGradient id="whey-protein-powder-ink" x1=".3" x2=".53" y1="0" y2="1">
+<stop offset="0%" stop-color="#6592ce"/>
+<stop offset="33%" stop-color="#34559b"/>
+<stop offset="70%" stop-color="#152658"/>
+<stop offset="100%" stop-color="#101531"/>
+</linearGradient>
+<radialGradient id="whey-protein-powder-violet" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#f6ddff"/>
+<stop offset="33%" stop-color="#cc98ff"/>
+<stop offset="70%" stop-color="#9859fa"/>
+<stop offset="100%" stop-color="#5b36ce"/>
+</radialGradient>
+<radialGradient id="whey-protein-powder-iris" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#f9f5ff"/>
+<stop offset="33%" stop-color="#b7baff"/>
+<stop offset="70%" stop-color="#827aff"/>
+<stop offset="100%" stop-color="#4047d8"/>
+</radialGradient>
+<radialGradient id="whey-protein-powder-gold" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdca"/>
+<stop offset="33%" stop-color="#ffe871"/>
+<stop offset="70%" stop-color="#fdb937"/>
+<stop offset="100%" stop-color="#ee7326"/>
+</radialGradient>
+</defs>
+<g transform="rotate(7 32 32)">
+<rect x="9" y="12" width="46" height="48" rx="11" fill="url(#whey-protein-powder-ink)"/>
+<rect x="12" y="5" width="40" height="14" rx="4" fill="url(#whey-protein-powder-violet)"/>
+<path d="M16 9H42" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<path d="M9 24Q32 28 55 24V49Q32 54 9 49Z" fill="url(#whey-protein-powder-iris)"/>
+<path d="M32 27L20 40H30L25 51L44 34H34L40 27Z" fill="url(#whey-protein-powder-gold)" stroke="#694bb2" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M14 26V45" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.54"/>
+</g>
+</svg>

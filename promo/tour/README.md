@@ -1,6 +1,6 @@
-# OpenMacro tour video
+# Earlier OpenMacro tour
 
-The 42-second tour on the project's front page, made with [HyperFrames](https://hyperframes.heygen.com): an HTML composition animated with GSAP and rendered to MP4.
+The [42-second narrated tour](../../docs/media/openmacro-tour.mp4) shows an earlier interface and food catalogue. The [current demo](../nearby/README.md) records the running app. This archive uses [HyperFrames](https://hyperframes.heygen.com) with GSAP.
 
 | File | What it is |
 |---|---|
@@ -29,7 +29,7 @@ ffmpeg -i renders/openmacro-tour.mp4 -c:v libx264 -preset slow -crf 24 -pix_fmt 
 
 New screenshots go in `assets/`, with the same names, at 720 pixels wide.
 
-The front page shows `docs/images/tour-preview.gif`, a silent 12-second loop of the logging scene, because images display everywhere: on the website, in the GitHub app, and for visitors who aren't signed in. It links to the full video.
+The [archived loop](../../docs/images/tour-preview.gif) shows the previous logging scene.
 
 ```bash
 ffmpeg -ss 11.8 -t 11.9 -i renders/openmacro-tour.mp4 -vf "fps=10,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" ../../docs/images/tour-preview.gif

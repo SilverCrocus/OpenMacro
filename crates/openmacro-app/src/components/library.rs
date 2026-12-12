@@ -4,16 +4,17 @@ use dioxus::prelude::*;
 use openmacro_core::food::{Food, FoodSource};
 use openmacro_core::nutrients::Nutrient;
 
-use super::{Icon, food_icon, macro_tags};
+use super::{Icon, food_icon, logger, macro_tags};
 use crate::back::use_back_handler;
 use crate::custom_food::{self, Basis, Input, LabelStyle};
 use crate::food_search::FoodRegion;
-use crate::foods::{amount_label, plate_item};
+use crate::foods::plate_item;
 use crate::state::AppState;
 
 #[component]
 pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<String>>) -> Element {
     let state = use_context::<AppState>();
+    let portions = use_context::<Memo<crate::portions::Portions>>();
     let mut creating = use_signal(|| false);
     let mut editing = use_signal(|| None::<Food>);
     let mut new_barcode = new_barcode;
@@ -61,38 +62,48 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
         };
     }
 
-    rsx! {
-        if has_foods || !state.favorites.read().is_empty() {
-            div { class: "search-box",
-                Icon { name: "search" }
-                input {
-                    r#type: "search",
-                    placeholder: "Filter your foods",
-                    value: "{filter}",
-                    oninput: move |e| filter.set(e.value()),
+    // Leave the filter visible if the last matching food is removed.
+    let filtering = !filter.read().is_empty();
+    if !has_foods && state.favorites.read().is_empty() && !filtering {
+        return rsx! {
+            section { class: "library-empty",
+                h2 { "Your foods" }
+                RecipeBook {}
+                h3 { "Add your first food" }
+                p { "Can’t find a local product or a homemade dish? Create it once and it’ll appear here and in search." }
+                button { class: "primary", onclick: move |_| creating.set(true),
+                    Icon { name: "plus" }
+                    "New food"
                 }
-            }
-        }
-        if !favorites.is_empty() {
-            h3 { class: "section-title", "Favorites" }
-            ul { class: "results",
-                for food in favorites {
-                    {
-                        let open = food.clone();
-                        let origin = food.brand.clone().unwrap_or_default();
-                        rsx! {
-                            li { key: "fav-{food.id}", class: "result",
-                                button { class: "result-main", onclick: move |_| on_select.call(open.clone()),
-                                    div { class: "entry-name", "★ {food.name}" }
-                                    if !origin.is_empty() {
-                                        div { class: "entry-origin", "{origin}" }
-                                    }
-                                }
-                            }
+                div { class: "recipe-hint",
+                    Icon { name: "book" }
+                    div {
+                        strong { "Saving a recipe?" }
+                        p {
+                            "Add at least two ingredients to your plate, then tap "
+                            strong { "Save as recipe" }
+                            "."
                         }
                     }
                 }
             }
+        };
+    }
+
+    rsx! {
+        div { class: "search-box",
+            Icon { name: "search" }
+            input {
+                r#type: "search",
+                aria_label: "Filter your foods",
+                placeholder: "Filter your foods",
+                value: "{filter}",
+                oninput: move |e| filter.set(e.value()),
+            }
+        }
+        if !favorites.is_empty() {
+            logger::ResultSection { title: "Favorites", foods: favorites.into_iter()
+                .map(|food| crate::food_search::FoundFood { food, source: "Favorite" }).collect(), on_select }
         }
         div { class: "library-head",
             h3 { class: "section-title", "Your foods" }
@@ -101,27 +112,26 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                 "New food"
             }
         }
-        if foods.is_empty() && has_foods {
-            p { class: "muted pad", "Nothing matches \"{filter}\"." }
+        if foods.is_empty() && filtering {
+            p { class: "muted pad", "No custom foods match \"{filter}\"." }
         } else if foods.is_empty() {
             p { class: "muted pad",
-                "Foods you create appear here and in search. Add things the database doesn't have, like home cooking or local products. To make a recipe, put its ingredients on the plate and tap Save as recipe."
+                "Foods you create appear here and in search. To save a recipe, add at least two ingredients to your plate and tap Save as recipe."
             }
         }
         ul { class: "results",
             for food in foods {
                 {
                     let summary = {
-                        let amount = food.default_amount();
-                        match (food.nutrients_for(amount), amount_label(&food, amount)) {
-                            (Some(n), Some(label)) => rsx! {
+                        match logger::serving_for(state, &food, &portions.read()).0 {
+                            Some(item) => rsx! {
                                 if food.source == FoodSource::Recipe {
                                     "Recipe · "
                                 }
-                                {crate::prefs::energy_text(n.get_or_zero(Nutrient::Energy))}
+                                {crate::prefs::energy_text(item.nutrients.get_or_zero(Nutrient::Energy))}
                                 " · "
-                                {macro_tags(&n)}
-                                " · {label}"
+                                {macro_tags(&item.nutrients)}
+                                " · {item.amount}"
                             },
                             _ => rsx! {},
                         }
@@ -130,13 +140,15 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                     let open = food.clone();
                     let change = food.clone();
                     rsx! {
-                        li { key: "{food.id}", class: "result",
-                            {food_icon(&food.name)}
+                        li { key: "{food.id}", class: "result food-result",
                             button { class: "result-main", onclick: move |_| on_select.call(open.clone()),
-                                div { class: "entry-name", "{food.name}" }
-                                div { class: "entry-sub", {summary} }
-                                if let Some(brand) = &food.brand {
-                                    div { class: "entry-origin", "{brand}" }
+                                {logger::result_art(state, &food)}
+                                div { class: "result-info",
+                                    div { class: "entry-name", "{food.name}" }
+                                    div { class: "entry-sub", {summary} }
+                                    if let Some(brand) = &food.brand {
+                                        div { class: "entry-origin", "{brand}" }
+                                    }
                                 }
                             }
                             button {
@@ -161,6 +173,48 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                     }
                 }
             }
+        }
+    }
+}
+
+/// Reuse the food illustrations that appear in the search results.
+#[component]
+fn RecipeBook() -> Element {
+    rsx! {
+        div { class: "recipe-book", aria_hidden: "true",
+            svg { "viewBox": "0 0 300 226", fill: "none",
+                ellipse { cx: "150", cy: "194", rx: "90", ry: "8", fill: "var(--surface)" }
+                for (x, y, size, colour) in [
+                    (55, 82, 0.7, "var(--fat)"),
+                    (209, 40, 0.45, "var(--accent)"),
+                    (173, 25, 0.85, "var(--accent)"),
+                    (253, 120, 0.8, "var(--protein)"),
+                    (46, 134, 0.5, "var(--accent)"),
+                ] {
+                    path {
+                        key: "{x}",
+                        transform: "translate({x} {y}) scale({size})",
+                        d: "M0 -11Q1 -1 10 0Q1 1 0 11Q-1 1 -10 0Q-1 -1 0 -11",
+                        fill: colour,
+                    }
+                }
+                path { d: "M60 109Q110 99 150 119Q188 99 240 109V181Q240 185 236 185Q187 178 150 196Q110 178 64 185Q60 185 60 181Z", fill: "#4f66cc" }
+                path { d: "M59 102Q108 92 150 112Q192 92 241 102V179Q191 170 150 190Q109 170 59 179Z", fill: "#819cfc" }
+                path { d: "M65 100Q110 92 150 111Q190 92 235 100V174Q190 167 150 186Q110 167 65 174Z", fill: "#b5c5f4" }
+                path { d: "M69 94Q109 89 150 108Q191 89 231 94V169Q191 165 150 183Q109 165 69 169Z", fill: "#d6e2ff" }
+                path { d: "M74 88Q115 84 150 108V182Q116 160 74 164Z", fill: "#f7f8ff" }
+                path { d: "M226 88Q185 84 150 108V182Q184 160 226 164Z", fill: "#eef2ff" }
+                path { d: "M150 108L163 101Q158 144 162 175L150 182L139 176Q145 146 139 101Z", fill: "#899ddf", opacity: ".16" }
+                path { d: "M176 96Q182 92 191 91V121L183 117L176 126Z", fill: "#ef739b" }
+                path {
+                    d: "M85 145Q103 144 129 153M85 152Q105 152 118 157M169 139Q194 128 214 130M169 148Q194 137 214 139M169 157Q188 148 202 148",
+                    stroke: "#a1b0e0", stroke_width: "3.2", stroke_linecap: "round",
+                }
+            }
+            span { class: "book-banana", {food_icon("Banana")} }
+            span { class: "book-peanut", {food_icon("Peanut butter")} }
+            span { class: "book-avocado", {food_icon("Avocado")} }
+            span { class: "book-oats", {food_icon("Rolled oats")} }
         }
     }
 }

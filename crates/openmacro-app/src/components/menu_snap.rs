@@ -16,6 +16,7 @@ use openmacro_core::eat_out::{MenuChoice, Pick, Suggestions, suggest};
 use openmacro_core::places::Place;
 
 use super::ai_log::jpeg_bytes;
+use super::eat_out::amount_status;
 use crate::Route;
 use crate::ai;
 use crate::prefs;
@@ -112,6 +113,10 @@ impl MenuRead {
 
 static MENU: GlobalSignal<Option<MenuRead>> = Signal::global(|| None);
 
+pub(super) fn clear() {
+    *MENU.write() = None;
+}
+
 /// Runs `change` on the menu being read for `place`, starting one if the
 /// one kept is for another place.
 fn update(place: i64, change: impl FnOnce(&mut MenuRead)) {
@@ -171,9 +176,10 @@ fn read(place: i64) {
     };
     // Not tied to the page: going back to the list while waiting still
     // shows the answer on return.
+    let service = ai::first_choice();
     spawn_forever(async move {
         let bytes = photos.iter().filter_map(|p| jpeg_bytes(p)).collect();
-        let result = ai::read_menu(bytes).await;
+        let result = ai::read_menu(service, bytes).await;
         let mut menu = MENU.write();
         // Started again, or another place's menu since: not this answer's.
         let Some(m) = menu.as_mut().filter(|m| m.generation == generation) else {
@@ -210,8 +216,16 @@ fn put_on_plate(state: AppState, place: Place, index: usize, dish: Dish) {
     // As in AI logging: once this plate is logged or discarded, the answer
     // is for a meal that's finished, so it isn't added to the next one.
     let plate_number = state.plate.peek().number;
+    let service = ai::first_choice();
     spawn_forever(async move {
-        let result = ai::estimate(None, plate_note(&dish, &place.kind)).await;
+        let result = ai::estimate(&service, None, plate_note(&dish, &place.kind)).await;
+        if MENU
+            .peek()
+            .as_ref()
+            .is_none_or(|m| m.generation != generation)
+        {
+            return;
+        }
         let (mut added, mut error) = (false, None);
         match result {
             Ok(estimate) if !estimate.items.is_empty() => {
@@ -244,12 +258,7 @@ fn put_on_plate(state: AppState, place: Place, index: usize, dish: Dish) {
 
 /// The Snap the menu panel on a place's page.
 #[component]
-pub(super) fn SnapTheMenu(
-    place: Place,
-    kcal_left: f64,
-    kcal_target: f64,
-    protein_left: f64,
-) -> Element {
+pub(super) fn SnapTheMenu(place: Place, budget: super::eat_out::MealBudget) -> Element {
     let state = use_context::<AppState>();
     let id = place.id;
     let pick_photo = move |_| {
@@ -284,7 +293,7 @@ pub(super) fn SnapTheMenu(
                     class: "primary",
                     onclick: move |_| {
                         state.hide_plate();
-                        navigator().push(Route::More {});
+                        navigator().push(Route::MoreSection { section: "ai".into() });
                     },
                     "Set up AI to read menus"
                 }
@@ -353,10 +362,10 @@ pub(super) fn SnapTheMenu(
             }
         },
         Phase::Read(Menu { dishes, cut_short }) => {
-            let (suggestions, rest) = ranked(&dishes, kcal_left, kcal_target);
-            let left = prefs::energy_text(kcal_left.max(0.0));
-            let protein = protein_left.max(0.0);
-            let why = super::eat_out::why_text(&suggestions, kcal_left);
+            let (suggestions, rest) = ranked(&dishes, budget.kcal_left(), budget.target.kcal);
+            let (energy, energy_status) = amount_status(budget.energy_after(0.0));
+            let (protein, protein_status) = amount_status(budget.protein_after(0.0));
+            let why = super::eat_out::why_text(&suggestions, budget);
             let picks: Vec<Pick> = suggestions.picks().to_vec();
             rsx! {
                 div { class: "menu-snap",
@@ -366,7 +375,7 @@ pub(super) fn SnapTheMenu(
                         {plural(dishes.len(), "dish", "dishes")}
                         " read from "
                         {plural(count, "photo", "photos")}
-                        ", with {left} and {protein:.0} g protein left today."
+                        ". {energy} {prefs::energy_symbol()} {energy_status} · {protein} g protein {protein_status}."
                     }
                     if cut_short {
                         p { class: "muted small",

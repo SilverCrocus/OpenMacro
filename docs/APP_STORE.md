@@ -1,74 +1,49 @@
-# App Store release
+# iPhone release checklist
 
-What's done for the iPhone version, and what's left before it can go to the App Store. For how to build it, see [DEVELOPMENT.md](DEVELOPMENT.md#ios).
+The iPhone app runs locally. The store account, signing, physical-device tests and App Review are still ahead. No purchases or hosted inference are enabled.
 
-## Done in the app
+## Build and inspect
 
-- **Build:**
-  - `dx` builds the app for the iOS Simulator and for iPhones (iOS 15 or later). `scripts/ios-app.sh` adds the app icon and launch screen, which `dx` can't.
-  - It's built with the iOS 27 SDK, which needs the patched dioxus-desktop in `vendor/` until Dioxus releases the fix.
-  - The app launches on the iOS 27.2 Simulator.
-- **Tested in the Simulator** (iPhone 18 Pro, iOS 27.2):
-  - **Logging:**
-    - food search, the plate and logging, with the data still there after the app restarts;
-    - Quick Add with the number pad;
-    - the hour picker, as the native iOS menu;
-    - the food log timeline;
-    - barcode lookup by typed code, and the barcode camera (with the Simulator's test feed);
-    - the Library.
-  - **Eat out** suggestions.
-  - **AI:** settings, saving a key into the backup-excluded folder, and a request reaching Gemini (a fake key came back "API key not valid").
-  - **Check-in:** the whole weekly check-in, from weigh-in through review to new targets; then the weight trend chart and the Plan tab.
-  - **Settings:** light theme and kJ.
-  - **Files:** CSV export and backup, which show up in the Files app.
-- **Not tested yet:**
-  - choosing a file in Restore (the picker opens, but the Simulator's picker didn't take taps);
-  - a real AI answer with a real key;
-  - a real iPhone.
-- **Icon:** `crates/openmacro-app/ios/AppIcon.png`, drawn by `scripts/make-android-icons.py` with the other icons.
-- **Storage:**
-  - **Your data:** the database is in Application Support, which iCloud and computer backups include.
-  - **Food database:** in Caches, which backups skip. If iOS clears it to free space, it's copied again from the app.
-  - **AI key:** in a folder excluded from backups, as on Android.
-- **Export and backup files:** saved to the app's Documents folder. File sharing is on, so the Files app shows it as OpenMacro under On My iPhone. Restoring a backup uses the system file picker.
-- **Updates:** the App Store handles them, so the in-app updater (Android only) doesn't show.
-- **Health:** Health Connect is Android-only and hidden on iOS. Apple Health is still to do (below).
-- **Camera:** barcode scanning and AI photos use the camera through the web view. The permission prompt explains both. Snap the menu (Eat out near me) asks for menu photos through the system photo picker, which on iPhone also offers the camera; they go only to the user's own AI service, like AI logging's photos.
-- **Location:** Eat out near me reads it with Core Location, only when the user taps *Use my location*. `NSLocationWhenInUseUsageDescription` explains it. It's used on the phone and never sent anywhere.
-- **Map tiles:** the map loads its pictures from OpenFreeMap (tiles.openfreemap.org), so that server sees which area is on screen, as with any online map. No position or identifier is sent. Check Apple's definition of "collected" before answering App Privacy for location; the answer is likely still "Data Not Collected", as the requests are only served in real time.
-- **Export compliance:** `ITSAppUsesNonExemptEncryption` is false. The app only uses the encryption built into iOS (HTTPS), so App Store Connect won't ask about it on each upload.
+Install the [development tools](DEVELOPMENT.md#ios) and build both [offline databases](FOOD_DATA.md). The ordinary development build can run with samples. The store preflight requires both databases.
 
-## Before the first TestFlight build
+```bash
+scripts/ios-app.sh sim --release
+python3 scripts/check-ios.py target/ios/sim-release/OpenMacro.app --simulator
 
-### 1. Signing (in the Apple Developer account)
-- Register the bundle ID `dev.openmacro.app` (or change `identifier` in `crates/openmacro-app/Dioxus.toml` first).
-- Create an Apple Distribution certificate and an App Store provisioning profile for that ID.
-- Build for a device (`scripts/ios-app.sh device`), sign the app with that profile, package it as an `.ipa`, and upload it with Apple's Transporter app or Xcode. This step isn't scripted yet.
+scripts/ios-app.sh device --release
+python3 scripts/check-ios.py target/ios/device-release/OpenMacro.app
+```
 
-### 2. The App Store Connect record
-- **Basics:** the app's name (check that "OpenMacro" is free), subtitle and description. Primary category: Health & Fitness.
-- **Rating:** answer the age rating questions.
-- **Links:** a **privacy policy URL** (required for every app) and a support URL. The privacy policy can say what the README says: no account, data stays on the phone, and AI requests go from the phone straight to the service the user picked, with their own key.
-- **App Privacy answers:**
-  - **Today:** OpenMacro sends nothing to its developer, and AI requests go straight to a service the user chose, with their own key. That's most likely "Data Not Collected". Check Apple's definitions before answering.
-  - **Once the paid AI server exists:** photos and meal descriptions will pass through our server, so the answers change (Health & Fitness and Photos, used for app functionality).
-- **Screenshots:** iPhone 6.9" screenshots are required. The Simulator can take them.
+- Target iPhone, portrait, arm64, iOS 15 and later. The app uses the UIKit scene lifecycle with the [vendored Dioxus patch](../vendor/README.md). Check [Apple's current upload requirements](https://developer.apple.com/support/upcoming-requirements/) before building.
+- The script compiles the Open Spoon icon and launch colour, includes the privacy manifest and sets the platform, SDK and build metadata. The marketing version comes from Cargo. The numeric build defaults to the project version code. For another upload of this version, choose an unused higher build and set `OPENMACRO_BUILD_NUMBER` before running the script.
+- The preflight reads the final app, including the Mach-O platform, SDK and minimum OS, plist, opaque 1024 px asset, [bundled databases](RELEASE.md#build-and-verify) and privacy declarations. It checks the simulator signature. A passing preflight leaves the device build **unsigned for distribution**.
+- The simulator and device builds share the same Dioxus output directory. Build them sequentially. Look under `target/ios` for separate copies.
 
-### 3. iPhone only, or iPad too
-- **If iPad is included:** App Store Connect needs iPad screenshots, and an iPad app must support every orientation unless it opts out of multitasking (`UIRequiresFullScreen`).
-- **Suggestion:** ship iPhone-only first. Set the device family to iPhone in the build once we've checked what `dx` writes.
+## Data and permissions
 
-### 4. App Review notes
-- **AI is optional and uses the user's own key.** Say so in the review notes, so the reviewer knows the app works fully without one. Give them a test key, or describe the demo data (**More > Replace with demo data**).
-- **Health information:** the app gives general nutrition information, not medical advice (Guideline 1.4.1). The About screen and README say so.
-- **Apps built on a web view:** Guideline 4.2 asks for app-like functionality. OpenMacro stores data, uses the camera and works offline, so it should be fine.
+- The app opens both read-only SQLite databases from the bundle. It removes a matching old hashed cache copy only after opening its replacement.
+- The diary stays in Application Support. OpenMacro asks iOS to skip the diary directory, AI secrets, pending photos and its own exports in automatic backups. Apple describes [the exclusion flag](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup) as guidance to the OS. Do not promise automatic recovery or guaranteed exclusion. Review the [health data rules](https://developer.apple.com/app-store/review/guidelines/#health-and-health-research) before shipping.
+- **More → Backup and export** saves unencrypted files in Files → On My iPhone → OpenMacro. Today's backup replaces the same date's file after the new file is written. Keep a secure copy elsewhere before deleting the app. **Review last backup** opens the latest dated local backup. **Restore from file** uses the system picker. Both require confirmation. CSVs are for spreadsheets.
+- Barcode recognition and initial lookup run locally. After a miss, **Check online** sends this product code to Open Food Facts, which receives the IP address. The camera image stays local. Optional photo logging and menu reading submit content and the user's key directly to an approved AI service. Check explicit consent, provider routing, retention and charges, including retries and OpenRouter forwarding. Include all destinations in the public policy. See [Apple's privacy rules](https://developer.apple.com/app-store/review/guidelines/#privacy).
+- Near me accepts manual suburbs and optionally requests Core Location when the user taps **Use my location**. Search runs on the device. The map requests tiles for the visible area from OpenFreeMap. Directions open the chosen destination in a maps app.
+- No HealthKit entitlement, background sync, account, ads, purchase flow, GitHub updater or real-time developer analytics on iPhone. The web demo and preview-only palettes are hidden.
 
-## After the first release
+### Review the privacy manifest
 
-- **Apple Health (HealthKit):**
-  - Read weight and body fat; write the food log, water and weight, as Health Connect does on Android.
-  - Needs the HealthKit entitlement, the `NSHealthShareUsageDescription` and `NSHealthUpdateUsageDescription` texts, and a Swift or objc2 bridge where `health.rs` has its Health Connect bridge.
-  - **iCloud rule:** Guideline 5.1.3 says apps may not store personal health information in iCloud. If App Review counts iCloud *backups* of the database, exclude it from backups and rely on the app's own backup file.
-- **The paid AI subscription:** must use Apple's in-app purchase (Guideline 3.1.1). See the plan in [the roadmap](ROADMAP.md).
-- **Native sharing:** a share sheet for exports, as well as the Files app.
-- **Keyboard bar:** the keyboard shows the web view's form bar (previous, next, done) above it, as in Safari. Hiding it needs a change in the web view.
+`ios/PrivacyInfo.xcprivacy` under `crates/openmacro-app` declares no tracking and records [required reasons](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype) for container file metadata (C617.1) and local storage checks before an export (E174.1). A low-space result stops the export with an explanation. Space information stays on the phone. Check linked APIs and third-party dependencies again when they change. Include the Xcode privacy report in the final review.
+
+The manifest does not settle the [App Privacy questionnaire](https://developer.apple.com/app-store/app-privacy-details/). Verify actual data retention and use by map, model and other providers before selecting any disclosure. Review the export-compliance answer in Dioxus.toml with the final signed app.
+
+## From enrollment to TestFlight
+
+1. Confirm the [Apple membership type and public seller name](https://developer.apple.com/programs/enroll/). A sole proprietor enrols individually and the legal personal name appears as seller. Organisation enrolment requires an eligible legal entity and [D‑U‑N‑S verification](https://developer.apple.com/help/account/membership/D-U-N-S/). Confirm app name, bundle identifier `dev.openmacro.app`, team, agreements and the App Store Connect record.
+2. Prepare the signing identity and provisioning profile in the publisher account. Keep signing material out of source control. Produce a signed distribution archive or IPA, validate it with Apple tools and follow [Apple's upload instructions](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/). Neither local script uploads anything.
+3. Run [TestFlight](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/) on a small and large iPhone. Check installation and upgrade, permissions accepted and denied, barcode and photo focus, offline food and suburb search, restoration from another device, VoiceOver, larger text, haptics, reduced motion, keyboard overlap, dark and light, low storage and cold restart.
+4. Verify data rights, support and privacy URLs, audience and age rating, health disclosures, [screenshots](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) and review instructions. Record whether any third-party service requires special access. Keep personal keys out of review notes. Provide a dedicated review path if needed.
+5. Keep [Supporter and hosted AI](SUPPORTER.md) out of the listing until products, fulfillment, refunds, restoration, consent and costs have been tested.
+
+## Simulator checks for this pass
+
+On an iPhone 17 Pro Max simulator with iOS 27.2, an upgrade kept the starting profile and weigh-in, opened both bundled databases and removed 82 MiB of old cache files. A backup and three CSVs were saved. The iOS exclusion flag was set on the diary folder, previous exports and new files. A separately named document stayed unchanged.
+
+The picker restored a copy from the root of **On My iPhone**. Opening the app subfolder through the same simulator picker sometimes returned “Content Unavailable”. The local shortcut worked after a clear and after a restart. Repeat both paths on a real iPhone before relying on them.

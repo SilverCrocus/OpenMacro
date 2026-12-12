@@ -2,6 +2,9 @@
 research/private/
 *.apk
 *.apks
+*.aab
+*.jks
+*.keystore
 *.xapk
 *.dex
 
@@ -10,6 +13,7 @@ research/private/
 .idea/
 .vscode/
 *.swp
+__pycache__/
 
 # Rust
 /target/

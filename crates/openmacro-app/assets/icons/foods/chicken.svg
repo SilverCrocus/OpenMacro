@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="chicken-brown" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffc578"/>
+<stop offset="33%" stop-color="#e88c42"/>
+<stop offset="70%" stop-color="#ab4519"/>
+<stop offset="100%" stop-color="#782323"/>
+</radialGradient>
+<radialGradient id="chicken-bun" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffe29e"/>
+<stop offset="33%" stop-color="#ffbc50"/>
+<stop offset="70%" stop-color="#ef8831"/>
+<stop offset="100%" stop-color="#af4716"/>
+</radialGradient>
+</defs>
+<g transform="rotate(-37 32 32)">
+<path d="M1 34Q0 16 20 12C33 8 47 14 51 23C61 32 69 43 56 50Q50 53 37 51C13 57 4 51 1 34Z" fill="url(#chicken-brown)"/>
+<path d="M1 32Q1 17 20 12C33 8 47 14 51 23C61 32 68 40 55 45Q48 49 39 45C10 52 3 44 1 32Z" fill="url(#chicken-bun)"/>
+<path d="M9 24Q17 25 20 38Q24 39 22 32Q19 22 9 24Z" fill="url(#chicken-brown)"/>
+<path d="M20 18Q28 25 31 38Q35 39 33 32Q30 22 20 18Z" fill="url(#chicken-brown)"/>
+<path d="M31 17Q39 25 42 38Q46 39 44 32Q41 22 31 17Z" fill="url(#chicken-brown)"/>
+<path d="M42 22Q50 25 53 38Q57 39 55 32Q52 22 42 22Z" fill="url(#chicken-brown)"/>
+<path d="M9 20Q15 15 25 15" fill="none" stroke="#ffecb6" stroke-width="3.1" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+</svg>

@@ -1,85 +1,44 @@
 # OpenMacro architecture
 
-OpenMacro is written in Rust. All domain logic is pure and UI-agnostic, so it can be tested in isolation and reused by any front end.
+OpenMacro uses Rust and Dioxus for Android, iPhone and the web preview. Native builds keep a private SQLite diary and read separate food and restaurant catalogues. The browser demo stores example data in memory and resets on refresh.
 
-## Workspace layout
+## Workspace
 
-```text
-crates/
-  openmacro-core/    pure domain logic: nutrients, foods, trend, expenditure, targets   [exists]
-  openmacro-coach/   goals, programs, weekly check-in orchestration                     [planned]
-  openmacro-store/   SQLite persistence for user data, migrations                       [exists]
-  openmacro-foods/   food database: importers and FTS5 search                           [exists]
-  openmacro-app/     cross-platform UI with Dioxus (web + Android)                      [preview]
-```
+| Crate | Responsibilities |
+| --- | --- |
+| [openmacro-core](../crates/openmacro-core/src) | Pure calculations for foods, nutrients, portions, recipes, trend weight, expenditure, goals, programs, check-ins and meal suggestions |
+| [openmacro-store](../crates/openmacro-store/src/lib.rs) | User database, migrations and portable snapshots |
+| [openmacro-foods](../crates/openmacro-foods/src) | Food and place importers, SQLite search, barcodes and menu links |
+| [openmacro-ai](../crates/openmacro-ai/src) | Provider request and response formats, evaluation and matching tools |
+| [openmacro-app](../crates/openmacro-app/src) | Navigation, UI, diary state, persistence, network decisions and device bridges |
 
-Dependencies only point downward:
+The app uses all four libraries on mobile. The web build omits the two native SQLite crates. Coaching calculations live in [core](../crates/openmacro-core/src/checkin.rs). [App state](../crates/openmacro-app/src/state.rs) binds them to the active profile, day and diary.
 
-```text
-app → coach → core
-app → store → core
-app → foods → core
-```
+## Following a meal through the app
 
-`core` has no I/O and no platform code.
+1. [Routes](../crates/openmacro-app/src/routes.rs) share a shell. **+** opens a logging sheet. Its selected date comes from the log or today. A non-empty plate keeps its original date and hour when reopened.
+2. [Food search](../crates/openmacro-app/src/food_search.rs) combines favourites, custom foods, recipes, local database matches and chain menus. SQLite FTS5 matches word prefixes. [Portion recall](../crates/openmacro-app/src/portions.rs) and [meal history](../crates/openmacro-app/src/repeat_meals.rs) read prior entries relative to the selected logging time.
+3. [Near me](../crates/openmacro-app/src/nearby_meals.rs) narrows the local results and ranks one serving per branch. Its list, map and comparison share the selected serving. The [balance calculation](ALGORITHMS.md#nearby-meals) includes the plate before rounding for display.
+4. The user can log a single serving or build a plate. An entry saves the amount and nutrients consumed. Editing the source food later leaves the logged nutrients intact. Undo checks the entries from the original action before removing the group.
+5. The [dashboard](../crates/openmacro-app/src/components/dashboard.rs) reads updated totals. The [weekly review](../crates/openmacro-app/src/components/insight/weekly.rs) compares completed weekdays. Expenditure and trend calculations follow [their own day rules](ALGORITHMS.md).
 
-## Storage (`openmacro-store`)
+## Storage and recovery
 
-- **Database:** SQLite through `rusqlite` with the bundled build, with versioned migrations.
-- **Local-first:** the app works fully offline, and the local database is the source of truth.
-- **Sync-ready rows:** every user-data row carries `id` (UUID v7), `updated_at` and `deleted_at`. Deletions are soft (tombstones), which lets an optional sync server merge per row (last writer wins) later without a schema change.
-- **Main tables:**
-  - `food_log_entry`: date, time, food snapshot, amount, nutrients.
-  - `day`: status (normal, fasted or partial), plus a note.
-  - `weigh_in`, `body_measurement`, `progress_photo`.
-  - `custom_food`, `recipe`, `recipe_ingredient`, `favorite`.
-  - `goal`, `program`, `weekly_plan`, `check_in`.
-  - `nutrient_goal`: dated floor, target and ceiling per nutrient.
-  - `settings`.
-- **Snapshots:** a log entry stores a copy of the food's nutrients, so later edits to a custom food or database updates don't rewrite history.
+[Persistence](../crates/openmacro-app/src/persist.rs) opens the diary as `openmacro.db`. The schema version is SQLite’s `user_version`. Ordered migrations create `log_entry`, `weigh_in`, `day_status`, `setting`, `custom_food`, `favorite`, `check_in` and `measurement`. A recipe is stored on its custom food. Settings include the profile, program, display choices and coaching preferences.
 
-## Food database (`openmacro-foods`)
+The [backup format](../crates/openmacro-app/src/backup.rs) wraps a snapshot with a format identifier, schema version, app version and timestamp. A restore requires review and confirmation. AI credentials, queued photos and device connections stay outside portable backups. The receiving device keeps its connections and clears pending AI retries. [Exports](../crates/openmacro-app/src/export.rs) provide three CSVs for analysis. The JSON file is the restore format.
 
-| Source | License | Use |
-|---|---|---|
-| USDA FoodData Central: Foundation, SR Legacy, FNDDS | Public domain | Generic "common" foods |
-| USDA FoodData Central: Branded | Public domain | US packaged foods |
-| Open Food Facts | ODbL (attribution; derived DB stays open) | Worldwide packaged foods and barcodes |
+The [two catalogues](FOOD_DATA.md) are replaceable build inputs. Android extracts versioned copies to private storage. iPhone opens the read-only databases in the bundle. Builds without the catalogues fall back to samples.
 
-How it works:
-- Importers turn the bulk dumps into a compact SQLite file that ships with the app or downloads on first run.
-- **Search:** SQLite FTS5, with a trigram tokenizer for typo tolerance.
-- **Ranking:**
-  1. text relevance;
-  2. a boost for foods in the user's history, weighted by recency and frequency;
-  3. a boost for the user's custom foods and recipes.
-- **Barcodes:** lookup in the local index first, then fall back to the Open Food Facts API when online.
+## Device and network boundaries
 
-## UI (`openmacro-app`)
+| Feature | Implementation |
+| --- | --- |
+| Barcode | Local `rxing` decoding and manual entry. After a miss, **Check online** submits the code to Open Food Facts. |
+| Nearby | Optional device location or manual suburb and postcode. Places are searched locally. OpenFreeMap provides map tiles for the visible area. Directions open an external maps app. |
+| AI | [Destination-specific consent](../crates/openmacro-app/src/ai/connection.rs), a user-selected provider and optional second opinions. The app uses the [model’s nutrient estimates](../crates/openmacro-app/src/ai.rs). The experimental database matcher is evaluated separately. Android uses a Kotlin HTTP bridge. iOS and web use fetch. |
+| Android | [MainActivity](../crates/openmacro-app/android/MainActivity.kt) and [JNI](../crates/openmacro-app/src/android.rs) handle startup, Health Connect, file operations and feedback. The [mobile dependency patch](../vendor/README.md) covers older devices. |
+| iPhone | UIKit scene, Core Location, native feedback and [local file handling](../crates/openmacro-app/src/ios_storage.rs). No HealthKit integration. |
+| Updates | The [GitHub updater](../crates/openmacro-app/src/updater.rs) looks up the latest stable release and selects the APK by architecture. The Play build excludes it. |
 
-**Chosen: [Dioxus](https://dioxuslabs.com) 0.7.** It is a single Rust codebase for Android, iOS, desktop and web, with React-like components and hot reload.
-
-| Option | Pros | Cons |
-|---|---|---|
-| **Dioxus** (recommended) | All Rust; one codebase for every platform; good DX | Mobile support is younger than the alternatives |
-| Tauri 2 + web front end | Mature mobile support, rich plugin ecosystem | UI written in TS/HTML; two languages |
-| Slint | Native-feeling, small binary | Smaller component ecosystem for charts and lists |
-| Rust core + native Kotlin/Swift UI via UniFFI | Best platform fidelity | Two UIs to maintain |
-
-Platform features that need native code go behind small plugin interfaces:
-
-| Feature | Approach |
-|---|---|
-| Health Connect / Apple Health | Kotlin/Swift shims called over JNI or FFI. Android: `HealthBridge` in `crates/openmacro-app/android/MainActivity.kt`, called from `src/health.rs` |
-| Barcode scanning | Camera frames decoded with `rxing` (a pure-Rust ZXing port), or ML Kit through a Kotlin shim on Android |
-| Home-screen widgets | Native widget code reading a small shared summary file |
-
-## AI logging (optional)
-
-AI logging sits behind an `AiFoodRecognizer` trait. Its input is a photo and/or text; its output is candidate items as `{name, quantity, unit}`. Each candidate is then **matched against the local food database**, so the nutrient values come from real data rather than the model. The user brings their own model endpoint or API key, and nothing is sent anywhere unless they turn the feature on.
-
-## Testing
-
-- `openmacro-core`: unit tests for every algorithm, including simulated-person tests that check the expenditure estimator recovers a known true value.
-- `openmacro-store`: migration tests against a temporary database.
-- CI: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`.
+For permission and retention details see [Security](../SECURITY.md). For the test commands, release channels and platform requirements see [Development](DEVELOPMENT.md).

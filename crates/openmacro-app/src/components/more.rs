@@ -1,6 +1,8 @@
 //! Profile, display, food database, connections, data and about: a short
 //! grouped list, each row opening its own page.
 
+mod colours;
+
 use dioxus::prelude::*;
 use openmacro_core::bmr::{self, ActivityLevel, BmrEquation, Sex};
 
@@ -38,68 +40,75 @@ pub fn More() -> Element {
     let ai = if crate::ai::ready() { "On" } else { "Off" };
 
     rsx! {
-        header { class: "page-header",
-            h1 { "More" }
-        }
-        Link { to: page("profile"), class: "card profile-card",
-            span { class: "profile-avatar", Icon { name: "user" } }
-            span { class: "profile-text",
-                span { class: "profile-name", "Your profile" }
-                span { class: "muted small", "{summary}" }
-                span { class: "muted small", "{estimate}" }
+        div { class: "more-view",
+            header { class: "page-header",
+                h1 { "More" }
             }
-            span { class: "list-chevron", Icon { name: "right" } }
-        }
-        h3 { class: "list-heading", "App" }
-        div { class: "list-group",
-            ListRow {
-                to: page("display"),
-                icon: "palette",
-                tone: "accent",
-                label: "Display",
-                value: display,
+            Link { to: page("profile"), class: "card profile-card",
+                span { class: "profile-avatar", Icon { name: "brand" } }
+                span { class: "profile-text",
+                    span { class: "profile-name", "Your profile" }
+                    span { class: "muted small", "{summary}" }
+                    span { class: "muted small", "{estimate}" }
+                }
+                span { class: "list-chevron", Icon { name: "right" } }
             }
-            ListRow {
-                to: page("foods"),
-                icon: "database",
-                tone: "success",
-                label: "Food database",
-                value: region,
-            }
-            ListRow {
-                to: page("ai"),
-                icon: "sparkles",
-                tone: "trend",
-                label: "AI logging",
-                value: ai,
-            }
-        }
-        // Apple Health isn't connected yet, so iOS has no Connections.
-        if cfg!(not(any(target_arch = "wasm32", target_os = "ios"))) {
-            h3 { class: "list-heading", "Connections" }
+            h3 { class: "list-heading", "App" }
             div { class: "list-group",
                 ListRow {
-                    to: page("health"),
-                    icon: "heart",
-                    tone: "protein",
-                    label: "Health Connect",
-                    value: health_value(),
+                    to: page("display"),
+                    icon: "display",
+                    tone: "accent",
+                    label: "Display",
+                    value: display,
+                }
+                ListRow {
+                    to: page("foods"),
+                    icon: "database",
+                    tone: "success",
+                    label: "Food database",
+                    value: region,
+                }
+                ListRow {
+                    to: page("ai"),
+                    icon: "ai",
+                    tone: "trend",
+                    label: "AI logging",
+                    value: ai,
                 }
             }
-        }
-        h3 { class: "list-heading", "Your data" }
-        div { class: "list-group",
-            ListRow {
-                to: page("data"),
-                icon: "cloud",
-                tone: "water",
-                label: "Backup and export",
+            // Apple Health isn't connected yet, so iOS has no Connections.
+            if cfg!(not(any(target_arch = "wasm32", target_os = "ios"))) {
+                h3 { class: "list-heading", "Connections" }
+                div { class: "list-group",
+                    ListRow {
+                        to: page("health"),
+                        icon: "heart",
+                        tone: "protein",
+                        label: "Health Connect",
+                        value: health_value(),
+                    }
+                }
             }
-            ListRow {
-                to: page("about"),
-                icon: "info",
-                label: "About",
-                value: crate::updater::CURRENT_VERSION,
+            h3 { class: "list-heading", "Your data" }
+            div { class: "list-group",
+                ListRow {
+                    to: page("data"),
+                    icon: "backup",
+                    tone: "water",
+                    label: "Backup and export",
+                }
+                ListRow {
+                    to: page("privacy"),
+                    icon: "privacy",
+                    label: "Privacy",
+                }
+                ListRow {
+                    to: page("about"),
+                    icon: "about",
+                    label: "About",
+                    value: crate::VERSION,
+                }
             }
         }
     }
@@ -126,15 +135,22 @@ pub fn MoreSection(section: String) -> Element {
     let title = match section.as_str() {
         "profile" => "Profile",
         "display" => "Display",
+        "colours" if colours::PREVIEW => "App colours",
         "foods" => "Food database",
         "ai" => "AI logging",
         "health" => "Health Connect",
         "data" => "Your data",
+        "privacy" => "Privacy",
         "about" => "About",
         _ => "More",
     };
+    let back = if section == "colours" && colours::PREVIEW {
+        page("display")
+    } else {
+        Route::More {}
+    };
     rsx! {
-        SubPageHeader { title, back: Route::More {} }
+        SubPageHeader { title, back }
         div { class: "subpage",
             match section.as_str() {
                 "profile" => rsx! {
@@ -143,6 +159,7 @@ pub fn MoreSection(section: String) -> Element {
                 "display" => rsx! {
                     DisplaySettings {}
                 },
+                "colours" if colours::PREVIEW => rsx! { colours::Preview {} },
                 "foods" => rsx! {
                     FoodDatabase {}
                 },
@@ -155,6 +172,7 @@ pub fn MoreSection(section: String) -> Element {
                 "data" => rsx! {
                     DataSettings {}
                 },
+                "privacy" => rsx! { Privacy {} },
                 "about" => rsx! {
                     AboutApp {}
                 },
@@ -337,41 +355,129 @@ fn DataSettings() -> Element {
     let saved_at = state.persist.read().location();
 
     rsx! {
-        section { class: "card",
-            h2 { "Data" }
-            p { class: "muted small",
-                match &saved_at {
-                    // An iPhone app's folder is a long, meaningless path.
-                    Some(_) if cfg!(target_os = "ios") => rsx! { "Saved on this iPhone." },
-                    Some(path) => rsx! { "Saved on this device: {path}" },
-                    None => rsx! { "Not saved: this preview keeps data in memory until you close it." },
+        article { class: "data-page",
+            section { class: "card data-card",
+                div { class: "data-header",
+                    Icon { name: "backup" }
+                    div {
+                        h2 { "Your diary" }
+                        p {
+                            match &saved_at {
+                                Some(_) if cfg!(target_os = "ios") => rsx! { "Saved on this iPhone" },
+                                Some(_) if cfg!(target_os = "android") => rsx! { "Saved on this device" },
+                                Some(path) => rsx! { "{path}" },
+                                None if cfg!(target_arch = "wasm32") => rsx! { "Browser preview · clears on refresh" },
+                                None => rsx! { "Storage unavailable. Changes won’t be saved." },
+                            }
+                        }
+                    }
                 }
+                BackupData {}
             }
-            div { class: "button-row",
-                // Web preview only, as on the dashboard.
+            section { class:"data-options", ExportData {} }
+            section { class:"data-options",
+                h3 { "Manage history" }
                 if cfg!(target_arch = "wasm32") {
                     button { onclick: move |_| state.replace_data(crate::seed::demo(today())), "Replace with demo data" }
                 }
                 if confirm_clear() {
-                    button {
-                        class: "danger",
-                        onclick: move |_| {
-                            state.replace_data(Data::empty((state.profile)()));
-                            confirm_clear.set(false);
-                        },
-                        "Really clear everything"
+                    p { "This deletes your food log, weigh-ins, measurements and check-ins. Your foods, recipes, favorites and settings stay. Save a backup first if you might want them back." }
+                    div { class: "button-row",
+                        button { onclick:move |_| confirm_clear.set(false), "Cancel" }
+                        button {
+                            class: "danger",
+                            onclick: move |_| {
+                                state.replace_data(Data::empty((state.profile)()));
+                                confirm_clear.set(false);
+                            },
+                            "Delete history"
+                        }
                     }
                 } else {
-                    button { onclick: move |_| confirm_clear.set(true), "Clear all data" }
+                    button { class:"clear-history", onclick: move |_| confirm_clear.set(true), "Clear history" }
                 }
             }
-            if confirm_clear() {
-                p { class: "muted small",
-                    "This deletes your food log, weigh-ins, measurements and check-ins. Your own foods, recipes, favorites and settings stay. Save a backup first if you might want them back."
+        }
+    }
+}
+
+/// Available even on a phone without internet access.
+#[component]
+fn Privacy() -> Element {
+    let ai_on = crate::ai::ready();
+    rsx! {
+        article { class: "privacy-page",
+            div { class:"privacy-intro",
+                Icon { name:"privacy" }
+                div {
+                    h2 { "Your diary lives here" }
+                    p { "OpenMacro has no accounts, ads or tracking. You choose when to connect another service." }
                 }
             }
-            BackupData {}
-            ExportData {}
+            section {
+                h3 { "On this device" }
+                p { "Your profile, goals, meals, measurements and check-ins stay on this device. OpenMacro uses them to calculate your targets and trends." }
+                if cfg!(target_arch = "wasm32") {
+                    p { "This browser preview keeps data in memory. Refreshing the page clears it." }
+                }
+            }
+            section {
+                h3 { "Barcodes" }
+                p { "OpenMacro reads the barcode and searches your foods on this device. If there’s no match, you can create a food or choose Check online. Open Food Facts receives the barcode number and your IP address. The camera image stays on your device." }
+            }
+            section {
+                h3 { "AI logging" }
+                p { "If you allow AI, the service you choose receives your submitted meal and menu photos, descriptions, corrections and any API key needed for authentication. Its own privacy and billing terms apply." }
+                p { "A second opinion can retry a photo for up to a day. Pending requests are kept outside backups. Turning AI off clears the queue. You can also remove the key." }
+                Link { to:page("ai"), class:"privacy-action",
+                    span { "Manage AI logging" }
+                    if ai_on { "On" } else { "Off" }
+                    Icon { name:"right" }
+                }
+            }
+            section {
+                h3 { "Location and maps" }
+                p { "Search a suburb or allow location access. OpenMacro finds places on your device. Opening a map requests images for the visible area from OpenFreeMap, which receives your IP address. Directions open your maps app with the destination." }
+            }
+            if cfg!(target_os = "android") {
+                section {
+                    h3 { "Health Connect" }
+                    p { "If connected, OpenMacro reads weight and body fat and writes meals, water, weight and body fat. Disconnect to stop syncing. Manage permissions and delete shared records in Health Connect." }
+                    Link { to:page("health"), class:"privacy-action",
+                        span { "Manage Health Connect" }
+                        Icon { name:"right" }
+                    }
+                }
+                if !cfg!(feature = "play-store") {
+                    section {
+                        h3 { "App updates" }
+                        p { "This version checks GitHub for releases when you open it. GitHub receives the network request and your IP address." }
+                    }
+                }
+            }
+            section {
+                h3 { "Backups and deletion" }
+                if cfg!(target_os = "ios") {
+                    p { "OpenMacro asks iOS to skip your diary and exports in automatic backups. Keep your own secure copy before changing phones or deleting the app." }
+                }
+                if cfg!(target_os = "android") {
+                    p { "OpenMacro opts out of Android cloud backup. Save a private copy of your diary before changing phones or deleting the app." }
+                }
+                p { "Clear history removes your logs, measurements and check-ins. Your profile, foods and settings stay. To remove all local data, delete the app and its data. Delete any exported files separately. Contact a connected service directly to remove copies it holds." }
+                Link { to:page("data"), class:"privacy-action",
+                    span { "Backup and export" }
+                    Icon { name:"right" }
+                }
+            }
+            section {
+                h3 { "About these estimates" }
+                p { "OpenMacro is a nutrition tracker for adults. It is not a medical device. Estimates may be inaccurate. Consult a qualified health professional for medical advice." }
+                a { href: "https://github.com/SilverCrocus/OpenMacro/issues", target:"_blank", class:"privacy-action",
+                    span { "OpenMacro support" }
+                    Icon { name:"right" }
+                }
+                p { "GitHub issues are public. Leave out health information, backups and keys." }
+            }
         }
     }
 }
@@ -379,13 +485,19 @@ fn DataSettings() -> Element {
 /// Updates, what the app is, and its source.
 #[component]
 fn AboutApp() -> Element {
+    #[cfg(not(feature = "play-store"))]
+    let updates = rsx! { super::update::UpdateCheck {} };
+    #[cfg(feature = "play-store")]
+    let updates = rsx! {};
     rsx! {
         section { class: "card",
             h2 { "About" }
-            super::update::UpdateCheck {}
+            p { "OpenMacro {crate::VERSION}" }
+            {updates}
             p { class: "muted small",
-                "An independent nutrition tracker, built in the open. Not affiliated with any commercial app."
+                "An independent nutrition tracker with public source code. Estimates are for general information. Consult a qualified professional for medical advice."
             }
+            Link { to:page("privacy"), class:"privacy-action", span { "Privacy" } Icon { name:"right" } }
             a { href: "https://github.com/SilverCrocus/OpenMacro", target: "_blank", "github.com/SilverCrocus/OpenMacro" }
         }
     }
@@ -399,13 +511,22 @@ fn AboutApp() -> Element {
 const PICK_BACKUP_JS: &str = "
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json,application/json';
+    if (!allowGeneric) input.accept = '.json,application/json';
     input.style.display = 'none';
     document.body.appendChild(input);
     const text = await new Promise((resolve) => {
         input.addEventListener('change', async () => {
             const file = input.files[0];
-            resolve(file ? await file.text() : null);
+            if (!file) return resolve(null);
+            try {
+                // Legacy Downloads may name a second backup diary.json (1).
+                // Avoid reading a large binary selection into the WebView.
+                // The full format and version are checked in BackupFile::parse.
+                if (allowGeneric && !(await file.slice(0, 1024).text()).trimStart().startsWith('{')) {
+                    return resolve(false);
+                }
+                resolve(await file.text());
+            } catch { resolve(false) }
         }, { once: true });
         input.addEventListener('cancel', () => resolve(null), { once: true });
         input.click();
@@ -417,7 +538,7 @@ const PICK_BACKUP_JS: &str = "
 /// Saving everything to one backup file, and restoring from one.
 #[cfg(not(target_arch = "wasm32"))]
 #[component]
-fn BackupData() -> Element {
+pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
     use crate::backup::BackupFile;
 
     let mut state = use_context::<AppState>();
@@ -425,63 +546,118 @@ fn BackupData() -> Element {
     let mut outcome = use_signal(|| None::<Result<String, String>>);
     let mut pending = use_signal(|| None::<BackupFile>);
     let pending_summary = pending.read().as_ref().map(BackupFile::summary);
-    let cloud = if cfg!(target_os = "ios") {
-        "iCloud Drive"
-    } else {
-        "Google Drive"
+    let choose_location = export::uses_document_picker();
+
+    #[cfg(target_os = "ios")]
+    let mut recent = use_signal(crate::ios_storage::latest_backup);
+    #[cfg(target_os = "ios")]
+    let local = rsx! {
+        if let Some(date) = recent() {
+            if !restore_only && pending_summary.is_none() {
+                button { class:"recent-backup",
+                    disabled:busy(),
+                    onclick:move |_| {
+                        outcome.set(None);
+                        match crate::ios_storage::read_backup(date) {
+                            Ok(backup) => pending.set(Some(backup)),
+                            Err(message) => {
+                                outcome.set(Some(Err(message)));
+                                recent.set(crate::ios_storage::latest_backup());
+                            }
+                        }
+                    },
+                    span { "Review last backup" }
+                    {date.format("%-d %b %Y").to_string()}
+                    Icon { name:"right" }
+                }
+            }
+        }
     };
+    #[cfg(not(target_os = "ios"))]
+    let local = rsx! {};
 
     rsx! {
-        h3 { class: "section-title", "Backup" }
-        p { class: "muted small",
-            "Save everything to one file: food log, weigh-ins, check-ins, your foods and recipes, favorites and settings. Keep it somewhere safe, such as {cloud}, to restore on a new phone."
+        if !restore_only {
+            p { class: "muted small",
+                "Back up your history, foods, recipes and settings in one file. Keep a secure copy on another device before reinstalling or switching phones."
+            }
+            p { class: "muted small",
+                if cfg!(target_os = "ios") {
+                    "OpenMacro asks iOS to skip automatic backups. Your AI connection stays on this iPhone."
+                } else if choose_location {
+                    "Choose a private location for your .json file. AI and Health Connect settings stay on this device."
+                } else {
+                    "Backups contain private health data. AI and Health Connect settings stay on this device."
+                }
+            }
         }
         div { class: "button-row",
-            button {
-                disabled: busy(),
-                onclick: move |_| {
-                    busy.set(true);
-                    outcome.set(None);
-                    let snapshot = state.persist.read().snapshot();
-                    spawn(async move {
-                        let result = match snapshot {
-                            Some(data) => {
-                                let file = BackupFile::new(data, chrono::Utc::now());
-                                export::save(vec![export::ExportFile {
-                                    name: file.file_name(),
-                                    mime: "application/json",
-                                    contents: file.to_json(),
-                                }])
-                                .await
+            if !restore_only {
+                button {
+                    class:"primary",
+                    disabled: busy() || pending_summary.is_some(),
+                    onclick: move |_| {
+                        busy.set(true);
+                        outcome.set(None);
+                        let snapshot = state.persist.read().snapshot();
+                        spawn(async move {
+                            let result = match snapshot {
+                                Some(data) => {
+                                    let file = BackupFile::new(data, chrono::Utc::now());
+                                    export::save(vec![export::ExportFile {
+                                        name: file.file_name(),
+                                        mime: "application/json",
+                                        contents: file.to_json(),
+                                    }])
+                                    .await
+                                }
+                                None => Err("Couldn't read your data.".into()),
+                            };
+                            #[cfg(target_os = "ios")]
+                            if result.is_ok() {
+                                recent.set(crate::ios_storage::latest_backup());
                             }
-                            None => Err("Couldn't read your data.".into()),
-                        };
-                        outcome.set(Some(result));
-                        busy.set(false);
-                    });
-                },
-                "Save backup"
+                            outcome.set(Some(result));
+                            busy.set(false);
+                        });
+                    },
+                    "Save backup"
+                }
             }
             button {
+                disabled: busy() || pending_summary.is_some(),
                 onclick: move |_| {
                     outcome.set(None);
                     spawn(async move {
-                        let text = document::eval(PICK_BACKUP_JS).await;
-                        if let Ok(serde_json::Value::String(text)) = text {
-                            match BackupFile::parse(&text) {
+                        let script = format!("const allowGeneric = {choose_location};{PICK_BACKUP_JS}");
+                        match document::eval(&script).await {
+                            Ok(serde_json::Value::String(text)) => match BackupFile::parse(&text) {
                                 Ok(backup) => pending.set(Some(backup)),
                                 Err(message) => outcome.set(Some(Err(message))),
-                            }
+                            },
+                            Ok(serde_json::Value::Null) => (),
+                            _ => outcome.set(Some(Err("Couldn’t open that file. Choose an OpenMacro .json backup.".into()))),
                         }
                     });
                 },
-                "Restore from file"
+                if restore_only { "Restore a backup" } else { "Restore from file" }
             }
         }
-        if let Some(summary) = pending_summary {
-            div { class: "restore-confirm",
-                p { "{summary}" }
-                p { class: "error", "Restoring replaces everything on this device with the backup. This can't be undone." }
+        {local}
+        if let Some(ref summary) = pending_summary {
+            div { class: "restore-confirm", role: "group", tabindex: "-1",
+                aria_label: "Review backup", aria_describedby: "backup-summary backup-warning",
+                onmounted: move |_| {
+                    // The picker can return below the fold. Focus the warning,
+                    // never the destructive action, and reveal both choices.
+                    document::eval(
+                        "const review = document.querySelector('.restore-confirm');
+                         review?.focus({preventScroll:true});
+                         review?.scrollIntoView({block:'nearest', behavior:'instant'});",
+                    );
+                },
+                p { id: "backup-summary", "{summary}" }
+                p { id: "backup-warning", class: "error", "This replaces your current history, foods and preferences. You can’t undo it." }
                 div { class: "button-row",
                     button { onclick: move |_| pending.set(None), "Cancel" }
                     button {
@@ -491,22 +667,40 @@ fn BackupData() -> Element {
                             let result = state.persist.write().restore(&backup.data);
                             if result.is_ok() {
                                 state.reload();
+                                if restore_only { super::toast::show("Backup restored.".into(),None); }
                             }
                             outcome.set(Some(result.map(|_| "Backup restored.".to_string())));
                         },
-                        "Replace everything"
+                        "Replace my data"
                     }
                 }
             }
         }
-        match outcome() {
-            Some(Ok(message)) => rsx! {
-                p { class: "muted small", "{message}" }
+        if let Some(result) = outcome() {
+            FileOutcome { id: "backup-result", result }
+        }
+    }
+}
+
+/// Keep the result above the floating navigation, even after a picker
+/// closes on a small screen. Leave focus on the action that was pressed.
+#[component]
+fn FileOutcome(id: &'static str, result: Result<String, String>) -> Element {
+    let (style, message) = match result {
+        Ok(message) => ("muted small", message),
+        Err(message) => ("error", message),
+    };
+    rsx! {
+        p {
+            class: "file-outcome {style}",
+            role: "status",
+            id,
+            onmounted: move |_| {
+                document::eval(&format!(
+                    "document.getElementById('{id}')?.scrollIntoView({{block:'nearest', behavior:'instant'}});"
+                ));
             },
-            Some(Err(message)) => rsx! {
-                p { class: "error", "{message}" }
-            },
-            None => rsx! {},
+            "{message}"
         }
     }
 }
@@ -522,8 +716,7 @@ fn HealthConnect() -> Element {
 #[component]
 fn BackupData() -> Element {
     rsx! {
-        h3 { class: "section-title", "Backup" }
-        p { class: "muted small", "Backups are available in the Android app." }
+        p { class: "muted small", "Save and restore backups in the iOS and Android apps." }
     }
 }
 
@@ -537,9 +730,13 @@ fn ExportData() -> Element {
     let empty = state.is_empty();
 
     rsx! {
-        h3 { class: "section-title", "Export" }
+        h3 { "Export for spreadsheets" }
         p { class: "muted small",
-            "Your food log, weigh-ins and a daily summary (intake, weight trend, expenditure and targets) as CSV files, for spreadsheets or other apps."
+            if export::uses_document_picker() {
+                "Save one ZIP with three CSV files for your food log, weigh-ins and daily summary."
+            } else {
+                "Get three CSV files with your food log, weigh-ins and daily totals, trends and targets."
+            }
         }
         button {
             disabled: busy() || empty,
@@ -554,14 +751,29 @@ fn ExportData() -> Element {
             },
             if busy() { "Exporting…" } else { "Export CSV files" }
         }
-        match outcome() {
-            Some(Ok(message)) => rsx! {
-                p { class: "muted small", "{message}" }
-            },
-            Some(Err(message)) => rsx! {
-                p { class: "error", "{message}" }
-            },
-            None => rsx! {},
+        if let Some(result) = outcome() {
+            FileOutcome { id: "export-result", result }
+        }
+    }
+}
+
+#[component]
+fn Appearance() -> Element {
+    let current = PREFS.read().theme;
+    rsx! {
+        div { class: "choice",
+            span { class: "choice-label", "Appearance" }
+            div { class: "segmented", role: "group", aria_label: "Appearance",
+                for theme in Theme::ALL {
+                    button {
+                        key: "{theme.label()}",
+                        class: if current == theme { "active" },
+                        aria_pressed: current == theme,
+                        onclick: move |_| PREFS.write().theme = theme,
+                        "{theme.label()}"
+                    }
+                }
+            }
         }
     }
 }
@@ -573,18 +785,9 @@ fn DisplaySettings() -> Element {
     rsx! {
         section { class: "card",
             h2 { "Display" }
-            div { class: "choice",
-                span { class: "choice-label", "Theme" }
-                div { class: "segmented",
-                    for theme in Theme::ALL {
-                        button {
-                            key: "{theme.label()}",
-                            class: if prefs.theme == theme { "active" },
-                            onclick: move |_| PREFS.write().theme = theme,
-                            "{theme.label()}"
-                        }
-                    }
-                }
+            Appearance {}
+            if colours::PREVIEW {
+                colours::ColourLink {}
             }
             div { class: "choice",
                 span { class: "choice-label", "Energy" }
@@ -609,6 +812,25 @@ fn DisplaySettings() -> Element {
                             onclick: move |_| PREFS.write().weight = unit,
                             "{unit.symbol()}"
                         }
+                    }
+                }
+            }
+            div { class: "choice feedback-choice",
+                span { class: "choice-label", "Reduce motion" }
+                button { class: "preference-toggle", role: "switch", aria_label:"Reduce motion",
+                    aria_checked: "{prefs.reduce_motion}",
+                    onclick: move |_| PREFS.write().reduce_motion = !prefs.reduce_motion,
+                }
+            }
+            if cfg!(any(target_os = "android",target_os = "ios")) {
+                div { class: "choice feedback-choice",
+                    span { class: "choice-label", "Haptic feedback" }
+                    button { class: "preference-toggle", role: "switch", aria_label:"Haptic feedback",
+                        aria_checked: "{prefs.haptics}",
+                        onclick: move |_| {
+                            PREFS.write().haptics = !prefs.haptics;
+                            if !prefs.haptics { crate::feedback::Feedback::Selection.play(); }
+                        },
                     }
                 }
             }

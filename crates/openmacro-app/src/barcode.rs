@@ -25,6 +25,13 @@ pub fn decode_luma(luma: Vec<u8>, width: u32, height: u32) -> Option<String> {
     valid_checksum(&code).then_some(code)
 }
 
+/// Preserve leading zeroes and leave unexpected characters for validation.
+pub fn manual_code(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_whitespace() && *c != '-')
+        .collect()
+}
+
 /// GTIN (EAN-8/12/13/14) check digit.
 pub fn valid_checksum(code: &str) -> bool {
     let digits: Vec<u32> = code.chars().filter_map(|c| c.to_digit(10)).collect();
@@ -129,17 +136,31 @@ pub fn food_from_off(code: &str, json: &Value) -> Option<Food> {
     })
 }
 
-/// Looks a barcode up on Open Food Facts through the web view.
-pub async fn fetch_off(code: &str) -> Result<Option<Food>, String> {
-    if !code.chars().all(|c| c.is_ascii_digit()) {
+/// Only after the user chooses an online search for this product.
+pub async fn lookup_online(code: &str) -> Result<Option<Food>, String> {
+    if !valid_checksum(code) {
         return Ok(None);
     }
+    for variant in lookup_variants(code) {
+        if let Some(food) = fetch_off(&variant).await? {
+            return Ok(Some(food));
+        }
+    }
+    Ok(None)
+}
+
+async fn fetch_off(code: &str) -> Result<Option<Food>, String> {
     let script = format!(
-        r#"try {{
-            const r = await fetch("https://world.openfoodfacts.org/api/v2/product/{code}.json?fields=product_name,brands,nutriments,serving_quantity,countries_tags");
+        r#"const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {{
+            const r = await fetch("https://world.openfoodfacts.org/api/v2/product/{code}.json?fields=product_name,brands,nutriments,serving_quantity,countries_tags",
+                {{ signal: controller.signal, credentials: "omit", referrerPolicy: "no-referrer" }});
             return {{ status: r.status, body: r.ok ? await r.json() : null }};
         }} catch (e) {{
             return {{ status: 0, body: null }};
+        }} finally {{
+            clearTimeout(timeout);
         }}"#
     );
     let reply: Value = dioxus::prelude::document::eval(&script)
@@ -189,6 +210,16 @@ mod tests {
     #[test]
     fn blank_frames_decode_to_nothing() {
         assert_eq!(decode_luma(vec![200; 320 * 240], 320, 240), None);
+    }
+
+    #[test]
+    fn manual_codes_keep_leading_zeroes_and_reject_unexpected_characters() {
+        let upc = manual_code(" 0 41196-91075 9 ");
+        assert_eq!(upc, "041196910759");
+        assert!(valid_checksum(&upc));
+        assert!(valid_checksum(&manual_code("00 041196910759")));
+        assert!(!valid_checksum(&manual_code("0X41196910759")));
+        assert!(!valid_checksum(&manual_code("0;41196910759")));
     }
 
     #[test]

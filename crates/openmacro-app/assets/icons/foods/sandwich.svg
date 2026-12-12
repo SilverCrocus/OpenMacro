@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="sandwich-bun" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffe29e"/>
+<stop offset="33%" stop-color="#ffbc50"/>
+<stop offset="70%" stop-color="#ef8831"/>
+<stop offset="100%" stop-color="#af4716"/>
+</radialGradient>
+<radialGradient id="sandwich-red" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffb861"/>
+<stop offset="33%" stop-color="#ff674b"/>
+<stop offset="70%" stop-color="#ff3956"/>
+<stop offset="100%" stop-color="#ce1848"/>
+</radialGradient>
+<radialGradient id="sandwich-green" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#aff791"/>
+<stop offset="33%" stop-color="#4dd86e"/>
+<stop offset="70%" stop-color="#11ad59"/>
+<stop offset="100%" stop-color="#03875e"/>
+</radialGradient>
+<radialGradient id="sandwich-gold" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdca"/>
+<stop offset="33%" stop-color="#ffe871"/>
+<stop offset="70%" stop-color="#fdb937"/>
+<stop offset="100%" stop-color="#ee7326"/>
+</radialGradient>
+<radialGradient id="sandwich-wheat" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffffb9"/>
+<stop offset="33%" stop-color="#ffc969"/>
+<stop offset="70%" stop-color="#dc8b38"/>
+<stop offset="100%" stop-color="#b9622c"/>
+</radialGradient>
+<radialGradient id="sandwich-cream" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdf2"/>
+<stop offset="33%" stop-color="#fff3d6"/>
+<stop offset="70%" stop-color="#ffcf8f"/>
+<stop offset="100%" stop-color="#ffab63"/>
+</radialGradient>
+</defs>
+<path d="M3 31L33 28L60 37L59 50Q56 55 49 53L5 48Z" fill="url(#sandwich-bun)"/>
+<rect x="5" y="27" width="54" height="15" rx="5" fill="url(#sandwich-red)" transform="rotate(6 32 36)"/>
+<path d="M5 29Q1 42 13 40Q16 36 24 42Q31 47 37 42Q57 50 59 37L51 26Z" fill="url(#sandwich-green)"/>
+<path d="M9 20L39 13L57 40L21 37L11 41Z" fill="url(#sandwich-gold)"/>
+<path d="M4 23L31 6Q34 4 39 9L60 25L60 36Q59 40 54 39L9 34Q2 33 4 23Z" fill="url(#sandwich-wheat)"/>
+<path d="M4 23L31 6Q34 4 39 9L60 25Q59 29 54 29L9 27Q3 27 4 23Z" fill="url(#sandwich-cream)"/>
+<path d="M16 20L32 10" fill="none" stroke="#fff4cf" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<circle cx="27" cy="18" r="1.7" fill="#dfa95f"/>
+<circle cx="36" cy="17" r="1.7" fill="#dfa95f"/>
+<circle cx="43" cy="23" r="1.7" fill="#dfa95f"/>
+<circle cx="32" cy="24" r="1.7" fill="#dfa95f"/>
+</svg>

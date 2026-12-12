@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="pickle-burger-bun" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffe29e"/>
+<stop offset="33%" stop-color="#ffbc50"/>
+<stop offset="70%" stop-color="#ef8831"/>
+<stop offset="100%" stop-color="#af4716"/>
+</radialGradient>
+<linearGradient id="pickle-burger-cocoa" x1=".3" x2=".53" y1="0" y2="1">
+<stop offset="0%" stop-color="#d58858"/>
+<stop offset="33%" stop-color="#94401b"/>
+<stop offset="70%" stop-color="#622534"/>
+<stop offset="100%" stop-color="#38132d"/>
+</linearGradient>
+<radialGradient id="pickle-burger-gold" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdca"/>
+<stop offset="33%" stop-color="#ffe871"/>
+<stop offset="70%" stop-color="#fdb937"/>
+<stop offset="100%" stop-color="#ee7326"/>
+</radialGradient>
+<radialGradient id="pickle-burger-green" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#aff791"/>
+<stop offset="33%" stop-color="#4dd86e"/>
+<stop offset="70%" stop-color="#11ad59"/>
+<stop offset="100%" stop-color="#03875e"/>
+</radialGradient>
+<radialGradient id="pickle-burger-lime" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#edff94"/>
+<stop offset="33%" stop-color="#bbf05a"/>
+<stop offset="70%" stop-color="#77cb32"/>
+<stop offset="100%" stop-color="#179544"/>
+</radialGradient>
+</defs>
+<rect x="6" y="38" width="52" height="21" rx="10.4" fill="url(#pickle-burger-bun)"/>
+<rect x="5" y="32" width="54" height="15" rx="7" fill="url(#pickle-burger-cocoa)"/>
+<path d="M6 34L21 37L32 46L41 37L57 35L55 30H6Z" fill="url(#pickle-burger-gold)"/>
+<rect x="5" y="26" width="54" height="10" rx="5" fill="url(#pickle-burger-green)"/>
+<path d="M5 21H59Q64 33 57 32Q46 28 46 31Q42 37 33 31T19 31Q13 36 9 32Q0 33 5 21Z" fill="url(#pickle-burger-green)"/>
+<path d="M4 24C8 0 55-3 60 23Q61 30 32 29Q3 29 4 24Z" fill="url(#pickle-burger-bun)"/>
+<path d="M12 17Q16 11 23 10" fill="none" stroke="#fff6bf" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<ellipse cx="15" cy="21" rx="2.8" ry="1.4" fill="#fff5c0" transform="rotate(18 15 21)"/>
+<ellipse cx="23" cy="15" rx="2.8" ry="1.4" fill="#fff5c0" transform="rotate(-35 23 15)"/>
+<ellipse cx="32" cy="10" rx="2.8" ry="1.4" fill="#fff5c0" transform="rotate(21 32 10)"/>
+<ellipse cx="30" cy="22" rx="2.8" ry="1.4" fill="#fff5c0" transform="rotate(-9 30 22)"/>
+<ellipse cx="41" cy="16" rx="2.8" ry="1.4" fill="#fff5c0" transform="rotate(-32 41 16)"/>
+<ellipse cx="51" cy="22" rx="2.8" ry="1.4" fill="#fff5c0" transform="rotate(12 51 22)"/>
+<ellipse cx="16" cy="35" rx="11.4" ry="6.3" fill="url(#pickle-burger-lime)" stroke="#008545" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" transform="rotate(7 16 35)"/>
+<ellipse cx="16" cy="35" rx="5" ry="3" fill="#f5f9a4"/>
+<ellipse cx="35" cy="34" rx="11.4" ry="6.3" fill="url(#pickle-burger-lime)" stroke="#008545" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" transform="rotate(-18 35 34)"/>
+<ellipse cx="35" cy="34" rx="5" ry="3" fill="#f5f9a4"/>
+<ellipse cx="48" cy="32" rx="11.4" ry="6.3" fill="url(#pickle-burger-lime)" stroke="#008545" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" transform="rotate(22 48 32)"/>
+<ellipse cx="48" cy="32" rx="5" ry="3" fill="#f5f9a4"/>
+<path d="M12 51Q17 56 27 55" fill="none" stroke="#ffdb92" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</svg>

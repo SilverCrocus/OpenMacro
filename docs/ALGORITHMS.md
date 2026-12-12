@@ -255,12 +255,38 @@ Nutrients that none of the logged foods report show as *No data*, because food d
 
 ## 7. Eat out suggestions (`openmacro-core::eat_out`)
 
-A chain's menu suggests up to three orders that fit the rest of the day:
-- **The meal's budget:** what's left of today's calorie target, but at most 40 % of the target. Without the cap, a whole day left would make the biggest order look best.
-- **Meal-sized:** an order fits when it's within the budget and at least 15 % of the day's target (or half the budget, when less is left than that). Smaller is a snack, such as one taco or one piece of chicken.
-- **Mains only:** burgers, chicken, wraps and rolls, pizza, tacos and burritos, bowls and salads, and breakfast before 11 am. Sides, drinks, desserts and sauces aren't suggested.
-- **By the slice:** pizza is listed per slice, so it's ordered as the most slices that fit the budget, up to eight (a large pizza).
-- **Ranking:** protein per calorie, highest first; ties go to the bigger meal. Protein keeps a meal filling and the day's protein on track within the budget.
-- **Nothing fits:** the lightest mains are shown instead, one of each, and the text says nothing is meal-sized (or that today's target is reached).
+For both chain menus and Near me, remaining energy and protein equal the selected day's targets minus logged food and everything on the draft plate. Each preview subtracts the displayed portion from that balance and shows how much would be left or over.
+
+### Chain menus
+
+- The meal budget is the smaller of the remaining energy and 40% of the day's energy target. A meal must fit that budget and reach the smaller of 15% of the daily target and half the meal budget.
+- Mains include burgers, chicken, wraps and rolls, sandwiches, pizza, tacos and burritos, sushi, bowls and salads, and soups. Breakfast counts when the selected logging hour is before 11 am.
+- For pizza slices and individual sushi rolls or pieces, choose the largest whole count that fits, up to eight. Preview and logging use the same count.
+- The menu suggests up to three qualifying meals by protein per calorie, breaking ties by higher energy. If none fit, it shows the lightest mains at one serve each.
 - **Tips:** under each suggestion, the part that saves the most energy, if it saves at least 40 kcal: "Ask for no mayo to save 146 kcal". An estimate reads "about 70 kcal". See FOOD_DATA.md for where parts come from.
 - **Leaving off:** in an item's detail, each part can be toggled off. The item's serve loses that part's nutrients and its weight, and that's what's logged.
+
+### Nearby meals
+
+`openmacro-app/src/nearby_meals.rs` applies [search and filters](EAT_OUT_NEAR_ME.md#search-and-filters) before choosing one portion per branch. It uses the meal sizes above, falling back to the lightest eligible single serve. Explicit dish searches can include items outside the usual mains.
+
+The list, map and comparison add a serving to the unrounded diary and plate totals. The daily balance is the rounded target minus the rounded combined intake, with ties rounded to even. For kJ, convert both totals before rounding. Protein uses the same calculation in grams. A negative balance reads as an amount over target. Changing units leaves the raw inputs to the ranking unchanged.
+
+**Best fit** scores each fitting portion using energy `k` in kcal, protein `p` and remaining protein `r` in grams, and estimated walk `w` in rounded minutes.
+
+```text
+score = 0.65 × min(p, r) / max(1, r) + 0.35 × 4p / k
+        − 0.008 × max(0, p − r) − 0.006 × w
+```
+
+Higher scores rank first. Once the protein goal is met, the score is simply `−w`. Without a search query, the first fitting branch of each chain precedes repeat branches. Portions above the remaining daily energy come last, lightest first.
+
+**Shortest walk** keeps each branch's best fit and orders branches by distance. **Most protein** and **Fewest calories** select and rank qualifying portions by that nutrient. Distance breaks ties. The list keeps up to 60 results after sorting, reserving up to ten slots for places without a suggested meal.
+
+## Weekly review and chart readings
+
+The dashboard and review use a Monday to Sunday calendar week. Energy and macro averages use past days with positive energy logged and a normal day status. Today, future days, partial logs, marked fasts and missing days are excluded. These days can still appear in the grid. Each target comes from the check-in in effect that day, falling back to the current plan. The average target uses the same days as intake.
+
+To compare two weeks, take the difference for each weekday that qualifies in **both** weeks. Average those differences before rounding. If no weekdays match, show the number of complete days without suggesting a change. The separate weight figure compares the smoothed trend on the last day through today against the previous Sunday, only if both trends exist and the week includes a weigh-in.
+
+Daily readings preserve gaps. Weekly and monthly readings average the available values in each calendar period, clipped to the selected dates. A missing measurement stays missing. Energy balance counts an explicit fast as zero intake, while macro adherence excludes fasts. A goal projection follows the chosen rate to the goal or the chart horizon. It is separate from the observed weight trend.

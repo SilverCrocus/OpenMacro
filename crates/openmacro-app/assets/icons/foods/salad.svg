@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="salad-blue" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#b5f7ff"/>
+<stop offset="33%" stop-color="#6fc7ff"/>
+<stop offset="70%" stop-color="#4583fc"/>
+<stop offset="100%" stop-color="#3343c6"/>
+</radialGradient>
+<radialGradient id="salad-sky" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#dfffff"/>
+<stop offset="33%" stop-color="#9aecff"/>
+<stop offset="70%" stop-color="#44cbfa"/>
+<stop offset="100%" stop-color="#3586f3"/>
+</radialGradient>
+<radialGradient id="salad-green" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#aff791"/>
+<stop offset="33%" stop-color="#4dd86e"/>
+<stop offset="70%" stop-color="#11ad59"/>
+<stop offset="100%" stop-color="#03875e"/>
+</radialGradient>
+<radialGradient id="salad-lime" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#edff94"/>
+<stop offset="33%" stop-color="#bbf05a"/>
+<stop offset="70%" stop-color="#77cb32"/>
+<stop offset="100%" stop-color="#179544"/>
+</radialGradient>
+<radialGradient id="salad-mint" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ccffec"/>
+<stop offset="33%" stop-color="#63f6cb"/>
+<stop offset="70%" stop-color="#1dd29e"/>
+<stop offset="100%" stop-color="#02896e"/>
+</radialGradient>
+<radialGradient id="salad-red" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffb861"/>
+<stop offset="33%" stop-color="#ff674b"/>
+<stop offset="70%" stop-color="#ff3956"/>
+<stop offset="100%" stop-color="#ce1848"/>
+</radialGradient>
+</defs>
+<path d="M3 26Q5 53 24 56H40Q59 53 61 26Z" fill="url(#salad-blue)"/>
+<rect x="20" y="52" width="24" height="7" rx="3" fill="url(#salad-blue)"/>
+<ellipse cx="32" cy="26" rx="29" ry="13" fill="url(#salad-sky)"/>
+<path d="M9 34Q9 40 16 45" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<ellipse cx="32" cy="25" rx="26" ry="10.6" fill="url(#salad-green)"/>
+<g transform="translate(22 22) rotate(-47) scale(0.89)">
+<path d="M0 0Q-19-10 0-27Q19-10 0 0Z" fill="url(#salad-green)"/>
+<path d="M0-1V-16" fill="none" stroke="#227558" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<g transform="translate(38 25) rotate(35) scale(1)">
+<path d="M0 0Q-19-10 0-27Q19-10 0 0Z" fill="url(#salad-lime)"/>
+<path d="M0-1V-16" fill="none" stroke="#227558" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<g transform="translate(33 28) rotate(-14) scale(0.94)">
+<path d="M0 0Q-19-10 0-27Q19-10 0 0Z" fill="url(#salad-lime)"/>
+<path d="M0-1V-16" fill="none" stroke="#227558" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<g transform="translate(46 28) rotate(18) scale(0.84)">
+<path d="M0 0Q-19-10 0-27Q19-10 0 0Z" fill="url(#salad-green)"/>
+<path d="M0-1V-16" fill="none" stroke="#227558" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<g transform="translate(26 26) rotate(-41) scale(0.7)">
+<path d="M0 0Q-19-10 0-27Q19-10 0 0Z" fill="url(#salad-mint)"/>
+<path d="M0-1V-16" fill="none" stroke="#227558" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<circle cx="19" cy="24" r="7.1" fill="url(#salad-red)"/>
+<ellipse cx="16" cy="21" rx="3.2" ry="1.568" fill="#fff" opacity="0.84" transform="rotate(-36 16 21)"/>
+<circle cx="41" cy="17" r="7.1" fill="url(#salad-red)"/>
+<ellipse cx="38" cy="14" rx="3.2" ry="1.568" fill="#fff" opacity="0.84" transform="rotate(-36 38 14)"/>
+<circle cx="47" cy="25" r="7.1" fill="url(#salad-red)"/>
+<ellipse cx="44" cy="22" rx="3.2" ry="1.568" fill="#fff" opacity="0.84" transform="rotate(-36 44 22)"/>
+<ellipse cx="33" cy="23" rx="10" ry="7" fill="url(#salad-lime)" stroke="#188456" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" transform="rotate(-45 33 23)"/>
+<circle cx="33" cy="23" r="3" fill="#fff6bd"/>
+</svg>

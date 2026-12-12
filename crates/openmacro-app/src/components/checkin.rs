@@ -134,59 +134,11 @@ pub fn CheckInSheet() -> Element {
 
 #[component]
 fn WeighInStep(on_next: EventHandler<()>) -> Element {
-    let state = use_context::<AppState>();
-    let mut weight = use_signal(String::new);
-    let last = state
-        .weigh_ins
-        .read()
-        .iter()
-        .max_by_key(|w| w.date)
-        .copied();
-    let value = weight()
-        .trim()
-        .replace(',', ".")
-        .parse::<f64>()
-        .ok()
-        .map(prefs::kg_from_input)
-        .filter(|kg| (20.0..400.0).contains(kg));
-    let weighed_today = last.is_some_and(|w| w.date == today());
-    let unit = prefs::weight_symbol();
-
     rsx! {
         p { class: "muted",
             "Your expenditure estimate needs at least one weigh-in a week. Weighing in most days, at the same time, gives the smoothest trend."
         }
-        if let Some(last) = last {
-            p { class: "muted small", "Last weigh-in: {prefs::weight_text(last.kg, 1)} on {last.date.format(\"%a %-d %b\")}" }
-        }
-        if weighed_today {
-            p { "You've already weighed in today." }
-            button { class: "primary wide", onclick: move |_| on_next.call(()), "Continue" }
-        } else {
-            label { class: "field",
-                span { "Today's weight ({unit})" }
-                input {
-                    r#type: "text",
-                    "inputmode": "decimal",
-                    placeholder: "{unit}",
-                    oninput: move |e| weight.set(e.value()),
-                }
-            }
-            div { class: "button-row form-actions",
-                button { onclick: move |_| on_next.call(()), "Skip" }
-                button {
-                    class: "primary",
-                    disabled: value.is_none(),
-                    onclick: move |_| {
-                        if let Some(kg) = value {
-                            state.add_weigh_in(today(), kg);
-                            on_next.call(());
-                        }
-                    },
-                    "Save and continue"
-                }
-            }
-        }
+        super::weigh_in::WeighInCard { on_next }
     }
 }
 
@@ -286,6 +238,7 @@ fn ReviewStep(on_next: EventHandler<()>) -> Element {
 
 #[component]
 fn UpdateStep(on_done: EventHandler<Option<f64>>) -> Element {
+    let mut submitted = use_signal(|| false);
     let state = use_context::<AppState>();
     let coach = use_context::<Memo<CoachSnapshot>>();
     let coach = coach.read();
@@ -385,7 +338,10 @@ fn UpdateStep(on_done: EventHandler<Option<f64>>) -> Element {
             button {
                 class: "primary wide",
                 onclick: move |_| {
+                    if *submitted.peek() { return; }
+                    submitted.set(true);
                     state.add_check_in(check_in.clone());
+                    crate::feedback::Feedback::Success.play();
                     on_done.call((!manual).then_some(new_target));
                 },
                 "Apply new targets"

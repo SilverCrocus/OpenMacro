@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="salted-butter-iris" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#f9f5ff"/>
+<stop offset="33%" stop-color="#b7baff"/>
+<stop offset="70%" stop-color="#827aff"/>
+<stop offset="100%" stop-color="#4047d8"/>
+</radialGradient>
+<radialGradient id="salted-butter-white" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffffff"/>
+<stop offset="33%" stop-color="#f6fbff"/>
+<stop offset="70%" stop-color="#dce4ff"/>
+<stop offset="100%" stop-color="#9dbcef"/>
+</radialGradient>
+<radialGradient id="salted-butter-glow" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdaa"/>
+<stop offset="33%" stop-color="#ffee5a"/>
+<stop offset="70%" stop-color="#ffbd25"/>
+<stop offset="100%" stop-color="#ff8915"/>
+</radialGradient>
+<radialGradient id="salted-butter-gold" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdca"/>
+<stop offset="33%" stop-color="#ffe871"/>
+<stop offset="70%" stop-color="#fdb937"/>
+<stop offset="100%" stop-color="#ee7326"/>
+</radialGradient>
+</defs>
+<ellipse cx="32" cy="42" rx="30" ry="15" fill="url(#salted-butter-iris)"/>
+<ellipse cx="32" cy="39" rx="30" ry="15" fill="url(#salted-butter-white)"/>
+<g transform="translate(2 -2) scale(.93 .91)">
+<path d="M3 28L33 11Q36 9 39 10L58 16Q61 17 61 20L60 40Q59 43 56 44L27 58Q24 59 21 58L6 52Q3 50 3 47Z" fill="url(#salted-butter-glow)"/>
+<path d="M3 28L35 10Q37 9 40 10L60 17L25 37Z" fill="#fff5b3"/>
+<path d="M25 37L61 18L60 40Q60 42 56 44L26 58Z" fill="url(#salted-butter-gold)"/>
+<path d="M8 28L24 34L43 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<path d="M19 22L39 29V46" fill="none" stroke="#dd8112" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+<path d="M26 17L46 24V42" fill="none" stroke="#dd8112" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.74"/>
+</g>
+<circle cx="27" cy="21" r="2.1" fill="#fff"/>
+<circle cx="35" cy="13" r="2.1" fill="#fff"/>
+<circle cx="34" cy="19" r="2.1" fill="#fff"/>
+<circle cx="36" cy="23" r="2.1" fill="#fff"/>
+<circle cx="29" cy="16" r="2.1" fill="#fff"/>
+</svg>

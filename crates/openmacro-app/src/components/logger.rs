@@ -1,5 +1,9 @@
 //! The logging sheet: stage foods on a plate, then log them together.
 
+mod shortcuts;
+
+use crate::portions::{Portion, Portions};
+use shortcuts::{Shelf, Shortcuts};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -39,40 +43,99 @@ pub fn Logger() -> Element {
         if state.recipe_edit.peek().is_some() {
             Tab::Search
         } else {
-            prefs::PREFS.peek().default_food_tab
+            state
+                .plate
+                .peek()
+                .start_tab
+                .unwrap_or(prefs::PREFS.peek().default_food_tab)
         }
     });
-    let mut detail = use_signal(|| None::<Food>);
+    let mut detail = use_signal(|| None::<(Food, Option<Amount>)>);
+    let near_session = super::eat_out::use_nearby_session();
     // Set when a scanned barcode isn't found, to prefill a new custom food.
     let mut new_barcode = use_signal(|| None::<String>);
     let query = use_signal(String::new);
+    let shelf = use_signal(Shelf::default);
+    let meal_dialogs = use_signal(shortcuts::MealDialogs::default);
+    // Only rebuild the diary index when the destination or log changes.
+    let destination = use_memo(move || {
+        let plate = state.plate.read();
+        (plate.date, plate.hour)
+    });
+    let portions = use_memo(move || {
+        let (date, hour) = destination();
+        Portions::from_log(&state.log.read(), date, hour)
+    });
+    use_context_provider(|| portions);
     // The Eat out tab's open chain.
     let eat_out_chain = use_signal(|| None::<String>);
     let mut saving_recipe = use_signal(|| false);
     // A memo, so typing a correction only re-renders the sheet when this flips.
+    super::ai_log::use_plate_round(state);
     let ai_has_pending = use_memo(super::ai_log::pending);
     // The full-screen camera, over the sheet (see camera.rs).
     let mut camera = use_signal(|| None::<super::camera::Mode>);
     let camera_open = use_context_provider(|| super::camera::CameraOpen(camera));
 
     let plate = state.plate.read().clone();
-    let plate_kcal = plate.totals().get_or_zero(Nutrient::Energy);
-    let day_kcal = day_totals(&state.log.read(), plate.date).get_or_zero(Nutrient::Energy);
+    let on_plate = plate.totals();
+    let day = day_totals(&state.log.read(), plate.date);
+    let plate_kcal = on_plate.get_or_zero(Nutrient::Energy);
+    let day_kcal = day.get_or_zero(Nutrient::Energy);
     let targets = coach.read().target_for(plate.date);
     let target_kcal = targets.kcal;
-    let protein_left = targets.protein_g
-        - day_totals(&state.log.read(), plate.date).get_or_zero(Nutrient::Protein)
-        - plate.totals().get_or_zero(Nutrient::Protein);
+    let day_fraction = (day_kcal + plate_kcal) / target_kcal.max(1.0);
     let total_text = format!(
         "{} / {} {}",
-        prefs::energy(day_kcal + plate_kcal),
-        prefs::energy(target_kcal),
+        super::dashboard::energy(day_kcal + plate_kcal),
+        super::dashboard::energy(target_kcal),
         prefs::energy_symbol()
     );
     let date_text = plate.date.format("%a %-d %b").to_string();
     let count = plate.items.len();
     // Set while a recipe's ingredients are on the plate for editing.
     let recipe_edit = (state.recipe_edit)();
+    // The dashboard opens a dedicated nearby browser. The same meals
+    // inside the regular logger keep its tabs and plate controls.
+    let nearby_browser = tab() == Tab::EatOut
+        && eat_out_chain.read().is_none()
+        && detail.read().is_none()
+        && item_edit.read().is_none()
+        && copying_food.read().is_none()
+        && !saving_recipe()
+        && crate::places::NEAR_ME.read().open
+        && crate::places::NEAR_ME.read().place.is_none();
+    let nearby = nearby_browser && plate.start_tab == Some(Tab::EatOut);
+    // The logging sheet shares one scroll container. Opening a dish or
+    // restaurant deep in the list should reveal its title and Back button.
+    let browsing_nearby = nearby_browser
+        && crate::places::NEAR_ME.read().origin.is_some()
+        && !(near_session.changing_area)();
+    let browsing_foods = matches!(tab(), Tab::Search | Tab::Library)
+        && detail.read().is_none()
+        && item_edit.read().is_none()
+        && copying_food.read().is_none()
+        && !saving_recipe();
+    let searching = browsing_foods && tab() == Tab::Search;
+    let mut food_offset = use_signal(|| 0.0);
+    let mut nearby_offset = use_signal(|| 0.0);
+    let mut body = use_signal(|| None::<Rc<MountedData>>);
+    use_effect(use_reactive!(|(browsing_nearby, browsing_foods)| {
+        if let Some(element) = body.peek().clone() {
+            let offset = if browsing_nearby {
+                *nearby_offset.peek()
+            } else if browsing_foods {
+                *food_offset.peek()
+            } else {
+                0.0
+            };
+            spawn(async move {
+                let _ = element
+                    .scroll([0.0, offset].into(), ScrollBehavior::Instant)
+                    .await;
+            });
+        }
+    }));
     let quick_add_open = tab() == Tab::QuickAdd
         && !saving_recipe()
         && detail().is_none()
@@ -87,8 +150,8 @@ pub fn Logger() -> Element {
 
     rsx! {
         div { class: "sheet-backdrop",
-            div { class: "sheet", role: "dialog", aria_label: "Log food",
-                header { class: "sheet-header",
+            div { class: "sheet food-logger", role: "dialog", aria_label: "Log food",
+                header { class: "sheet-header", class: if nearby { "near-header" },
                     button {
                         class: "icon-btn",
                         aria_label: "Close and discard plate",
@@ -102,7 +165,11 @@ pub fn Logger() -> Element {
                         Icon { name: "close" }
                     }
                     div { class: "sheet-when",
-                        span { class: "muted", "{date_text}" }
+                        if nearby && plate.date == crate::state::today() {
+                            h1 { "Near me" }
+                        } else {
+                            span { class: "muted", "{date_text}" }
+                        }
                         select {
                             class: "chip",
                             aria_label: "Time",
@@ -116,9 +183,20 @@ pub fn Logger() -> Element {
                             }
                         }
                     }
-                    // Keyed by the total, so it flashes when food is added.
-                    for text in std::iter::once(total_text.clone()) {
-                        div { key: "{text}", class: "sheet-total", "{text}" }
+                    if nearby {
+                        if let Some(origin) = crate::places::NEAR_ME().origin.filter(|_| !(near_session.changing_area)()) {
+                            super::eat_out::AreaButton { origin }
+                        } else {
+                            button { class: "link-btn near-tools", onclick: move |_| state.plate.write().start_tab = None, "All tools" }
+                        }
+                    } else {
+                        // Keyed by the total, so it flashes when food is added.
+                        for text in std::iter::once(total_text.clone()) {
+                            div { key: "{text}", class: "sheet-total",
+                                super::Ring { fraction: day_fraction, size: 22 }
+                                span { "{text}" }
+                            }
+                        }
                     }
                 }
                 if confirm_discard() {
@@ -168,7 +246,7 @@ pub fn Logger() -> Element {
                         },
                     }
                 }
-                if !saving_recipe() {
+                if !saving_recipe() && !nearby {
                     nav { class: "sheet-tabs",
                         for value in Tab::ALL {
                             button {
@@ -176,6 +254,7 @@ pub fn Logger() -> Element {
                                 class: if tab() == value && detail().is_none() { "active" },
                                 onclick: move |_| {
                                     detail.set(None);
+                                    if value != tab() { food_offset.set(0.0); }
                                     tab.set(value);
                                     // The AI and Scan tabs go straight to the camera.
                                     match value {
@@ -191,6 +270,12 @@ pub fn Logger() -> Element {
                     }
                 }
                 div { class: if quick_add_open { "quick-add-panel" } else { "sheet-body" },
+                    class: if searching { "food-search" },
+                    onmounted: move |event| body.set(Some(event.data())),
+                    onscroll: move |event| {
+                        if browsing_nearby { nearby_offset.set(event.scroll_top()); }
+                        if browsing_foods { food_offset.set(event.scroll_top()); }
+                    },
                     if saving_recipe() {
                         super::recipe::RecipeForm {
                             items: plate.items.clone(),
@@ -222,19 +307,21 @@ pub fn Logger() -> Element {
                                     },
                                 }
                             },
-                            (None, Some(food), _) => rsx! {
+                            (None, Some((food, initial_amount)), _) => rsx! {
                                 FoodDetail {
+                                    previous: if initial_amount.is_none() { previous_portion(state, &food, &portions.read()) } else { None },
+                                    initial_amount,
                                     food,
                                     on_back: move |_| detail.set(None),
                                     on_copy: move |food| copying_food.set(Some(food)),
                                 }
                             },
                             (None, None, Tab::Search) => rsx! {
-                                SearchTab { query, on_select: move |food| detail.set(Some(food)) }
+                                SearchTab { query, shelf, meal_dialogs, on_select: move |food| detail.set(Some((food, None))) }
                             },
                             (None, None, Tab::Scan) => rsx! {
                                 super::scan::ScanTab {
-                                    on_found: move |food| detail.set(Some(food)),
+                                    on_found: move |food| detail.set(Some((food, None))),
                                     on_create: move |code| {
                                         new_barcode.set(Some(code));
                                         tab.set(Tab::Library);
@@ -242,16 +329,20 @@ pub fn Logger() -> Element {
                                 }
                             },
                             (None, None, Tab::Library) => rsx! {
-                                super::library::LibraryTab { on_select: move |food| detail.set(Some(food)), new_barcode }
+                                super::library::LibraryTab { on_select: move |food| detail.set(Some((food, None))), new_barcode }
                             },
                             (None, None, Tab::EatOut) => rsx! {
                                 super::eat_out::EatOutTab {
                                     chain: eat_out_chain,
-                                    kcal_left: target_kcal - day_kcal - plate_kcal,
-                                    kcal_target: target_kcal,
-                                    protein_left,
+                                    compact: nearby,
+                                    on_adjust: move |(food, amount)| detail.set(Some((food, Some(amount)))),
+                                    budget: super::eat_out::MealBudget {
+                                        target: targets,
+                                        kcal: day_kcal + plate_kcal,
+                                        protein: day.get_or_zero(Nutrient::Protein) + on_plate.get_or_zero(Nutrient::Protein),
+                                    },
                                     hour: plate.hour,
-                                    on_select: move |food| detail.set(Some(food)),
+                                    on_select: move |food| detail.set(Some((food, None))),
                                 }
                             },
                             (None, None, Tab::Ai) => rsx! {
@@ -271,14 +362,21 @@ pub fn Logger() -> Element {
                         }
                     }
                 }
+                if searching {
+                    shortcuts::MealOverlays { dialogs: meal_dialogs, shelf }
+                }
             }
         }
         if camera().is_some() {
             super::camera::CameraScreen {
+                on_type: move |_| {
+                    camera.set(None);
+                    tab.set(Tab::Scan);
+                },
                 on_detail: move |food| {
                     camera.set(None);
                     tab.set(Tab::Scan);
-                    detail.set(Some(food));
+                    detail.set(Some((food, None)));
                 },
                 on_create: move |code| {
                     camera.set(None);
@@ -437,7 +535,12 @@ fn PlateView(items: Vec<PlateItem>, meal: Option<String>, on_edit: EventHandler<
 }
 
 #[component]
-fn SearchTab(query: Signal<String>, on_select: EventHandler<Food>) -> Element {
+fn SearchTab(
+    query: Signal<String>,
+    shelf: Signal<Shelf>,
+    meal_dialogs: Signal<shortcuts::MealDialogs>,
+    on_select: EventHandler<Food>,
+) -> Element {
     let state = use_context::<AppState>();
     let foods = use_context::<Resource<Option<Database>>>();
     let mut query = query;
@@ -446,25 +549,28 @@ fn SearchTab(query: Signal<String>, on_select: EventHandler<Food>) -> Element {
     let guard = foods.read();
     let db = guard.as_ref().and_then(Option::as_ref);
     let has_db = db.is_some();
-    let recent = if q.trim().is_empty() {
-        food_search::recent_foods(db, &state.custom_foods.read(), &state.log.read(), 15)
+    let mut results = food_search::Results::default();
+    let mut favorites = Vec::new();
+    let mut recent = Vec::new();
+    if q.trim().is_empty() {
+        let plate = state.plate.read();
+        recent = food_search::recent_foods(
+            db,
+            &state.custom_foods.read(),
+            &state.log.read(),
+            plate.date,
+            plate.hour,
+            15,
+        );
     } else {
-        Vec::new()
-    };
-    let results = if q.trim().is_empty() {
-        food_search::Results::default()
-    } else {
-        let mut history = food_search::history_counts(&state.log.read());
-        // Favorites rank above everything you've merely logged before.
-        for favorite in state.favorites.read().iter() {
-            *history.entry(favorite.id.clone()).or_insert(0) += 1_000;
-        }
-        food_search::search(db, &state.custom_foods.read(), &history, &q, region)
-    };
+        let history = food_search::history_counts(&state.log.read());
+        results = food_search::search(db, &state.custom_foods.read(), &history, &q, region);
+        favorites = food_search::matched_favorites(&mut results, &state.favorites.read(), &q);
+    }
     let hint = if has_db {
         format!(
             "Search {} foods from USDA, AFCD and Open Food Facts.",
-            food_search::food_count(db)
+            super::grouped(food_search::food_count(db).to_string())
         )
     } else {
         "Search the built-in sample foods.".to_string()
@@ -482,10 +588,9 @@ fn SearchTab(query: Signal<String>, on_select: EventHandler<Food>) -> Element {
             }
         }
         if q.trim().is_empty() {
-            p { class: "muted pad", "{hint}" }
-            if !recent.is_empty() {
-                ResultSection { title: "Recent", foods: recent, on_select }
-            }
+            Shortcuts { recent, hint, shelf, on_select, query, dialogs: meal_dialogs }
+        } else if !favorites.is_empty() {
+            ResultSection { key: "Favorites-{q}", title: "Favorites", foods: favorites, on_select }
         } else if results.is_empty() {
             p { class: "muted pad", "No matches. Try another spelling or Quick Add." }
         }
@@ -504,6 +609,67 @@ fn SearchTab(query: Signal<String>, on_select: EventHandler<Food>) -> Element {
     }
 }
 
+// A recipe with unweighed ingredients uses a nominal serving internally.
+// That weight is neither a measurement nor a valid unit for the keypad.
+fn serving_only(state: AppState, food: &Food) -> bool {
+    state
+        .recipes
+        .read()
+        .get(&food.id)
+        .is_some_and(|r| r.weight().is_none())
+}
+
+fn previous_portion(state: AppState, food: &Food, portions: &Portions) -> Option<Portion> {
+    if state.recipe_edit.read().is_some() {
+        return None;
+    }
+    portions
+        .previous(food)
+        .filter(|p| matches!(p.unit, keypad::Unit::Serving(_)) || !serving_only(state, food))
+}
+
+pub(super) fn display_item(mut item: PlateItem, servings_only: bool) -> PlateItem {
+    if servings_only {
+        item.grams = None;
+        if let Some((label, _)) = item.amount.rsplit_once(" (") {
+            item.amount = label.to_string();
+        }
+    }
+    item
+}
+
+pub(super) fn serving_for(
+    state: AppState,
+    food: &Food,
+    portions: &Portions,
+) -> (Option<PlateItem>, bool) {
+    let previous = previous_portion(state, food, portions);
+    let item = suggested_item(food, previous.as_ref())
+        .map(|item| display_item(item, serving_only(state, food)));
+    let changed = previous.is_some_and(|p| {
+        if food.servings.is_empty() {
+            p.qty != "100" || p.unit != keypad::Unit::Grams
+        } else {
+            p.qty != "1" || p.unit != keypad::Unit::Serving(0)
+        }
+    });
+    (item, changed)
+}
+
+/// A packet's usual amount, or the last amount used for that product.
+pub(super) fn suggested_item(food: &Food, previous: Option<&Portion>) -> Option<PlateItem> {
+    previous
+        .and_then(|p| p.item(food))
+        .or_else(|| plate_item(food, food.default_amount()))
+}
+
+pub(super) fn result_art(state: AppState, food: &Food) -> Element {
+    if let Some(recipe) = state.recipes.read().get(&food.id) {
+        return shortcuts::meal_art(recipe.ingredients.iter().map(|item| item.name.as_str()));
+    }
+    food_icon(&food.name)
+}
+
 #[component]
 pub(super) fn ResultSection(
     title: &'static str,
@@ -513,7 +679,11 @@ pub(super) fn ResultSection(
     /// Results shown before "See more".
     const SHOWN: usize = 8;
     let state = use_context::<AppState>();
+    let portions = use_context::<Memo<Portions>>();
     let mut expanded = use_signal(|| false);
+    let instant = state.plate.read().items.is_empty()
+        && state.recipe_edit.read().is_none()
+        && !super::ai_log::pending();
     let total = foods.len();
     let hidden = if expanded() {
         0
@@ -521,33 +691,55 @@ pub(super) fn ResultSection(
         total.saturating_sub(SHOWN)
     };
     rsx! {
-        h3 { class: "section-title result-section", "{title}" }
+        if !title.is_empty() { h3 { class: "section-title result-section", "{title}" } }
         ul { class: "results",
             for (i , found) in foods.into_iter().take(total - hidden).enumerate() {
                 {
-                    let food = Rc::new(found.food);
+                    let food = found.food;
+                    let (serving, remembered) = serving_for(state, &food, &portions.read());
+                    let source = if remembered { "Last portion" }
+                        else if title.is_empty() || title == "Favorites" { "" }
+                        else { found.source };
                     let origin = match &food.brand {
-                        Some(brand) => format!("{brand} · {}", found.source),
-                        None => found.source.to_string(),
+                        Some(brand) if source.is_empty() => brand.clone(),
+                        Some(brand) => format!("{brand} · {source}"),
+                        None => source.to_string(),
                     };
-                    let (open, add) = (food.clone(), food.clone());
+                    let amount = serving.as_ref().map_or("", |i| i.amount.as_str()).to_string();
+                    let art = result_art(state, &food);
+                    let label = if instant { "Log" } else { "Add" };
+                    let name = food.name.clone();
                     rsx! {
-                        li { key: "{title}{i}", class: "result",
-                            {food_icon(&food.name)}
-                            button { class: "result-main", onclick: move |_| on_select.call((*open).clone()),
-                                div { class: "entry-name", "{food.name}" }
-                                div { class: "entry-sub", {default_summary(&food)} }
-                                div { class: "entry-origin", "{origin}" }
+                        li { key: "{title}{i}", class: "result food-result",
+                            button { class: "result-main", onclick: move |_| on_select.call(food.clone()),
+                                {art}
+                                div { class: "result-info",
+                                    div { class: "entry-name", "{name}" }
+                                    if let Some(item) = &serving {
+                                        div { class: "entry-sub",
+                                            "{item.amount} · "
+                                            {macro_tags(&item.nutrients)}
+                                        }
+                                    }
+                                    if !origin.is_empty() { div { class: "entry-origin", "{origin}" } }
+                                }
+                                if let Some(item) = &serving {
+                                    span { class: "result-energy",
+                                        b { {prefs::energy(item.nutrients.get_or_zero(Nutrient::Energy))} }
+                                        small { {prefs::energy_symbol()} }
+                                    }
+                                }
                             }
                             button {
-                                class: "icon-btn add",
-                                aria_label: "Add {food.name} to plate",
+                                class: "serve-action",
+                                disabled: serving.is_none(),
+                                aria_label: "{label} {amount} of {name}",
                                 onclick: move |_| {
-                                    if let Some(item) = plate_item(&add, add.default_amount()) {
-                                        state.add_to_plate(item);
+                                    if let Some(item) = serving.clone() {
+                                        if instant { state.log_serving(item); } else { state.add_to_plate(item); }
                                     }
                                 },
-                                Icon { name: "plus" }
+                                "{label}"
                             }
                         }
                     }
@@ -560,12 +752,7 @@ pub(super) fn ResultSection(
     }
 }
 
-/// "155 kcal · 13P 11F 1C · 1 large (50 g)"
-fn default_summary(food: &Food) -> Element {
-    amount_summary(food, food.default_amount())
-}
-
-/// [`default_summary`] for another amount, such as "3 slice".
+/// Display the energy, macros and portion together on a menu row.
 pub(super) fn amount_summary(food: &Food, amount: Amount) -> Element {
     match (
         food.nutrients_for(amount),
@@ -585,6 +772,10 @@ pub(super) fn amount_summary(food: &Food, amount: Amount) -> Element {
 pub(super) fn FoodDetail(
     food: Food,
     on_back: EventHandler<()>,
+    /// A suggested portion can contain several servings, e.g. pizza slices.
+    #[props(default)]
+    initial_amount: Option<Amount>,
+    #[props(default)] previous: Option<Portion>,
     /// A logged entry of this food to edit: the keypad starts at its amount
     /// and `on_save` replaces Log and Add.
     #[props(default)]
@@ -605,10 +796,25 @@ pub(super) fn FoodDetail(
         Some(item) => item.without(&left_off()),
         None => food,
     });
-    let units = keypad::units(&food);
+    let servings_only = serving_only(state, &food);
+    let mut units = keypad::units(&food);
+    if servings_only {
+        units.retain(|unit| matches!(unit, keypad::Unit::Serving(_)));
+    }
     let start = editing
         .as_ref()
-        .and_then(|e| keypad::amount_from_label(&food, &e.amount));
+        .and_then(|e| Portion::from_label(&food, &e.amount))
+        .map(|p| (p.qty, p.unit))
+        .or_else(|| {
+            initial_amount.map(|amount| match amount {
+                Amount::Servings { index, count } => {
+                    (crate::foods::fmt_qty(count), keypad::Unit::Serving(index))
+                }
+                Amount::Grams(g) => (crate::foods::fmt_qty(g), keypad::Unit::Grams),
+            })
+        })
+        .or_else(|| previous.as_ref().map(|p| (p.qty.clone(), p.unit)))
+        .filter(|(_, u)| units.contains(u));
     // Foods without named servings start at 100 g rather than 1 g.
     let default_qty = if food.servings.is_empty() { "100" } else { "1" };
     let mut qty = use_signal(|| {
@@ -619,7 +825,10 @@ pub(super) fn FoodDetail(
     let mut fresh = use_signal(|| true);
     let mut unit = use_signal(|| start.as_ref().map_or(units[0], |(_, u)| *u));
 
-    let item = keypad::item_for(&food, &qty(), unit());
+    let item = keypad::item_for(&food, &qty(), unit()).map(|i| display_item(i, servings_only));
+    let last = previous
+        .as_ref()
+        .is_some_and(|p| p.qty == qty() && p.unit == unit());
     let date = editing
         .as_ref()
         .map_or_else(|| state.plate.read().date, |e| e.date);
@@ -727,7 +936,8 @@ pub(super) fn FoodDetail(
     let log_now = item.clone();
     let save = item.clone();
     // Logging straight away would log a recipe's ingredients being edited.
-    let can_log = (state.recipe_edit)().is_none();
+    let can_log = (state.recipe_edit)().is_none() && !super::ai_log::pending();
+    let has_plate = !state.plate.read().items.is_empty();
 
     rsx! {
         button { class: "link-btn", onclick: move |_| on_back.call(()),
@@ -739,6 +949,7 @@ pub(super) fn FoodDetail(
             if !food.id.is_empty() {
                 {
                     let starred = state.is_favorite(&food.id);
+                    let star = if starred { "favorite-fill" } else { "favorite" };
                     let star_food = food.clone();
                     rsx! {
                         button {
@@ -746,7 +957,7 @@ pub(super) fn FoodDetail(
                             aria_label: if starred { "Remove from favorites" } else { "Add to favorites" },
                             aria_pressed: "{starred}",
                             onclick: move |_| state.toggle_favorite(&star_food),
-                            if starred { "★" } else { "☆" }
+                            Icon { name: star }
                         }
                     }
                 }
@@ -834,6 +1045,21 @@ pub(super) fn FoodDetail(
         div { class: "keypad-dock",
             div { class: "amount-display", "aria-live": "polite",
                 span { class: if fresh() { "qty-text fresh" } else { "qty-text" }, "{shown_qty}" }
+                if last && (qty() != default_qty || unit() != units[0]) {
+                    {
+                        let default_unit = units[0];
+                        rsx! {
+                            button { class: "portion-reset", aria_label: "Reset last portion to default",
+                                onclick: move |_| {
+                                    qty.set(default_qty.into());
+                                    unit.set(default_unit);
+                                    fresh.set(true);
+                                },
+                                "Reset"
+                            }
+                        }
+                    }
+                }
                 span { class: if item.is_some() { "amount-detail" } else { "amount-detail error" }, "{amount_detail}" }
             }
             div { class: "unit-chips", role: "radiogroup", aria_label: "Unit",
@@ -887,11 +1113,15 @@ pub(super) fn FoodDetail(
                             disabled: log_now.is_none(),
                             onclick: move |_| {
                                 if let Some(item) = log_now.clone() {
-                                    state.add_to_plate(item);
-                                    state.log_plate();
+                                    if has_plate {
+                                        state.add_to_plate(item);
+                                        state.log_plate();
+                                    } else {
+                                        state.log_serving(item);
+                                    }
                                 }
                             },
-                            "Log"
+                            if has_plate { "Log all" } else { "Log" }
                         }
                     }
                     button {
@@ -929,23 +1159,65 @@ fn QuickAdd(count: usize, editing_recipe: bool, on_recipe: EventHandler<()>) -> 
     let carbs = use_signal(String::new);
     let alcohol = use_signal(String::new);
 
-    let p = parse_number(&protein()).unwrap_or(0.0);
-    let f = parse_number(&fat()).unwrap_or(0.0);
-    let c = parse_number(&carbs()).unwrap_or(0.0);
-    let a = parse_number(&alcohol()).unwrap_or(0.0);
-    let macro_kcal = p * KCAL_PER_G_PROTEIN
-        + f * KCAL_PER_G_FAT
-        + c * KCAL_PER_G_CARBS
-        + a * openmacro_core::nutrients::KCAL_PER_G_ALCOHOL;
-    let energy = parse_number(&kcal())
-        .map(prefs::kcal_from_input)
-        .or((macro_kcal > 0.0).then_some(macro_kcal));
-    let hint = format!("Macros add up to {}", prefs::energy_text(macro_kcal));
+    let parsed = [protein(), fat(), carbs(), alcohol()].map(|value| {
+        if value.trim().is_empty() {
+            Some(0.0)
+        } else {
+            parse_number(&value)
+        }
+    });
+    let [p, f, c, a] = parsed.map(|v| v.unwrap_or_default());
+    let contributions = [
+        ("protein", p * KCAL_PER_G_PROTEIN),
+        ("fat", f * KCAL_PER_G_FAT),
+        ("carbs", c * KCAL_PER_G_CARBS),
+        ("kcal", a * openmacro_core::nutrients::KCAL_PER_G_ALCOHOL),
+    ];
+    let macro_kcal: f64 = contributions.iter().map(|(_, amount)| amount).sum();
+    let manual = parse_number(&kcal()).map(prefs::kcal_from_input);
+    let invalid = parsed.contains(&None)
+        || (!kcal.read().trim().is_empty() && manual.is_none())
+        || !macro_kcal.is_finite();
+    let energy = manual.or((macro_kcal > 0.0).then_some(macro_kcal));
+    let draft = energy.filter(|_| !invalid).map(|energy| {
+        let label = name();
+        let nutrients = NutrientProfile::from_macros(energy, p, f, c);
+        PlateItem {
+            food_id: None,
+            name: if label.trim().is_empty() {
+                "Quick add".into()
+            } else {
+                label.trim().to_string()
+            },
+            amount: "1 entry".into(),
+            nutrients: if a > 0.0 {
+                nutrients.with(Nutrient::Alcohol, a)
+            } else {
+                nutrients
+            },
+            grams: None,
+        }
+    });
+    let to_add = draft.clone();
+    let add_button = rsx! {
+        button {
+            disabled: to_add.is_none(),
+            onclick: move |_| {
+                if let Some(item) = to_add.clone() {
+                    state.add_to_plate(item);
+                    for mut field in [name, kcal, protein, fat, carbs, alcohol] {
+                        field.set(String::new());
+                    }
+                }
+            },
+            "Add to plate"
+        }
+    };
 
     rsx! {
-        div { class: "sheet-body",
+        div { class: "sheet-body quick-form",
             label { class: "field",
-                span { "Name (optional)" }
+                span { "Name " span { class: "muted", "(optional)" } }
                 input {
                     r#type: "text",
                     placeholder: "Quick add",
@@ -953,41 +1225,54 @@ fn QuickAdd(count: usize, editing_recipe: bool, on_recipe: EventHandler<()>) -> 
                     oninput: move |e| name.set(e.value()),
                 }
             }
+            NumberField { label: "Energy", unit: prefs::energy_symbol(), value: kcal }
             div { class: "field-grid",
-                NumberField { label: "Energy", unit: prefs::energy_symbol(), value: kcal }
                 NumberField { label: "Protein", unit: "g", value: protein }
                 NumberField { label: "Fat", unit: "g", value: fat }
                 NumberField { label: "Carbs", unit: "g", value: carbs }
                 NumberField { label: "Alcohol", unit: "g", value: alcohol }
             }
-            p { class: "muted pad", "{hint}" }
+            div { class: "quick-compare", aria_live: "polite",
+                if invalid {
+                    p { class: "error", "Use positive numbers or zero. Leave unknown values blank." }
+                } else {
+                    div { class: "quick-sum", "Energy from macros" b { {prefs::energy_text(macro_kcal)} } }
+                    div { class: "quick-ticks", aria_hidden: "true",
+                        for (tone, amount) in contributions {
+                            i { key: "{tone}", class: "{tone}", flex_grow: "{amount}" }
+                        }
+                    }
+                    if let Some(entered) = manual {
+                        if macro_kcal > 0.0 && prefs::energy(entered) != prefs::energy(macro_kcal) {
+                            p { "Using the entered value of " {prefs::energy_text(entered)} " for this entry." }
+                        }
+                    } else {
+                        p { "Leave energy blank to calculate it from your macros." }
+                    }
+                }
+            }
             if count > 1 && !editing_recipe {
                 button { onclick: move |_| on_recipe.call(()), "Save as recipe" }
             }
         }
-        PlateActions { count, editing_recipe, on_recipe,
-            button {
-                disabled: energy.is_none(),
-                onclick: move |_| {
-                    let Some(energy) = energy else { return };
-                    let label = name();
-                    state
-                        .add_to_plate(PlateItem {
-                            food_id: None,
-                            name: if label.trim().is_empty() { "Quick add".into() } else { label.trim().to_string() },
-                            amount: "1 entry".into(),
-                            nutrients: {
-                                let n = NutrientProfile::from_macros(energy, p, f, c);
-                                if a > 0.0 { n.with(Nutrient::Alcohol, a) } else { n }
-                            },
-                            grams: None,
-                        });
-                    for mut field in [name, kcal, protein, fat, carbs, alcohol] {
-                        field.set(String::new());
+        if count == 0 && !editing_recipe {
+            footer { class: "sheet-footer plate-actions",
+                div { class: "plate-buttons",
+                    {add_button}
+                    button {
+                        class: "primary",
+                        disabled: draft.is_none(),
+                        onclick: move |_| {
+                            if let Some(item) = draft.clone() {
+                                state.log_serving(item);
+                            }
+                        },
+                        "Log now"
                     }
-                },
-                "Add to plate"
+                }
             }
+        } else {
+            PlateActions { count, editing_recipe, on_recipe, {add_button} }
         }
     }
 }

@@ -11,7 +11,8 @@ use openmacro_core::targets::{
     WeeklyDistribution,
 };
 
-use super::{Icon, ListRow, Ring, SubPageHeader, fmt0, fmt1};
+use super::dashboard::energy;
+use super::{Icon, ListRow, SubPageHeader, fmt0, fmt1};
 use crate::Route;
 use crate::prefs;
 use crate::state::{AppState, CoachSnapshot, today};
@@ -42,7 +43,7 @@ pub(super) struct GoalNumbers {
     /// The energy a day the goal's rate asks for, below expenditure
     /// (negative) or above it.
     pub(super) daily_delta: f64,
-    eta: String,
+    weeks_to_goal: Option<u32>,
 }
 
 pub(super) fn goal_numbers(state: &AppState, coach: &CoachSnapshot) -> GoalNumbers {
@@ -55,17 +56,14 @@ pub(super) fn goal_numbers(state: &AppState, coach: &CoachSnapshot) -> GoalNumbe
     let weekly_kg = weight * rate / 100.0;
     let daily_delta = weekly_kg * KCAL_PER_KG_BODY_MASS / 7.0;
     let to_go = goal.goal_weight_kg - weight;
-    let eta = if weekly_kg.abs() < 1e-6 || to_go.signum() != weekly_kg.signum() {
-        "—".to_string()
-    } else {
-        format!("{:.0} weeks", (to_go / weekly_kg).abs().ceil())
-    };
+    let weeks_to_goal = (weekly_kg.abs() >= 1e-6 && to_go.signum() == weekly_kg.signum())
+        .then(|| (to_go / weekly_kg).abs().ceil() as u32);
     GoalNumbers {
         weight,
         rate,
         weekly_kg,
         daily_delta,
-        eta,
+        weeks_to_goal,
     }
 }
 
@@ -94,28 +92,13 @@ pub fn Plan() -> Element {
     let due_date = super::checkin::due(&state, &coach);
     let days = (due_date - today()).num_days();
     let due = days <= 0;
-    let countdown = if due {
-        1.0
-    } else {
-        (7 - days).max(0) as f64 / 7.0
-    };
     let last_check_in = coach
         .last_check_in
         .as_ref()
         .map(|c| format!("Last check-in {}", c.date.format("%-d %b")));
     let unit = prefs::weight_symbol();
-    let goal_line = format!(
-        "{} → {} {unit}",
-        prefs::weight(numbers.weight, 1),
-        prefs::weight(goal.goal_weight_kg, 1)
-    );
-    let eta_line = if goal.is_maintain() {
-        "Holding your weight".to_string()
-    } else if numbers.eta == "—" {
-        "Set a rate towards your goal".to_string()
-    } else {
-        format!("About {}", numbers.eta)
-    };
+    let trend_weight = prefs::weight(numbers.weight, 1);
+    let goal_weight = prefs::weight(goal.goal_weight_kg, 1);
     let goal_value = if goal.is_maintain() {
         "Maintain".to_string()
     } else {
@@ -137,84 +120,140 @@ pub fn Plan() -> Element {
     let estimates_value = if fixed.is_some() { "Fixed" } else { "Adaptive" };
 
     rsx! {
-        header { class: "page-header",
-            h1 { "Plan" }
-        }
-        // Number first, like the dashboard: days to the next check-in.
-        section { class: if due { "card hero plan-hero due" } else { "card hero plan-hero" },
-            div { class: "hero-text",
-                span { class: "hero-eyebrow",
-                    if due {
-                        "Your weekly check-in"
+        div { class: "plan-view",
+            header { class: "page-header",
+                h1 { "Plan" }
+                div { class: "plan-actions",
+                    Link { to: page("goal"), class: "action-chip",
+                        Icon { name: "edit" }
+                        "Edit goal"
+                    }
+                    Link { to: page("program"), class: "action-chip",
+                        Icon { name: "sliders" }
+                        "Program"
+                    }
+                }
+            }
+            section { class: "plan-next",
+                CheckInDial { days }
+                div { class: "plan-date",
+                    span { if due { "Your weekly check-in" } else { "Next check-in" } }
+                    h2 {
+                        if due { "Ready when you are" }
+                        else { {due_date.format("%A %-d %b").to_string()} }
+                    }
+                    button {
+                        class: "action-chip primary",
+                        onclick: move |_| state.check_in_open.set(true),
+                        Icon { name: "calendar-check" }
+                        if due { "Check in" } else { "Check in early" }
+                    }
+                }
+            }
+            Link { to: super::insight::route("weight"), class: "plan-progress",
+                div { "Trend weight" strong { "{trend_weight} " small { "{unit}" } } }
+                span { class: "plan-arrow", aria_hidden: "true", "→" }
+                div { "Goal" strong { "{goal_weight} " small { "{unit}" } } }
+                div { class: "plan-eta",
+                    if goal.is_maintain() {
+                        "Weight"
+                        strong { small { "Maintaining" } }
+                    } else if let Some(weeks) = numbers.weeks_to_goal {
+                        "Time to goal"
+                        strong {
+                            "~{weeks} "
+                            small { if weeks == 1 { "week" } else { "weeks" } }
+                        }
                     } else {
-                        "Next check-in"
+                        "Time to goal"
+                        strong { small { "Set a rate" } }
                     }
                 }
-                if due {
-                    span { class: "hero-figure", "Now" }
-                    span { class: "hero-label", "Ready when you are" }
-                } else {
-                    span { class: "hero-figure",
-                        "{days}"
-                        span { class: "hero-unit", if days == 1 { " day" } else { " days" } }
+            }
+            TargetsChart {}
+            div { class: "list-group",
+                ListRow {
+                    to: page("goal"),
+                    icon: "goal",
+                    tone: "trend",
+                    label: "Goal",
+                    value: goal_value,
+                }
+                ListRow {
+                    to: page("program"),
+                    icon: "program",
+                    tone: "accent",
+                    label: "Program",
+                    value: program_value,
+                }
+                ListRow {
+                    to: page("estimates"),
+                    icon: "estimates",
+                    tone: "exp",
+                    label: "Estimates",
+                    value: estimates_value,
+                }
+                ListRow { to: page("how"), icon: "help", label: "How targets are set" }
+            }
+            if let Some(last) = last_check_in {
+                p { class: "muted small list-footnote", "{last}" }
+            }
+        }
+    }
+}
+
+/// One segment per day of the weekly cycle. Future days use tick marks.
+#[component]
+fn CheckInDial(days: i64) -> Element {
+    let elapsed = (7 - days).clamp(0, 7);
+    let step = 360.0 / 7.0;
+    let arc = step - 16.0_f64;
+    let x = 70.0 + 61.0 * arc.to_radians().sin();
+    let y = 70.0 - 61.0 * arc.to_radians().cos();
+    rsx! {
+        div { class: "checkin-dial",
+            svg { "viewBox": "0 0 140 140", "aria-hidden": "true",
+                defs {
+                    linearGradient { id: "checkin-fill", x1: "0", y1: "0", x2: "0.4", y2: "1",
+                        stop { offset: "0", "stop-color": "var(--brand)" }
+                        stop { offset: "1", "stop-color": "var(--accent)" }
                     }
-                    span { class: "hero-label", {due_date.format("%A %-d %b").to_string()} }
                 }
-                span { class: "hero-chip plan-goal", "{goal_line}" }
-                span { class: "plan-eta", "{eta_line}" }
+                for i in 0..7 {
+                    g { key: "{i}", transform: "rotate({i as f64 * step + 8.0} 70 70)",
+                        path {
+                            d: "M70 9 A61 61 0 0 1 {x} {y}",
+                            fill: "none",
+                            stroke: if i < elapsed { "url(#checkin-fill)" } else { "var(--surface-3)" },
+                            stroke_width: "11",
+                            stroke_linecap: "round",
+                        }
+                        if i >= elapsed {
+                            for tick in 0..8 {
+                                path {
+                                    key: "{tick}",
+                                    transform: "rotate({tick as f64 * arc / 7.0} 70 70)",
+                                    d: "M70 6V12",
+                                    stroke: "var(--accent)",
+                                    stroke_width: "1.4",
+                                    stroke_linecap: "round",
+                                    opacity: ".74",
+                                }
+                            }
+                        } else if i == elapsed - 1 {
+                            circle { cx: "{x}", cy: "{y}", r: "2.3", fill: "var(--ink)" }
+                        }
+                    }
+                }
             }
-            div { class: "hero-ring",
-                Ring { fraction: countdown, size: 96 }
-                span { class: "hero-ring-icon", Icon { name: "calendar-check" } }
-            }
-        }
-        div { class: "action-chips",
-            button {
-                class: if due { "action-chip primary" } else { "action-chip" },
-                onclick: move |_| state.check_in_open.set(true),
-                Icon { name: "calendar-check" }
-                if due {
-                    "Check in"
+            div {
+                if days <= 0 {
+                    strong { class: "ready", "Now" }
                 } else {
-                    "Check in early"
+                    strong { "{days}" }
+                    if days == 1 { "day" } else { "days" }
                 }
             }
-            Link { to: page("goal"), class: "action-chip",
-                Icon { name: "flag" }
-                "Edit goal"
-            }
-            Link { to: page("program"), class: "action-chip",
-                Icon { name: "sliders" }
-                "Program"
-            }
-        }
-        TargetsChart {}
-        div { class: "list-group",
-            ListRow {
-                to: page("goal"),
-                icon: "flag",
-                tone: "trend",
-                label: "Goal",
-                value: goal_value,
-            }
-            ListRow {
-                to: page("program"),
-                icon: "sliders",
-                tone: "accent",
-                label: "Program",
-                value: program_value,
-            }
-            ListRow {
-                to: page("estimates"),
-                icon: "flame",
-                tone: "exp",
-                label: "Estimates",
-                value: estimates_value,
-            }
-            ListRow { to: page("how"), icon: "book", label: "How targets are set" }
-        }
-        if let Some(last) = last_check_in {
-            p { class: "muted small list-footnote", "{last}" }
         }
     }
 }
@@ -265,7 +304,7 @@ fn GoalSettings() -> Element {
         weight,
         rate,
         weekly_kg,
-        eta,
+        weeks_to_goal,
         ..
     } = goal_numbers(&state, &coach.read());
     let unit = prefs::weight_symbol();
@@ -288,7 +327,13 @@ fn GoalSettings() -> Element {
                     span { class: "muted", "Goal {unit}" }
                 }
                 div { class: "stat",
-                    span { class: "num", "{eta}" }
+                    span { class: "num",
+                        match weeks_to_goal {
+                            Some(1) => rsx! { "1 week" },
+                            Some(weeks) => rsx! { "{weeks} weeks" },
+                            None => rsx! { "—" },
+                        }
+                    }
                     span { class: "muted", "Estimated" }
                 }
             }
@@ -516,7 +561,7 @@ fn ProgramSettings() -> Element {
     }
 }
 
-/// Each day's calories, stacked by protein, fat and carbs.
+/// Show one daily split for even targets and all seven bars when energy shifts.
 #[component]
 fn TargetsChart() -> Element {
     let coach = use_context::<Memo<CoachSnapshot>>();
@@ -547,28 +592,37 @@ fn TargetsChart() -> Element {
     ];
 
     rsx! {
-        div { class: "section-head",
-            h2 { "This week's targets" }
-            span { class: "card-head-note", "Avg {prefs::energy_text(average)}" }
-        }
-        section { class: "card",
-            div { class: "plan-bars",
-                for (i , (_ , letter)) in WEEKDAYS.iter().enumerate() {
-                    div { key: "{i}", class: "plan-col",
-                        if shifted {
+        section { class: if shifted { "plan-targets shifted" } else { "plan-targets" },
+            div { class: "targets-heading",
+                h2 { "This week’s targets" }
+                span { "Mon to Sun" }
+            }
+            div { class: "target-daily",
+                "{energy(average)} "
+                small {
+                    "{prefs::energy_symbol()} per day"
+                    if shifted { " on average" }
+                }
+            }
+            if shifted {
+                div { class: "plan-bars",
+                    for (i, (_, letter)) in WEEKDAYS.iter().enumerate() {
+                        div { key: "{i}", class: "plan-col",
                             span { class: "plan-kcal", {prefs::energy(week[i].kcal)} }
+                            div { class: "plan-stack", style: "height: {week[i].kcal / bar_max * 100.0}%",
+                                MacroSegments { targets: week[i] }
+                            }
+                            span { class: "plan-day", "{letter}" }
                         }
-                        div { class: "plan-stack", style: "height: {week[i].kcal / bar_max * 100.0}%",
-                            div { class: "seg protein", style: "flex: {week[i].protein_g * 4.0}" }
-                            div { class: "seg fat", style: "flex: {week[i].fat_g * 9.0}" }
-                            div { class: "seg carbs", style: "flex: {week[i].carbs_g * 4.0}" }
-                        }
-                        span { class: "plan-day", "{letter}" }
                     }
+                }
+            } else {
+                div { class: "target-ribbon", aria_hidden: "true",
+                    MacroSegments { targets: week[0] }
                 }
             }
             div { class: "plan-legend",
-                for (label , tone , text) in legend {
+                for (label, tone, text) in legend {
                     div { key: "{tone}", class: "plan-legend-item tone-{tone}",
                         span { class: "plan-legend-label", "{label}" }
                         span { class: "plan-legend-value", "{text}" }
@@ -576,6 +630,15 @@ fn TargetsChart() -> Element {
                 }
             }
         }
+    }
+}
+
+#[component]
+fn MacroSegments(targets: MacroTargets) -> Element {
+    rsx! {
+        div { class: "seg protein", style: "flex: {targets.protein_g * KCAL_PER_G_PROTEIN}" }
+        div { class: "seg fat", style: "flex: {targets.fat_g * KCAL_PER_G_FAT}" }
+        div { class: "seg carbs", style: "flex: {targets.carbs_g * KCAL_PER_G_CARBS}" }
     }
 }
 

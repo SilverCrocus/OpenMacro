@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+  <radialGradient id="roast-skin" cx=".32" cy=".08" r=".93">
+    <stop stop-color="#ffdc82"/>
+    <stop offset=".36" stop-color="#ffac3a"/>
+    <stop offset=".74" stop-color="#da5b18"/>
+    <stop offset="1" stop-color="#912819"/>
+  </radialGradient>
+  <radialGradient id="roast-leg" cx=".38" cy=".24" r=".78">
+    <stop stop-color="#ffd075"/>
+    <stop offset=".4" stop-color="#ff9f32"/>
+    <stop offset=".76" stop-color="#e2601d"/>
+    <stop offset="1" stop-color="#a8371a"/>
+  </radialGradient>
+  <linearGradient id="roast-bone" x1=".3" y1=".2" x2=".85" y2=".72">
+    <stop stop-color="#fffef2"/>
+    <stop offset=".66" stop-color="#ffeac5"/>
+    <stop offset="1" stop-color="#efb684"/>
+  </linearGradient>
+  <radialGradient id="roast-herbs" cx=".32" cy=".08" r="1">
+    <stop stop-color="#ccf766"/>
+    <stop offset=".5" stop-color="#62dd49"/>
+    <stop offset="1" stop-color="#079456"/>
+  </radialGradient>
+  <radialGradient id="roast-lemon" cx=".35" cy=".1" r=".96">
+    <stop stop-color="#fff8a3"/>
+    <stop offset=".7" stop-color="#ffdf38"/>
+    <stop offset="1" stop-color="#ffad14"/>
+  </radialGradient>
+</defs>
+<path d="M5 27C7 13 19 7 31 10C45 12 51 23 50 37C49 51 39 55 26 53C12 53 1 44 5 27Z" fill="#862822"/>
+<path d="M4 30C5 14 17 6 30 9C42 11 51 22 49 34C48 46 36 51 23 49C10 48 3 41 4 30Z" fill="url(#roast-skin)"/>
+<path d="M11 23Q14 16 21 15M25 14H26" stroke="#fff1b7" stroke-width="3" stroke-linecap="round"/>
+<path d="M13 30Q18 27 19 22C21 19 24 22 21 26Q18 31 13 30ZM19 35Q25 30 28 20C30 16 33 19 31 23Q27 33 19 35ZM29 35Q35 28 36 21C38 18 41 21 39 25Q36 33 29 35Z" fill="#9d3e18"/>
+<path d="M44 24L50 16C47 9 55 5 58 12C64 12 64 21 56 20L50 29Z" fill="url(#roast-bone)"/>
+<path d="M24 37C28 28 37 31 42 24C46 18 55 26 52 31C48 38 53 52 40 55C27 58 18 48 24 37Z" fill="#802025"/>
+<path d="M25 36C30 27 37 31 42 22C45 16 56 23 53 29C49 34 52 46 44 51C33 58 19 49 25 36Z" fill="url(#roast-leg)"/>
+<path d="M30 38Q32 35 36 34M44 25L45 24" stroke="#ffebaa" stroke-width="3" stroke-linecap="round"/>
+<path d="M40 34Q43 39 47 39Q49 42 45 42Q40 40 40 34ZM34 40Q37 45 43 45Q45 48 41 48Q35 47 34 40Z" fill="#9b371b"/>
+<path d="M14 52Q1 52 3 36Q18 38 14 52ZM14 49Q13 35 26 35Q26 48 14 49ZM41 54Q46 42 61 44Q59 57 41 54Z" fill="url(#roast-herbs)"/>
+<path d="M13 51L8 43M15 48L21 40M43 53L54 48" stroke="#158853" stroke-width="1.9" stroke-linecap="round"/>
+<g transform="translate(-1 0) rotate(-16 21 48)">
+  <path d="M7 47H35C35 65 7 65 7 47Z" fill="#f9ac19"/>
+  <path d="M7 45H35C35 62 7 62 7 45Z" fill="url(#roast-lemon)" stroke="#fff496" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M14 54L21 45L28 54M21 46V56" stroke="#fffbd5" stroke-width="1.5" stroke-linecap="round"/>
+</g>
+</svg>

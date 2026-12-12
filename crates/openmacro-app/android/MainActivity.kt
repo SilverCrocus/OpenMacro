@@ -9,14 +9,20 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
+import android.view.View
 import android.webkit.WebView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -36,8 +42,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.CompletableFuture
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -45,12 +56,145 @@ import org.json.JSONObject
 
 typealias BuildConfig = dev.openmacro.app.BuildConfig
 
+// Newer targets draw under the bars on Android 15+. Reserve their actual
+// bounds for the WebView and Health Connect disclosure. Consume them once
+// here so WebView safe-area CSS won't add the same padding again.
+private fun Activity.fitSystemBars() {
+    if (Build.VERSION.SDK_INT < 35 || applicationInfo.targetSdkVersion < 35) return
+    val content = findViewById<View>(android.R.id.content)
+    content.setBackgroundColor(0xff0b1120.toInt())
+    ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+        val safe = insets.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                or WindowInsetsCompat.Type.ime()
+        )
+        view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+        WindowInsetsCompat.CONSUMED
+    }
+    ViewCompat.requestApplyInsets(content)
+}
+
 class MainActivity : WryActivity() {
     private var webView: WebView? = null
 
+    private external fun bindContext(context: Context)
+
+    // Only the UI thread touches pendingSave. Older Android has no shared
+    // Downloads collection. Request access to one destination, once.
+    private var pendingSave: CompletableFuture<Uri?>? = null
+    private val savePicker = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val request = pendingSave ?: return@registerForActivityResult
+        pendingSave = null
+        val uri = result.data?.data
+        when {
+            result.resultCode == RESULT_CANCELED -> request.complete(null)
+            result.resultCode == RESULT_OK && uri?.scheme == "content" -> request.complete(uri)
+            else -> request.completeExceptionally(IllegalStateException())
+        }
+    }
+
+    override fun onDestroy() {
+        pendingSave?.complete(null)
+        pendingSave = null
+        super.onDestroy()
+    }
+
+    // Called over JNI on a Rust worker. Keep the original JSON restorable
+    // as-is. A single ZIP avoids three consecutive prompts for CSV files.
+    fun saveDocument(names: Array<String>, data: Array<ByteArray>): Int {
+        val backup = names.size == 1
+        // Old Downloads appends a duplicate counter *after* .json, which
+        // makes a second backup hard to open after moving to another phone.
+        val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"))
+        val name = if (backup) {
+            "${names.single().removeSuffix(".json")}-$time.json"
+        } else {
+            "openmacro-csv-${LocalDate.now()}-$time.zip"
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (backup) "application/json" else "application/zip"
+            putExtra(Intent.EXTRA_TITLE, name)
+        }
+        val choice = CompletableFuture<Uri?>()
+        runOnUiThread {
+            if (isFinishing || isDestroyed || pendingSave != null) {
+                choice.completeExceptionally(IllegalStateException())
+                return@runOnUiThread
+            }
+            pendingSave = choice
+            try {
+                savePicker.launch(intent)
+            } catch (e: Exception) {
+                pendingSave = null
+                choice.completeExceptionally(e)
+            }
+        }
+        return try {
+            val uri = choice.get() ?: return 0
+            val output = contentResolver.openOutputStream(uri, "wt") ?: return -1
+            output.use { stream ->
+                if (backup) {
+                    stream.write(data.single())
+                } else {
+                    ZipOutputStream(stream.buffered()).use { zip ->
+                        names.forEachIndexed { index, file ->
+                            zip.putNextEntry(ZipEntry(file))
+                            zip.write(data[index])
+                            zip.closeEntry()
+                        }
+                    }
+                }
+            }
+            1
+        } catch (_: Exception) {
+            -1
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fitSystemBars()
+        // The bundled interpreter uses optional chaining and nullish
+        // coalescing. A factory WebView can predate both or be absent.
+        val provider = WebView.getCurrentWebViewPackage()
+        val major = provider?.versionName?.substringBefore('.')?.toIntOrNull()
+        if (provider == null || (major != null && major < 80)) {
+            showWebViewHelp()
+            return
+        }
         HealthBridge.register(this)
+        // Only now have Tao and Wry installed the activity and window.
+        bindContext(applicationContext)
+    }
+
+    // Native views work even when Android cannot create a WebView.
+    private fun showWebViewHelp() {
+        val unit = resources.displayMetrics.density
+        val pad = (28 * unit).toInt()
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, 2 * pad, pad, pad)
+        }
+        fun line(label: String, size: Float, color: Int, bold: Boolean = false) {
+            column.addView(TextView(this).apply {
+                text = label
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(typeface, Typeface.BOLD)
+                setPadding(0, 0, 0, pad / 2)
+            })
+        }
+        line("OpenMacro", 19f, 0xff42dfa8.toInt(), true)
+        line("Update Android System WebView", 28f, 0xfff8faff.toInt(), true)
+        line("OpenMacro needs WebView to display your diary. Enable it and check for updates to Android System WebView or Chrome in your app store. Then reopen OpenMacro.", 17f, 0xffd8e1f2.toInt())
+        line("Keep OpenMacro installed. Clearing storage or uninstalling can erase your diary.", 17f, 0xffd8e1f2.toInt())
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(0xff0b1120.toInt())
+            addView(column)
+        })
     }
 
     override fun onWebViewCreate(webView: WebView) {
@@ -59,6 +203,21 @@ class MainActivity : WryActivity() {
         // the page's bar itself; main.css hides the ones inside the page.
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
+    }
+
+    // Invoked by feedback.rs over JNI. Use the foreground view and honour
+    // system touch settings without requiring a vibration permission.
+    fun openMacroFeedback(confirm: Boolean) {
+        runOnUiThread {
+            val view = webView ?: return@runOnUiThread
+            if (!view.hasWindowFocus()) return@runOnUiThread
+            val effect = when {
+                confirm && Build.VERSION.SDK_INT >= 30 -> HapticFeedbackConstants.CONFIRM
+                confirm -> HapticFeedbackConstants.VIRTUAL_KEY
+                else -> HapticFeedbackConstants.CLOCK_TICK
+            }
+            view.performHapticFeedback(effect)
+        }
     }
 
     override fun onResume() {
@@ -361,6 +520,7 @@ object HttpBridge {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 30_000
             connection.readTimeout = 120_000
             connection.doOutput = true
@@ -417,5 +577,6 @@ class HealthPrivacyActivity : AppCompatActivity() {
             addView(body)
         }
         setContentView(ScrollView(this).apply { addView(column) })
+        fitSystemBars()
     }
 }

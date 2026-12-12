@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+<radialGradient id="whole-eggs-bun" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffe29e"/>
+<stop offset="33%" stop-color="#ffbc50"/>
+<stop offset="70%" stop-color="#ef8831"/>
+<stop offset="100%" stop-color="#af4716"/>
+</radialGradient>
+<radialGradient id="whole-eggs-cream" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdf2"/>
+<stop offset="33%" stop-color="#fff3d6"/>
+<stop offset="70%" stop-color="#ffcf8f"/>
+<stop offset="100%" stop-color="#ffab63"/>
+</radialGradient>
+<radialGradient id="whole-eggs-wheat" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffffb9"/>
+<stop offset="33%" stop-color="#ffc969"/>
+<stop offset="70%" stop-color="#dc8b38"/>
+<stop offset="100%" stop-color="#b9622c"/>
+</radialGradient>
+<radialGradient id="whole-eggs-white" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#ffffff"/>
+<stop offset="33%" stop-color="#f6fbff"/>
+<stop offset="70%" stop-color="#dce4ff"/>
+<stop offset="100%" stop-color="#9dbcef"/>
+</radialGradient>
+<radialGradient id="whole-eggs-gold" cx=".32" cy=".05" r="1.05" fx=".33" fy=".01">
+<stop offset="0%" stop-color="#fffdca"/>
+<stop offset="33%" stop-color="#ffe871"/>
+<stop offset="70%" stop-color="#fdb937"/>
+<stop offset="100%" stop-color="#ee7326"/>
+</radialGradient>
+</defs>
+<g transform="translate(42 27) rotate(17)">
+<path d="M0-23C-15-23-30 23 0 23C30 23 15-23 0-23Z" fill="url(#whole-eggs-bun)"/>
+<ellipse cx="-7" cy="-11" rx="7" ry="3.4299999999999997" fill="#fff" opacity="0.84" transform="rotate(-54 -7 -11)"/>
+</g>
+<g transform="translate(21 34) rotate(-17)">
+<path d="M0-23C-15-23-30 23 0 23C30 23 15-23 0-23Z" fill="url(#whole-eggs-cream)"/>
+<ellipse cx="-7" cy="-11" rx="7" ry="3.4299999999999997" fill="#fff" opacity="0.84" transform="rotate(-54 -7 -11)"/>
+</g>
+<g transform="rotate(-23 43 43)">
+<ellipse cx="43" cy="44" rx="19" ry="14" fill="url(#whole-eggs-wheat)"/>
+<ellipse cx="43" cy="41" rx="19" ry="14" fill="url(#whole-eggs-white)"/>
+<circle cx="44" cy="40" r="9.7" fill="url(#whole-eggs-gold)"/>
+<ellipse cx="40" cy="36" rx="4" ry="1.96" fill="#fff" opacity="0.84" transform="rotate(-36 40 36)"/>
+</g>
+</svg>
