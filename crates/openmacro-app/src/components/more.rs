@@ -419,7 +419,7 @@ const PICK_BACKUP_JS: &str = "
 /// Saving everything to one backup file, and restoring from one.
 #[cfg(not(target_arch = "wasm32"))]
 #[component]
-fn BackupData() -> Element {
+pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
     use crate::backup::BackupFile;
 
     let mut state = use_context::<AppState>();
@@ -434,35 +434,39 @@ fn BackupData() -> Element {
     };
 
     rsx! {
-        h3 { class: "section-title", "Backup" }
-        p { class: "muted small",
-            "Save everything to one file: food log, weigh-ins, check-ins, your foods and recipes, favorites and settings. Keep it somewhere safe, such as {cloud}, to restore on a new phone."
+        if !restore_only {
+            h3 { class: "section-title", "Backup" }
+            p { class: "muted small",
+                "Save everything to one file: food log, weigh-ins, check-ins, your foods and recipes, favorites and settings. Keep it somewhere safe, such as {cloud}, to restore on a new phone."
+            }
         }
         div { class: "button-row",
-            button {
-                disabled: busy(),
-                onclick: move |_| {
-                    busy.set(true);
-                    outcome.set(None);
-                    let snapshot = state.persist.read().snapshot();
-                    spawn(async move {
-                        let result = match snapshot {
-                            Some(data) => {
-                                let file = BackupFile::new(data, chrono::Utc::now());
-                                export::save(vec![export::ExportFile {
-                                    name: file.file_name(),
-                                    mime: "application/json",
-                                    contents: file.to_json(),
-                                }])
-                                .await
-                            }
-                            None => Err("Couldn't read your data.".into()),
-                        };
-                        outcome.set(Some(result));
-                        busy.set(false);
-                    });
-                },
-                "Save backup"
+            if !restore_only {
+                button {
+                    disabled: busy(),
+                    onclick: move |_| {
+                        busy.set(true);
+                        outcome.set(None);
+                        let snapshot = state.persist.read().snapshot();
+                        spawn(async move {
+                            let result = match snapshot {
+                                Some(data) => {
+                                    let file = BackupFile::new(data, chrono::Utc::now());
+                                    export::save(vec![export::ExportFile {
+                                        name: file.file_name(),
+                                        mime: "application/json",
+                                        contents: file.to_json(),
+                                    }])
+                                    .await
+                                }
+                                None => Err("Couldn't read your data.".into()),
+                            };
+                            outcome.set(Some(result));
+                            busy.set(false);
+                        });
+                    },
+                    "Save backup"
+                }
             }
             button {
                 onclick: move |_| {
@@ -477,7 +481,7 @@ fn BackupData() -> Element {
                         }
                     });
                 },
-                "Restore from file"
+                if restore_only { "Restore a backup" } else { "Restore from file" }
             }
         }
         if let Some(summary) = pending_summary {
@@ -493,6 +497,7 @@ fn BackupData() -> Element {
                             let result = state.persist.write().restore(&backup.data);
                             if result.is_ok() {
                                 state.reload();
+                                if restore_only { super::toast::show("Backup restored.".into(),None); }
                             }
                             outcome.set(Some(result.map(|_| "Backup restored.".to_string())));
                         },
@@ -525,7 +530,7 @@ fn HealthConnect() -> Element {
 fn BackupData() -> Element {
     rsx! {
         h3 { class: "section-title", "Backup" }
-        p { class: "muted small", "Backups are available in the Android app." }
+        p { class: "muted small", "Backups are available in the iOS and Android apps." }
     }
 }
 

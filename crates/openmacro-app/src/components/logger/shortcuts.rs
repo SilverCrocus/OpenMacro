@@ -22,6 +22,7 @@ pub(super) fn Shortcuts(
     recent: Vec<FoundFood>,
     hint: String,
     mut shelf: Signal<Shelf>,
+    mut query: Signal<String>,
     on_select: EventHandler<Food>,
 ) -> Element {
     let state = use_context::<AppState>();
@@ -73,6 +74,21 @@ pub(super) fn Shortcuts(
         }
         if show_recent {
             if recent.is_empty() {
+                if state.log.read().is_empty() {
+                    section { class: "starter-search",
+                        h3 { "Try a search" }
+                        div {
+                            for (term, art) in examples(plate.hour) {
+                                button { key: "{term}", aria_label: "Search for {term}",
+                                    onclick: move |_| query.set(term.to_string()),
+                                    {food_icon(art)}
+                                    "{term}"
+                                }
+                            }
+                        }
+                        p { "Foods you log will appear in Recent." }
+                    }
+                }
                 p { class: "muted pad", "{hint}" }
             } else {
                 ResultSection { title: "", foods: recent, on_select }
@@ -101,6 +117,29 @@ pub(super) fn Shortcuts(
                 },
             }
         }
+    }
+}
+
+/// These open ordinary search results and never add a sample portion.
+fn examples(hour: u32) -> [(&'static str, &'static str); 6] {
+    if (4..11).contains(&hour) {
+        [
+            ("Oats", "Oats"),
+            ("Egg", "Egg, whole"),
+            ("Coffee", "Coffee"),
+            ("Banana", "Banana"),
+            ("Avocado", "Avocado"),
+            ("Yogurt", "Yogurt"),
+        ]
+    } else {
+        [
+            ("Chicken", "Chicken breast"),
+            ("Rice", "White rice"),
+            ("Salmon", "Salmon"),
+            ("Pasta", "Pasta"),
+            ("Broccoli", "Broccoli"),
+            ("Avocado", "Avocado"),
+        ]
     }
 }
 
@@ -286,6 +325,25 @@ fn MealReview(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_search_examples_have_art_and_web_results() {
+        use crate::food_icon::{Picture, food_icon};
+        for hour in [7, 13, 19] {
+            for (term, art) in examples(hour) {
+                assert!(matches!(food_icon(art), Picture::Art(_)), "{art}");
+                assert!(
+                    !crate::foods::search(&crate::foods::FOODS, term).is_empty(),
+                    "{term}"
+                );
             }
         }
     }

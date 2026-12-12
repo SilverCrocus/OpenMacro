@@ -392,6 +392,7 @@ pub struct Copying {
 /// Everything saved on the device, read in one go.
 struct Saved {
     data: Data,
+    new_install: bool,
     region: FoodRegion,
     custom_foods: Vec<Food>,
     favorites: Vec<Food>,
@@ -402,10 +403,11 @@ struct Saved {
 
 impl Saved {
     fn read(persist: &Persistence) -> Self {
+        let existing = persist.load();
         Self {
-            data: persist
-                .load()
-                .unwrap_or_else(|| Data::empty(default_profile())),
+            new_install: existing.is_none()
+                && (cfg!(target_arch = "wasm32") || persist.location().is_some()),
+            data: existing.unwrap_or_else(|| Data::empty(default_profile())),
             region: persist
                 .load_region()
                 .and_then(|code| FoodRegion::from_code(&code))
@@ -427,6 +429,7 @@ impl Saved {
 /// immediately; profile, goal and program are saved by an effect in `App`.
 #[derive(Clone, Copy)]
 pub struct AppState {
+    pub new_install: bool,
     pub log: Signal<Vec<LogEntry>>,
     pub weigh_ins: Signal<Vec<WeighIn>>,
     pub day_status: Signal<BTreeMap<NaiveDate, DayStatus>>,
@@ -474,6 +477,7 @@ impl AppState {
         let persist = Persistence::open();
         let Saved {
             data,
+            new_install,
             region,
             custom_foods,
             favorites,
@@ -482,6 +486,7 @@ impl AppState {
             measurements,
         } = Saved::read(&persist);
         Self {
+            new_install,
             region: Signal::new(region),
             custom_foods: Signal::new(custom_foods),
             favorites: Signal::new(favorites),
@@ -531,6 +536,8 @@ impl AppState {
         if let Some(prefs) = self.persist.peek().load_prefs() {
             *crate::prefs::PREFS.write() = prefs;
         }
+        // Never put a restored account back into first-run setup.
+        crate::prefs::PREFS.write().setup = crate::prefs::Setup::Finished;
         // Whether Health Connect is on stays as it was on this phone; the
         // restored days are written to it again.
         crate::health::SETTINGS.write().written.clear();
@@ -559,6 +566,25 @@ impl AppState {
     /// True when the account has no history at all.
     pub fn is_empty(&self) -> bool {
         self.log.read().is_empty() && self.weigh_ins.read().is_empty()
+    }
+
+    /// Setup can replace only an untouched starting profile. In particular,
+    /// a manual plan can exist long before the first food or weight log.
+    pub fn can_start_setup(&self) -> bool {
+        let defaults = Data::empty(default_profile());
+        self.is_empty()
+            && self.day_status.read().is_empty()
+            && self.measurements.read().is_empty()
+            && self.check_ins.read().is_empty()
+            && self.manual_targets.read().is_none()
+            && self.profile.read().eq(&defaults.profile)
+            && self.goal.read().eq(&defaults.goal)
+            && self.program.read().eq(&defaults.program)
+            && self.coach_settings.read().eq(&defaults.coach_settings)
+            && self.custom_foods.read().is_empty()
+            && self.recipes.read().is_empty()
+            && self.favorites.read().is_empty()
+            && self.plate.read().items.is_empty()
     }
 
     /// Replaces everything, e.g. to load demo data or clear the account.

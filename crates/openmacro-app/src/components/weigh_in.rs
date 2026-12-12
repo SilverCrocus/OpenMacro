@@ -18,7 +18,7 @@ fn latest(readings: &[WeighIn], date: NaiveDate) -> Option<WeighIn> {
         .copied()
 }
 
-fn parse_weight(text: &str, unit: WeightUnit) -> Option<f64> {
+pub(super) fn parse_weight(text: &str, unit: WeightUnit) -> Option<f64> {
     let text = text.trim().replace(',', ".");
     if !text.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
         return None;

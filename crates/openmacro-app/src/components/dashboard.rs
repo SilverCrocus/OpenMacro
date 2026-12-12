@@ -396,19 +396,22 @@ pub fn Dashboard() -> Element {
         }
         if empty {
             section { class: "card welcome",
-                h2 { "Welcome to OpenMacro" }
-                p { "Use + to log your first meal. Weigh in over time to refine your daily estimate." }
-                div { class: "welcome-actions",
-                    Link { to: Route::MoreSection { section: "profile".into() },
-                        "Edit profile" Icon { name: "right" }
-                    }
-                    // Keep demo data out of real history and Health Connect.
-                    if cfg!(target_arch = "wasm32") {
-                        button {
-                            class: "primary",
-                            onclick: move |_| state.replace_data(crate::seed::demo(today)),
-                            "Explore with demo data"
+                if prefs::PREFS.read().setup == prefs::Setup::Skipped && state.can_start_setup() {
+                    h2 { "Set your own targets" }
+                    p { "The dial shows example targets until you set up your profile." }
+                    div { class: "welcome-actions",
+                        button { class: "primary", onclick: move |_| prefs::PREFS.write().setup = prefs::Setup::Pending,
+                            "Set up my plan"
                         }
+                    }
+                } else {
+                    h2 { "Log your first meal" }
+                    p { "Use + to add food or try Near me to find a meal that fits." }
+                    div { class: "welcome-actions",
+                        Link { to: Route::MoreSection { section: "profile".into() },
+                            "Edit profile" Icon { name: "right" }
+                        }
+                        button { class: "primary", onclick: move |_| state.open_plate(today,current_hour()), "Log food" }
                     }
                 }
             }

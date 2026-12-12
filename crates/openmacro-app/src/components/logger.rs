@@ -583,7 +583,7 @@ fn SearchTab(
             }
         }
         if q.trim().is_empty() {
-            Shortcuts { recent, hint, shelf, on_select }
+            Shortcuts { recent, hint, shelf, on_select, query }
         } else if !favorites.is_empty() {
             ResultSection { key: "Favorites-{q}", title: "Favorites", foods: favorites, on_select }
         } else if results.is_empty() {
