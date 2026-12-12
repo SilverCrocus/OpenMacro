@@ -25,7 +25,7 @@ cargo fmt --all --check
 dx serve --package openmacro-app --platform web
 ```
 
-The web preview runs in your browser and keeps data in memory only. It's the quickest way to work on the UI: open **More > Replace with demo data** for a filled-in account.
+The web preview runs in your browser and keeps data in memory only. Tap **Explore with demo data** at first launch or **More → Backup and export → Replace with demo data** for a filled-in account. Reload for another clean setup. Native builds keep the user's history separate and offer backup restore.
 
 CI runs the same checks, plus checks of the web (wasm) and iOS builds:
 

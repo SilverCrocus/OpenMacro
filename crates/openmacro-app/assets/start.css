@@ -1,0 +1,120 @@
+/* First launch uses the same dial, food illustrations and type as Dashboard. */
+.app.first-run::after { content: none; }
+.setup {
+  --gutter: clamp(20px, 6vw, 32px);
+  padding: calc(env(safe-area-inset-top) + 12px) var(--gutter) calc(env(safe-area-inset-bottom) + 14px);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.setup-head, .setup-row, .setup-head strong, .setup-weigh { display: flex; align-items: center; }
+.setup-head, .setup-row { justify-content: space-between; }
+.setup-head { gap: 18px; }
+.setup-head strong { font-size: 23px; letter-spacing: -.05em; gap: 6px; font-weight: 730; }
+.setup-head strong .icon { width: 30px; height: 30px; margin-left: -3px; }
+.setup-head .icon-btn { width: 44px; height: 44px; margin-left: -10px; }
+.setup-skip { margin-right: -10px; padding: 0 10px; background: none; color: var(--muted); font-size: 15px; min-height: 44px; }
+.setup-progress { display: flex; max-width: 216px; gap: 5px; flex: 1; }
+.setup-progress span { flex: 1; height: 5px; border-radius: 3px; background: var(--surface-2); }
+.setup-progress .reached { background: var(--accent); }
+.setup-step { margin: clamp(22px, 4vh, 42px) 0 18px; flex: 1; }
+.setup-step h1 { font-size: clamp(30px, 8.8vw, 40px); letter-spacing: -.054em; max-width: 11em; text-wrap: balance; outline: none; }
+.setup-step p { color: var(--muted); font-size: 16px; letter-spacing: -.012em; line-height: 1.5; margin: 12px 0 24px; text-wrap: pretty; }
+.setup-step .setup-note { font-size: 13px; margin: 16px 0 0; }
+.setup-art {
+  width: min(78vw, 36vh, 350px);
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1;
+  margin: auto auto clamp(22px, 4vh, 48px);
+}
+.setup-step:has(.setup-art) { display: flex; flex-direction: column; margin-top: 14px; }
+.setup-step:has(.setup-art) h1 { font-size: clamp(37px,10.6vw,54px); line-height: 1.04; letter-spacing: -.058em; }
+.setup-step:has(.setup-art) h1 em { font-style: normal; color: var(--accent); }
+.setup-step:has(.setup-art) p { margin-bottom: 0; }
+.setup-step:has(.setup-art) .setup-note { margin-bottom: auto; }
+.setup-art::before {
+  content: ""; position: absolute; inset: -12% -4%; z-index: -1;
+  background: radial-gradient(closest-side, var(--glow-center), transparent);
+}
+.setup-art .dial-fill { filter: drop-shadow(0 0 10px color-mix(in srgb,currentColor 38%,transparent)); }
+.setup-art img { position: absolute; filter: drop-shadow(0 9px 8px #050c2129); }
+.setup-bowl { width: 62%; top: 16%; left: 19%; transform: rotate(-8deg); }
+.setup-egg { width: 24%; top: -2%; left: 3%; transform: rotate(-18deg); }
+.setup-fruit { width: 28%; bottom: 3%; right: 2%; transform: rotate(19deg); }
+.setup-berry { width: 19%; bottom: 9%; left: 5%; transform: rotate(-13deg); }
+.setup-controls { margin-top: 8px; }
+.setup-controls .primary, .setup-alternate, .setup-controls > .button-row button {
+  display: block; width: 100%; min-height: 52px; font-weight: 660; font-size: 16px; letter-spacing: -.014em;
+}
+.setup-controls .error { font-size: 14px; margin-bottom: 14px; }
+.setup-alternate, .setup-controls > .button-row button { color: var(--muted); background: none; font-weight: 570; font-size: 15px; }
+.setup-controls > .button-row { margin: 0; }
+.setup-controls .restore-confirm { padding: 12px 0; }
+.setup-row { padding: 10px 0; gap: 10px; border-bottom: 1px solid var(--hairline); min-height: 68px; font-size: 16px; font-weight: 560; }
+.setup-row > :last-child { width: 56%; min-width: 0; }
+.setup-row > strong { text-align: right; }
+.setup-switch { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border-radius: 25px; padding: 3px; }
+.setup-switch button { padding: 0; font-size: 14px; letter-spacing: -.015em; color: var(--muted); background: transparent; min-height: 44px; }
+.setup-switch button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+.setup-input { display: flex; align-items: center; background: var(--surface); border-radius: 14px; }
+.setup-input:focus-within { outline: 2px solid var(--accent); }
+.setup-input input {
+  background: none; border: none; text-align: right; min-width: 0; width: 100%;
+  min-height: 50px; font-size: 19px; font-weight: 630; letter-spacing: -.03em;
+}
+.setup-input input:focus { outline: none; }
+.setup-input small { color: var(--muted); font-size: 14px; margin-right: 14px; }
+.setup-activity, .setup-aim { display: grid; gap: 10px; }
+.setup-activity button, .setup-aim button {
+  border-radius: 18px; background: var(--surface); padding: 15px 13px; text-align: left; border: 1.5px solid transparent;
+  display: flex; gap: 12px; align-items: center;
+}
+.setup-activity button[aria-pressed=true], .setup-aim button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+.setup-activity button > .icon { margin-left: auto; width: 18px; height: 18px; flex: none; }
+.setup-activity strong { font-weight: 640; font-size: 16px; letter-spacing: -.025em; }
+.setup-activity small { display: block; font-weight: 450; color: var(--muted); font-size: 13px; margin-top: 3px; letter-spacing: -.013em; }
+.activity-level { display: flex; align-items: end; height: 25px; gap: 2px; color: var(--accent); }
+.activity-level i { display: block; width: 4px; height: 28%; background: currentColor; opacity: .24; border-radius: 5px; }
+.activity-level i:nth-child(2) { height: 46%; }
+.activity-level i:nth-child(3) { height: 64%; }
+.activity-level i:nth-child(4) { height: 82%; }
+.activity-level i:nth-child(5) { height: 100%; }
+.activity-level i.filled { opacity: 1; }
+.setup-aim { grid-template-columns: repeat(3,minmax(0,1fr)); margin: 30px 0 20px; }
+.setup-aim button { flex-direction: column; justify-content: center; font-weight: 620; font-size: 15px; padding: 18px 0; }
+.setup-aim svg { width: 53px; }
+.setup-weigh { color: var(--muted); justify-content: center; gap: 9px; font-size: 14px; min-height: 48px; margin-top: 24px; cursor: pointer; }
+.setup-weigh input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.setup-total { width: min(62vw, 29vh, 300px); position: relative; margin: 0 auto 20px; container-type: inline-size; }
+.setup-total div { position: absolute; inset: 0; display: grid; justify-items: center; align-content: center; }
+.setup-total strong { font-size: 42px; font-size: 19cqi; font-weight: 745; letter-spacing: -.055em; }
+.setup-total span { color: var(--muted); font-size: 14px; }
+.setup-macros { display: grid; grid-template-columns: repeat(3,1fr); font-size: 15px; text-align: center; font-weight: 570; }
+.setup-macros span + span { border-left: 1px solid var(--border); }
+.setup-macros strong { display: block; color: var(--text); font-size: 22px; letter-spacing: -.04em; margin-top: 3px; }
+@media (max-height: 740px), (max-width: 350px) {
+  .setup { --gutter: 18px; padding-top: calc(env(safe-area-inset-top) + 6px); padding-bottom: calc(env(safe-area-inset-bottom) + 6px); }
+  .setup-step { margin-top: 14px; margin-bottom: 12px; }
+  .setup-step p { font-size: 15px; margin-bottom: 16px; }
+  .setup-step .setup-note { margin-top: 10px; }
+  .setup-row { min-height: 58px; padding: 5px 0; }
+  .setup-activity button { padding: 10px; gap: 8px; }
+  .setup-activity small { font-size: 12px; }
+  .setup-activity strong { font-size: 15px; }
+  .setup-weigh { margin-top: 10px; font-size: 13px; }
+  .setup-art { width: min(78vw,32vh); margin-bottom: 20px; }
+  .setup-switch button { font-size: 13px; }
+  .setup-aim { gap: 6px; }
+}
+.setup-macros .protein { color: var(--protein); }
+.setup-macros .fat { color: var(--fat); }
+.setup-macros .carbs { color: var(--carbs); }
+
+/* The first search gives way to the user's own recent foods. */
+.starter-search { margin: 20px 0; }
+.starter-search h3 { font-size: 19px; letter-spacing: -.035em; color: var(--text); }
+.starter-search > div { display: grid; gap: 9px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.starter-search button { display: grid; justify-items: center; gap: 6px; padding: 13px 0; background: var(--surface); border-radius: 17px; font-size: 14px; }
+.starter-search p, .starter-search + p { margin: 12px 0 0; color: var(--muted); font-size: 14px; }

@@ -22,6 +22,7 @@ mod near_map;
 mod plan;
 mod recipe;
 mod scan;
+mod start;
 pub mod toast;
 mod update;
 mod weigh_in;
@@ -53,16 +54,32 @@ pub fn Shell() -> Element {
 
     // Each tab starts at the top instead of inheriting the previous tab's scroll position.
     let route = use_route::<Route>();
-    use_effect(use_reactive((&route,), |_| {
+    // A deep link always wins over first-run setup.
+    let deep_link = !matches!(route, Route::Dashboard {});
+    use_hook(move || {
+        if deep_link && crate::prefs::PREFS.peek().setup == crate::prefs::Setup::Pending {
+            crate::prefs::PREFS.write().setup = crate::prefs::Setup::Skipped;
+        }
+    });
+    let setup = !deep_link
+        && crate::prefs::PREFS.read().setup == crate::prefs::Setup::Pending
+        && state.can_start_setup()
+        && !plate_open
+        && !check_in_open;
+    use_effect(use_reactive((&route, &setup), |_| {
         document::eval("window.scrollTo(0, 0)");
     }));
     #[cfg(target_os = "android")]
     crate::back::use_system_back(route != Route::Dashboard {});
 
     rsx! {
-        div { class: "app",
-            main { class: if matches!(route, Route::Dashboard {}) { "content dashboard" } else { "content" }, Outlet::<Route> {} }
-            NavBar {}
+        div { class: "app", class: if setup { "first-run" },
+            if setup {
+                start::Start {}
+            } else {
+                main { class: if matches!(route, Route::Dashboard {}) { "content dashboard" } else { "content" }, Outlet::<Route> {} }
+                NavBar {}
+            }
             if plate_open {
                 Logger {}
             }

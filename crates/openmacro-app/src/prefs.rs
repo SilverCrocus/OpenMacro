@@ -75,6 +75,20 @@ impl FoodEntryTab {
     }
 }
 
+/// Existing preference files predate guided setup. Only fresh installs
+/// should open it automatically, including after an interrupted session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    derive(serde::Serialize, serde::Deserialize)
+)]
+pub enum Setup {
+    Pending,
+    Skipped,
+    #[default]
+    Finished,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(
     not(target_arch = "wasm32"),
@@ -82,6 +96,8 @@ impl FoodEntryTab {
     serde(default)
 )]
 pub struct Prefs {
+    #[cfg_attr(not(target_arch = "wasm32"), serde(default))]
+    pub setup: Setup,
     pub theme: Theme,
     pub clock_24h: bool,
     pub default_food_tab: FoodEntryTab,
@@ -98,6 +114,7 @@ pub struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
+            setup: Setup::Pending,
             theme: Theme::default(),
             clock_24h: false,
             default_food_tab: FoodEntryTab::default(),
@@ -213,9 +230,23 @@ mod tests {
     #[test]
     fn older_preferences_keep_their_settings_and_open_search() {
         let prefs: Prefs = serde_json::from_str(r#"{"theme":"Light","clock_24h":true}"#).unwrap();
+        assert_eq!(prefs.setup, Setup::Finished);
         assert_eq!(prefs.theme, Theme::Light);
         assert!(prefs.clock_24h);
         assert_eq!(prefs.default_food_tab, FoodEntryTab::Search);
+    }
+
+    #[test]
+    fn interrupted_and_skipped_setup_survive_a_restart() {
+        assert_eq!(Prefs::default().setup, Setup::Pending);
+        for setup in [Setup::Pending, Setup::Skipped, Setup::Finished] {
+            let prefs = Prefs {
+                setup,
+                ..Default::default()
+            };
+            let saved = serde_json::to_string(&prefs).unwrap();
+            assert_eq!(serde_json::from_str::<Prefs>(&saved).unwrap().setup, setup);
+        }
     }
 
     #[test]

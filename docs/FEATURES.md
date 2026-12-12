@@ -11,6 +11,21 @@ Priority tags:
 
 ## 1. App structure
 
+### First launch
+
+A fresh install offers guided setup, Skip and Restore a backup. The browser preview uses **Explore with demo data** instead of Restore. Existing profiles and deep links go directly to the app. New users who skip can still start setup from the empty dashboard. The app labels those initial dial values as examples.
+
+1. Enter age, sex, height and weight. Switch between cm/kg and in/lb without losing entered measurements.
+2. Pick a typical level of activity.
+3. Choose whether to maintain, lose or gain. Select kcal or kJ. The starting pace follows the goal editor in Plan.
+4. Review today's energy and macro targets. Optionally record today's weigh-in. Save to the dashboard or go straight to the food logger.
+
+Before the first entry, Search offers six illustrated searches based on the selected hour. Each opens standard local results. After logging, the user sees their recent foods here.
+
+The answers stay in memory until you save. Back keeps them and Skip discards them. Only the choice to finish, skip or resume a fresh setup persists with display preferences. The guided estimate uses adult inputs. Profile, Plan, manual targets and the food logger remain available independently.
+
+### Navigation
+
 There are five bottom tabs:
 
 | Tab | Purpose |
