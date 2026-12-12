@@ -56,6 +56,7 @@ pub fn Logger() -> Element {
     let mut new_barcode = use_signal(|| None::<String>);
     let query = use_signal(String::new);
     let shelf = use_signal(Shelf::default);
+    let meal_dialogs = use_signal(shortcuts::MealDialogs::default);
     // Only rebuild the diary index when the destination or log changes.
     let destination = use_memo(move || {
         let plate = state.plate.read();
@@ -118,6 +119,7 @@ pub fn Logger() -> Element {
         && item_edit.read().is_none()
         && copying_food.read().is_none()
         && !saving_recipe();
+    let searching = browsing_foods && tab() == Tab::Search;
     let mut food_offset = use_signal(|| 0.0);
     let mut nearby_offset = use_signal(|| 0.0);
     let mut body = use_signal(|| None::<Rc<MountedData>>);
@@ -271,6 +273,7 @@ pub fn Logger() -> Element {
                     }
                 }
                 div { class: if quick_add_open { "quick-add-panel" } else { "sheet-body" },
+                    class: if searching { "food-search" },
                     onmounted: move |event| body.set(Some(event.data())),
                     onscroll: move |event| {
                         if browsing_nearby { nearby_offset.set(event.scroll_top()); }
@@ -317,7 +320,7 @@ pub fn Logger() -> Element {
                                 }
                             },
                             (None, None, Tab::Search) => rsx! {
-                                SearchTab { query, shelf, on_select: move |food| detail.set(Some((food, None))) }
+                                SearchTab { query, shelf, meal_dialogs, on_select: move |food| detail.set(Some((food, None))) }
                             },
                             (None, None, Tab::Scan) => rsx! {
                                 super::scan::ScanTab {
@@ -360,6 +363,9 @@ pub fn Logger() -> Element {
                             button { onclick: move |_| saving_recipe.set(true), "Save as recipe" }
                         }
                     }
+                }
+                if searching {
+                    shortcuts::MealOverlays { dialogs: meal_dialogs, shelf }
                 }
             }
         }
@@ -534,6 +540,7 @@ fn PlateView(items: Vec<PlateItem>, meal: Option<String>, on_edit: EventHandler<
 fn SearchTab(
     query: Signal<String>,
     shelf: Signal<Shelf>,
+    meal_dialogs: Signal<shortcuts::MealDialogs>,
     on_select: EventHandler<Food>,
 ) -> Element {
     let state = use_context::<AppState>();
@@ -583,7 +590,7 @@ fn SearchTab(
             }
         }
         if q.trim().is_empty() {
-            Shortcuts { recent, hint, shelf, on_select, query }
+            Shortcuts { recent, hint, shelf, on_select, query, dialogs: meal_dialogs }
         } else if !favorites.is_empty() {
             ResultSection { key: "Favorites-{q}", title: "Favorites", foods: favorites, on_select }
         } else if results.is_empty() {
