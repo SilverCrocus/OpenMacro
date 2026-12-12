@@ -158,4 +158,16 @@ git push origin "refs/tags/v$version"
 
 5. Follow the [Release workflow](../.github/workflows/release.yml). It checks the tag and notes, builds the food and places catalogues, packages both architectures, verifies them, signs with the existing Android key and checks its certificate. It publishes both APKs and `SHA256SUMS`. Keep the signing material in the existing repository secrets.
 6. Check the latest public release, download both assets, [verify each checksum and signer](../SECURITY.md#verify-an-android-download), then install over the previous official APK on a test device. Compare exported records, confirm the displayed version and check for updates again. Keep personal diaries and signing material out of build logs and issues.
-7. For a transient failure, rerun the job against the same tag. For a code fix, use a new version and tag. Never move a published tag or silently substitute a package.
+7. If an external service fails, rerun the same job. A change to app code, packaging scripts or build inputs needs a new version and tag. Never move a release tag or silently replace a package.
+
+### Retrying an unpublished tag after a workflow fix
+
+GitHub reruns use the workflow from the original ref. If the failure is in the release workflow itself, merge the tested workflow repair on `main` first. Compare the tag with `main` and confirm the release is absent, including drafts. Only changes to `.github/workflows/release.yml` and this guide are allowed. The manual run requires an annotated tag on the history of `main`. It checks out the original tagged source before building.
+
+```bash
+git fetch origin main --tags
+git diff --stat "v$version" origin/main
+gh workflow run release.yml --ref main -f retry_tag="v$version"
+```
+
+Monitor the new run and repeat the download and upgrade checks. The release job uses `apksigner verify --print-certs-pem`, requires a single certificate and compares the SHA-256 of its DER bytes with the existing public fingerprint. This avoids depending on the signer label printed by a particular SDK.
