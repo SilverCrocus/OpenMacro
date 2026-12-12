@@ -61,7 +61,7 @@ if [ "$release" = true ]; then
     cp "$root/crates/openmacro-app/android/release-network.xml" "$project/app/src/main/res/xml/network_security_config.xml"
     cp "$root/crates/openmacro-app/android/release.pro" "$project/app/proguard-rules.pro"
     # Compressing the two SQLite assets alongside R8 can exhaust the default heap.
-    (cd "$project" && ./gradlew --quiet -Dorg.gradle.jvmargs=-Xmx2g :app:assembleRelease >&2)
+    (cd "$project" && ./gradlew --quiet --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4g :app:assembleRelease >&2)
     apk="$project/app/build/outputs/apk/release/app-release-unsigned.apk"
 else
     (cd "$project" && ./gradlew --quiet :app:assembleDebug >&2)
