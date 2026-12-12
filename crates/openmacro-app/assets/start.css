@@ -51,7 +51,8 @@
 .setup-controls .error { font-size: 14px; margin-bottom: 14px; }
 .setup-alternate, .setup-controls > .button-row button { color: var(--muted); background: none; font-weight: 570; font-size: 15px; }
 .setup-controls > .button-row { margin: 0; }
-.setup-controls .restore-confirm { padding: 12px 0; }
+.setup-controls .restore-confirm { padding: 14px; scroll-margin-bottom: calc(env(safe-area-inset-bottom) + 14px); }
+.setup-controls .restore-confirm .button-row button { flex: 1 0 auto; }
 .setup-row { padding: 10px 0; gap: 10px; border-bottom: 1px solid var(--hairline); min-height: 68px; font-size: 16px; font-weight: 560; }
 .setup-row > :last-child { width: 56%; min-width: 0; }
 .setup-row > strong { text-align: right; }

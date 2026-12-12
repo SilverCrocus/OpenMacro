@@ -112,6 +112,9 @@
 .sample-area { background: var(--surface); color: var(--muted); font-size: 13px; padding: 12px 16px 2px; border-radius: 16px; }
 .sample-area .link-btn { margin: 0 auto; display: flex; align-items: center; min-height: 44px; font-weight: 640; font-size: 14px; }
 .sample-area .icon { width: 15px; }
+/* Collapse the introductory art before WebKit centres the input above
+   the keyboard. Removing it on the first keystroke moves the field twice. */
+.sheet-body:has(#area-input:focus) .find-food > :is(.area-art, h2, p) { display: none; }
 .near-suburb { gap: 7px; }
 .area-field { position: relative; }
 .near-suburb input { border-radius: 16px; padding-right: 47px; background: var(--surface); font-size: 16px; min-height: 48px; color: var(--text); }
