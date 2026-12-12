@@ -42,6 +42,7 @@ const DIARY_CSS: Asset = asset!("/assets/diary.css");
 const EAT_OUT_CSS: Asset = asset!("/assets/eat-out.css");
 const FAST_LOG_CSS: Asset = asset!("/assets/fast-log.css");
 const NEAR_COMPARE_CSS: Asset = asset!("/assets/near-compare.css");
+const PROGRESS_CSS: Asset = asset!("/assets/progress.css");
 const ICONS_CSS: Asset = asset!("/assets/icons.css");
 const ICON: Asset = asset!("/assets/icon-192.png");
 const INTER: Asset = asset!("/assets/fonts/inter-variable.woff2");
@@ -82,7 +83,7 @@ fn first_paint() -> dioxus::mobile::Config {
     };
     dioxus::mobile::Config::new()
         .with_custom_head(format!(
-            r#"<style>{}</style><link rel="stylesheet" href="{MAIN_CSS}"><link rel="stylesheet" href="{DASHBOARD_CSS}"><link rel="stylesheet" href="{DIARY_CSS}"><link rel="stylesheet" href="{EAT_OUT_CSS}"><link rel="stylesheet" href="{NEAR_COMPARE_CSS}"><link rel="stylesheet" href="{FAST_LOG_CSS}"><link rel="stylesheet" href="{ICONS_CSS}"><script>document.documentElement.dataset.theme = "{}";</script>"#,
+            r#"<style>{}</style><link rel="stylesheet" href="{MAIN_CSS}"><link rel="stylesheet" href="{DASHBOARD_CSS}"><link rel="stylesheet" href="{DIARY_CSS}"><link rel="stylesheet" href="{EAT_OUT_CSS}"><link rel="stylesheet" href="{NEAR_COMPARE_CSS}"><link rel="stylesheet" href="{FAST_LOG_CSS}"><link rel="stylesheet" href="{PROGRESS_CSS}"><link rel="stylesheet" href="{ICONS_CSS}"><script>document.documentElement.dataset.theme = "{}";</script>"#,
             font_face(),
             theme.code()
         ))
@@ -178,6 +179,7 @@ fn App() -> Element {
             document::Stylesheet { href: EAT_OUT_CSS }
             document::Stylesheet { href: NEAR_COMPARE_CSS }
             document::Stylesheet { href: FAST_LOG_CSS }
+            document::Stylesheet { href: PROGRESS_CSS }
             document::Stylesheet { href: ICONS_CSS }
         }
         document::Link { rel: "icon", href: ICON }

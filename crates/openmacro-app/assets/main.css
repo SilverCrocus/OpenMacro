@@ -1414,8 +1414,6 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .water-buttons { display: flex; gap: 6px; }
 .water-buttons .chip { flex: 1; }
 .notice { background: var(--surface-2); background: color-mix(in srgb, var(--fat) 10%, var(--surface)); border: 1px solid var(--fat); border-color: color-mix(in srgb, var(--fat) 30%, transparent); padding: 12px 14px; border-radius: 14px; font-size: 14px; }
-.grouping-row { display: flex; justify-content: flex-end; margin: -4px 0 10px; }
-.grouping-row .segmented button { min-width: 34px; padding: 4px 10px; }
 
 /* Grouped lists: rows that open their own page, in rounded groups. */
 

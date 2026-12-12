@@ -22,9 +22,9 @@ impl Grouping {
 
     pub fn label(self) -> &'static str {
         match self {
-            Grouping::Day => "D",
-            Grouping::Week => "W",
-            Grouping::Month => "M",
+            Grouping::Day => "Daily",
+            Grouping::Week => "Weekly",
+            Grouping::Month => "Monthly",
         }
     }
 
@@ -76,8 +76,8 @@ pub struct ChartData {
 
 const WIDTH: f64 = 360.0;
 const HEIGHT: f64 = 220.0;
-const LEFT: f64 = 44.0;
-const RIGHT: f64 = 8.0;
+const LEFT: f64 = 48.0;
+const RIGHT: f64 = 15.0;
 const TOP: f64 = 10.0;
 const BOTTOM: f64 = 24.0;
 
@@ -133,14 +133,128 @@ fn label(value: f64, decimals: usize) -> String {
     }
 }
 
-#[component]
-pub fn Chart(data: ChartData, class: &'static str) -> Element {
-    let data = grouped(data);
-    let (Some(start), Some(end)) = (data.start, data.end) else {
-        return rsx! {
-            div { class: "chart-empty muted", "Not enough data yet." }
-        };
+/// Integer time coordinates keep every bucket selectable, even when no
+/// observations were logged in the middle of a series.
+fn distance(start: NaiveDate, date: NaiveDate, by: Grouping) -> i64 {
+    let days = (by.period_start(date) - by.period_start(start)).num_days();
+    match by {
+        Grouping::Day => days,
+        Grouping::Week => days / 7,
+        Grouping::Month => i64::from(
+            (date.year() - start.year()) * 12 + date.month() as i32 - start.month() as i32,
+        ),
+    }
+}
+
+fn period(start: NaiveDate, n: i64, by: Grouping) -> NaiveDate {
+    let base = by.period_start(start);
+    match by {
+        Grouping::Day => base + Duration::days(n),
+        Grouping::Week => base + Duration::weeks(n),
+        Grouping::Month => base + chrono::Months::new(n as u32),
+    }
+}
+
+fn period_label(first: NaiveDate, last: NaiveDate, index: i64, by: Grouping) -> String {
+    let start = period(first, index, by).max(first);
+    let end = (period(first, index + 1, by) - Duration::days(1)).min(last);
+    if by == Grouping::Day || start == end {
+        return start.format("%a %-d %b %Y").to_string();
+    }
+    let first_format = if start.month() == end.month() {
+        "%-d"
+    } else {
+        "%-d %b"
     };
+    format!("{}–{}", start.format(first_format), end.format("%-d %b %Y"))
+}
+
+fn point(points: &[(NaiveDate, f64)], when: NaiveDate) -> Option<f64> {
+    points.iter().find_map(|&(d, v)| (d == when).then_some(v))
+}
+
+impl ChartData {
+    fn reading(&self, when: NaiveDate, class: &str, unit: &str) -> Option<(f64, String)> {
+        let text = |v| super::insight::number(v, self.decimals);
+        let on_line = point(&self.line, when);
+        let dashed = point(&self.dashed, when);
+        let main = on_line.or_else(|| point(&self.bars, when)).or(dashed)?;
+        let note = match class {
+            "exp" => self
+                .band
+                .iter()
+                .find(|b| b.0 == when)
+                .map(|(_, lo, hi)| format!("Likely range {}–{} {unit}", text(*lo), text(*hi)))
+                .unwrap_or_default(),
+            "trend" => point(&self.dots, when).map_or_else(
+                || "No weigh-in".to_string(),
+                |scale| format!("Scale {} {unit}", text(scale)),
+            ),
+            "macros" => dashed.map_or(String::new(), |t| format!("Target {} {unit}", text(t))),
+            "balance" if main < 0.0 => "Deficit".into(),
+            "balance" if main > 0.0 => "Surplus".into(),
+            "balance" => "Balanced".into(),
+            "goal" if on_line.is_none() => "Projected".into(),
+            "goal" => self
+                .level
+                .map_or(String::new(), |goal| format!("Goal {} {unit}", text(goal))),
+            _ => String::new(),
+        };
+        Some((main, note))
+    }
+}
+
+#[component]
+pub fn Chart(data: ChartData, class: &'static str, unit: &'static str) -> Element {
+    // A different window, unit or grouping starts at the latest observation.
+    let mut selected = use_signal(|| None::<(NaiveDate, NaiveDate, Grouping, NaiveDate)>);
+    let (Some(first), Some(end)) = (data.start, data.end) else {
+        return rsx! { div { class: "chart-empty muted", "Not enough data yet." } };
+    };
+    let by = data.grouping;
+    // At the boundary of a goal projection, the readout describes the
+    // observed days of this period only.
+    let observed_end = data.line.last().map_or(end, |point| point.0);
+    let data = grouped(data);
+    let start = by.period_start(first);
+    let last_bucket = distance(start, end, by).max(0);
+    let latest = data
+        .line
+        .last()
+        .or_else(|| data.bars.last())
+        .map_or(start, |p| p.0);
+    let when = selected()
+        .filter(|(f, l, g, _)| (*f, *l, *g) == (first, end, by))
+        .map_or(latest, |(_, _, _, d)| d);
+    let index = distance(start, when, by).clamp(0, last_bucket);
+    let choose = move |n: i64| {
+        selected.set(Some((
+            first,
+            end,
+            by,
+            period(start, n.clamp(0, last_bucket), by),
+        )));
+    };
+    let mut previous = choose;
+    let mut next = choose;
+    let mut slide = choose;
+    let period_end = if class == "goal" && when <= observed_end {
+        observed_end
+    } else {
+        end
+    };
+    let date_title = period_label(first, period_end, index, by);
+    let reading = data.reading(when, class, unit);
+    let value_text = reading
+        .as_ref()
+        .map(|(value, _)| super::insight::number(*value, data.decimals));
+    let note = reading
+        .as_ref()
+        .map_or("No data for this period", |(_, n)| n.as_str());
+    let narration = value_text.as_deref().map_or_else(
+        || format!("{date_title}. {note}"),
+        |value| format!("{date_title}. {value} {unit}. {note}"),
+    );
     let values = data
         .line
         .iter()
@@ -162,10 +276,16 @@ pub fn Chart(data: ChartData, class: &'static str) -> Element {
     let ticks = nice_ticks(min, max, 4);
     let lo = ticks.first().copied().unwrap_or(min).min(min);
     let hi = ticks.last().copied().unwrap_or(max).max(max);
-    let span_days = (end - start).num_days().max(1) as f64;
     let plot_w = WIDTH - LEFT - RIGHT;
     let plot_h = HEIGHT - TOP - BOTTOM;
-    let x = move |d: NaiveDate| LEFT + (d - start).num_days() as f64 / span_days * plot_w;
+    let x = move |d: NaiveDate| {
+        let f = if last_bucket == 0 {
+            0.5
+        } else {
+            distance(start, d, by) as f64 / last_bucket as f64
+        };
+        LEFT + f * plot_w
+    };
     let y = move |v: f64| TOP + (hi - v) / (hi - lo).max(1e-9) * plot_h;
 
     let line = data
@@ -207,119 +327,170 @@ pub fn Chart(data: ChartData, class: &'static str) -> Element {
         )
         .collect::<Vec<_>>()
         .join(" ");
-    // Bars fill most of the gap to their neighbour (a day, a week or a month).
-    let gap_days = data
-        .bars
-        .windows(2)
-        .map(|w| (w[1].0 - w[0].0).num_days())
-        .filter(|d| *d > 0)
-        .min()
-        .unwrap_or(1) as f64;
-    let bar_w = (plot_w / (span_days + 1.0) * gap_days * 0.7).clamp(1.0, 24.0);
+    let bar_w = (plot_w / (last_bucket + 1) as f64 * 0.7).clamp(0.5, 24.0);
     let zero = y(0.0);
-    let bars: Vec<(f64, f64, f64, bool, f64)> = data
+    let bars: Vec<(f64, f64, f64, bool, bool)> = data
         .bars
         .iter()
         .map(|(d, v)| {
             let top = y(v.max(0.0));
             let height = (y(v.min(0.0)) - top).max(0.5);
-            // Keep bars inside the plot, clear of the value labels.
-            let left = (x(*d) - bar_w / 2.0).max(LEFT + 1.0);
-            let right = (x(*d) + bar_w / 2.0).min(WIDTH - RIGHT);
-            (left, top, height, *v < 0.0, (right - left).max(1.0))
+            (x(*d) - bar_w / 2.0, top, height, *v < 0.0, when == *d)
         })
         .collect();
-    let mid = start + chrono::Duration::days((span_days / 2.0) as i64);
-    let date_labels = [
-        (x(start), "start", start),
-        (x(mid), "middle", mid),
-        (x(end), "end", end),
-    ];
+    let ticks_x: &[(i64, &str)] = match last_bucket {
+        0 => &[(0, "middle")],
+        1 => &[(0, "start"), (1, "end")],
+        _ => &[
+            (0, "start"),
+            (last_bucket / 2, "middle"),
+            (last_bucket, "end"),
+        ],
+    };
+    let date_labels: Vec<_> = ticks_x
+        .iter()
+        .map(|(n, anchor)| {
+            let date = period(start, *n, by).max(first);
+            let format = match by {
+                Grouping::Month => "%b %y",
+                _ if (end - first).num_days() >= 365 => "%b %y",
+                _ => "%-d %b",
+            };
+            (x(date), *anchor, date.format(format).to_string())
+        })
+        .collect();
+    let marker = reading.as_ref().map(|(v, _)| y(*v));
+    let cursor = x(when);
+    let bar_radius = (bar_w / 2.0).min(5.0);
     let decimals = data.decimals;
     let plain_bars = data.plain_bars;
 
     rsx! {
-        svg {
-            class: "chart {class}",
-            "viewBox": "0 0 {WIDTH} {HEIGHT}",
-            role: "img",
-            for tick in ticks.iter().copied().filter(|t| *t >= lo && *t <= hi) {
-                g { key: "{tick}",
+        div { class: "plot-reading", class: if note == "Surplus" { "surplus" }, aria_live: "polite", aria_atomic: "true",
+            div { class: "reading-caption",
+                if by != Grouping::Day { "Average · " }
+                "{date_title}"
+            }
+            div { class: "reading-value",
+                if let Some(value) = value_text {
+                    "{value}" small { "{unit}" }
+                } else { "—" }
+            }
+            if !note.is_empty() { span { class: "reading-note", "{note}" } }
+            if last_bucket > 0 {
+                div { class: "reading-arrows",
+                    button { class: "icon-btn", aria_label: "Previous period", disabled: index==0,
+                        onclick: move |_| previous(index-1),
+                        super::Icon { name: "left" }
+                    }
+                    button { class: "icon-btn", aria_label: "Next period", disabled: index==last_bucket,
+                        onclick: move |_| next(index+1),
+                        super::Icon { name: "right" }
+                    }
+                }
+            }
+        }
+        div { class: "plot-area",
+            svg {
+                class: "chart {class}", class: if note == "Surplus" { "surplus" },
+                "viewBox": "0 0 {WIDTH} {HEIGHT}",
+                role: "img", "aria-label": "{narration}",
+                for tick in ticks.iter().copied().filter(|t| *t >= lo && *t <= hi) {
+                    g { key: "{tick}",
+                        line {
+                            class: "chart-grid",
+                            x1: "{LEFT}",
+                            x2: "{WIDTH - RIGHT}",
+                            y1: "{y(tick):.1}",
+                            y2: "{y(tick):.1}",
+                        }
+                        text {
+                            class: "chart-label",
+                            x: "{LEFT - 6.0}",
+                            y: "{y(tick) + 3.5:.1}",
+                            "text-anchor": "end",
+                            {label(tick, decimals)}
+                        }
+                    }
+                }
+                if !data.bars.is_empty() {
                     line {
-                        class: "chart-grid",
+                        class: "chart-zero",
                         x1: "{LEFT}",
                         x2: "{WIDTH - RIGHT}",
-                        y1: "{y(tick):.1}",
-                        y2: "{y(tick):.1}",
+                        y1: "{zero:.1}",
+                        y2: "{zero:.1}",
                     }
+                }
+                if !band.is_empty() {
+                    polygon { class: "chart-band", points: "{band}" }
+                }
+                for (i , (left , top , height , negative , active)) in bars.into_iter().enumerate() {
+                    rect {
+                        key: "{i}",
+                        class: match (plain_bars, negative) {
+                            (true, _) => "chart-bar intake",
+                            (false, true) => "chart-bar below",
+                            (false, false) => "chart-bar above",
+                        },
+                        x: "{left:.1}",
+                        y: "{top:.1}",
+                        "data-current": "{active}",
+                        width: "{bar_w:.1}",
+                        height: "{height:.1}",
+                        rx: "{bar_radius}",
+                    }
+                }
+                if let Some(level) = level {
+                    line {
+                        class: "chart-level",
+                        x1: "{LEFT}",
+                        x2: "{WIDTH - RIGHT}",
+                        y1: "{level:.1}",
+                        y2: "{level:.1}",
+                    }
+                }
+                if !dashed.is_empty() {
+                    path { class: "chart-dashed", d: "{dashed}" }
+                }
+                if !line.is_empty() {
+                    path { class: "chart-line", d: "{line}" }
+                }
+                for (i , (d , v)) in data.dots.iter().enumerate() {
+                    circle {
+                        key: "{i}",
+                        class: "chart-dot",
+                        cx: "{x(*d):.1}",
+                        cy: "{y(*v):.1}",
+                        r: "2.5",
+                    }
+                }
+                line {
+                    class: "chart-guide",
+                    x1: "{cursor}", x2: "{cursor}", y1: "{TOP}", y2: "{HEIGHT-BOTTOM}",
+                }
+                if let Some(marker) = marker {
+                    circle { class: "chart-point", cx: "{cursor}", cy: "{marker}", r: "6" }
+                }
+                if data.dashed.len() == 1 {
+                    circle { class: "chart-target", cx: "{x(data.dashed[0].0)}", cy: "{y(data.dashed[0].1)}", r: "3" }
+                }
+                for (pos , anchor , date) in date_labels {
                     text {
+                        key: "{anchor}",
                         class: "chart-label",
-                        x: "{LEFT - 6.0}",
-                        y: "{y(tick) + 3.5:.1}",
-                        "text-anchor": "end",
-                        {label(tick, decimals)}
+                        x: "{pos:.1}",
+                        y: "{HEIGHT - 6.0}",
+                        "text-anchor": anchor,
+                        "{date}"
                     }
                 }
             }
-            if !data.bars.is_empty() {
-                line {
-                    class: "chart-zero",
-                    x1: "{LEFT}",
-                    x2: "{WIDTH - RIGHT}",
-                    y1: "{zero:.1}",
-                    y2: "{zero:.1}",
-                }
-            }
-            if !band.is_empty() {
-                polygon { class: "chart-band", points: "{band}" }
-            }
-            for (i , (left , top , height , negative , width)) in bars.into_iter().enumerate() {
-                rect {
-                    key: "{i}",
-                    class: match (plain_bars, negative) {
-                        (true, _) => "chart-bar intake",
-                        (false, true) => "chart-bar below",
-                        (false, false) => "chart-bar above",
-                    },
-                    x: "{left:.1}",
-                    y: "{top:.1}",
-                    width: "{width:.1}",
-                    height: "{height:.1}",
-                    rx: "1",
-                }
-            }
-            if let Some(level) = level {
-                line {
-                    class: "chart-level",
-                    x1: "{LEFT}",
-                    x2: "{WIDTH - RIGHT}",
-                    y1: "{level:.1}",
-                    y2: "{level:.1}",
-                }
-            }
-            if !dashed.is_empty() {
-                path { class: "chart-dashed", d: "{dashed}" }
-            }
-            if !line.is_empty() {
-                path { class: "chart-line", d: "{line}" }
-            }
-            for (i , (d , v)) in data.dots.iter().enumerate() {
-                circle {
-                    key: "{i}",
-                    class: "chart-dot",
-                    cx: "{x(*d):.1}",
-                    cy: "{y(*v):.1}",
-                    r: "2.5",
-                }
-            }
-            for (pos , anchor , date) in date_labels {
-                text {
-                    key: "{anchor}",
-                    class: "chart-label",
-                    x: "{pos:.1}",
-                    y: "{HEIGHT - 6.0}",
-                    "text-anchor": anchor,
-                    {date.format("%-d %b").to_string()}
+            if last_bucket > 0 {
+                input { class: "plot-slider", r#type: "range",
+                    aria_label: "Explore chart by date", aria_valuetext: "{narration}",
+                    min: "0", max: "{last_bucket}", step: "1", value: "{index}",
+                    oninput: move |e| if let Ok(n) = e.value().parse() { slide(n); },
                 }
             }
         }
@@ -371,6 +542,49 @@ mod tests {
             vec![(d(10, 1), 14.0 / 3.0), (d(11, 1), 20.0)]
         );
         assert_eq!(group(&points, Grouping::Day), points.to_vec());
+    }
+
+    #[test]
+    fn weekly_and_monthly_readouts_clip_partial_buckets_to_selected_dates() {
+        let start = NaiveDate::from_ymd_opt(2026, 12, 30).unwrap();
+        let end = NaiveDate::from_ymd_opt(2027, 1, 5).unwrap();
+        assert_eq!(distance(start, end, Grouping::Month), 1);
+        assert_eq!(distance(start, end, Grouping::Week), 1);
+        assert_eq!(
+            period_label(start, end, 0, Grouping::Month),
+            "30–31 Dec 2026"
+        );
+        assert_eq!(period_label(start, end, 1, Grouping::Month), "1–5 Jan 2027");
+        assert_eq!(period_label(start, end, 1, Grouping::Week), "4–5 Jan 2027");
+        for by in Grouping::ALL {
+            assert_eq!(
+                period(start, distance(start, end, by), by),
+                by.period_start(end)
+            );
+        }
+    }
+
+    #[test]
+    fn readout_distinguishes_a_missing_day_from_a_zero() {
+        let d = NaiveDate::from_ymd_opt(2026, 11, 2).unwrap();
+        let data = ChartData {
+            bars: vec![(d, 0.0), (d + Duration::days(2), 24.0)],
+            dashed: vec![(d, 12.0)],
+            ..ChartData::default()
+        };
+        assert_eq!(
+            data.reading(d, "macros", "g"),
+            Some((0.0, "Target 12 g".into()))
+        );
+        assert_eq!(data.reading(d + Duration::days(1), "macros", "g"), None);
+        let weekly = grouped(ChartData {
+            grouping: Grouping::Week,
+            ..data
+        });
+        assert_eq!(
+            weekly.reading(d, "balance", "kJ"),
+            Some((12.0, "Surplus".into()))
+        );
     }
 
     #[test]
