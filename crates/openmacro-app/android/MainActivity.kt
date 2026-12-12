@@ -400,6 +400,7 @@ object HttpBridge {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 30_000
             connection.readTimeout = 120_000
             connection.doOutput = true

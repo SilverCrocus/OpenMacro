@@ -100,9 +100,9 @@ Take a photo of your meal in the full-screen camera, where the viewfinder shows 
 - **Google Gemini:** free tier available.
 - **OpenRouter:** one key for hundreds of models.
 - **OpenAI** or **Anthropic.**
-- **Any OpenAI-compatible service,** including Ollama on your own computer.
+- **Any OpenAI-compatible service,** including Ollama over HTTPS. Plain HTTP is limited to 127.0.0.1 on the same device.
 
-With the default model a photo costs well under a cent. Nothing is sent anywhere unless you log with AI, and your key never leaves your phone or goes into backups. A photo is only kept on your phone while a second opinion is on its way, for a day at most, and never goes into backups.
+Choose **More → AI logging**, check the destination and allow access. Saving these settings sends nothing. **Test** submits an example about a banana. A meal, menu or correction goes to the selected service with your key for authentication. The service may retain submissions or charge for requests. A second opinion can retry a photo for up to a day. OpenMacro backups exclude keys, AI settings and pending photos. You can turn off AI or remove your key at any time. Read **More → Privacy** for details.
 
 **We measured which model to recommend.** We tested Gemini and Claude models on [456 photos of weighed meals](docs/AI_PHOTO_EVAL.md). **Gemini 4 Carbon** was the most accurate; the app starts on Gemini 3.1 Flash Lite because it is quicker and costs a tenth as much:
 

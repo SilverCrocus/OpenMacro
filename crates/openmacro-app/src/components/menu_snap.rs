@@ -112,6 +112,10 @@ impl MenuRead {
 
 static MENU: GlobalSignal<Option<MenuRead>> = Signal::global(|| None);
 
+pub(super) fn clear() {
+    *MENU.write() = None;
+}
+
 /// Runs `change` on the menu being read for `place`, starting one if the
 /// one kept is for another place.
 fn update(place: i64, change: impl FnOnce(&mut MenuRead)) {
@@ -171,9 +175,10 @@ fn read(place: i64) {
     };
     // Not tied to the page: going back to the list while waiting still
     // shows the answer on return.
+    let service = ai::first_choice();
     spawn_forever(async move {
         let bytes = photos.iter().filter_map(|p| jpeg_bytes(p)).collect();
-        let result = ai::read_menu(bytes).await;
+        let result = ai::read_menu(service, bytes).await;
         let mut menu = MENU.write();
         // Started again, or another place's menu since: not this answer's.
         let Some(m) = menu.as_mut().filter(|m| m.generation == generation) else {
@@ -210,8 +215,16 @@ fn put_on_plate(state: AppState, place: Place, index: usize, dish: Dish) {
     // As in AI logging: once this plate is logged or discarded, the answer
     // is for a meal that's finished, so it isn't added to the next one.
     let plate_number = state.plate.peek().number;
+    let service = ai::first_choice();
     spawn_forever(async move {
-        let result = ai::estimate(None, plate_note(&dish, &place.kind)).await;
+        let result = ai::estimate(&service, None, plate_note(&dish, &place.kind)).await;
+        if MENU
+            .peek()
+            .as_ref()
+            .is_none_or(|m| m.generation != generation)
+        {
+            return;
+        }
         let (mut added, mut error) = (false, None);
         match result {
             Ok(estimate) if !estimate.items.is_empty() => {
@@ -284,7 +297,7 @@ pub(super) fn SnapTheMenu(
                     class: "primary",
                     onclick: move |_| {
                         state.hide_plate();
-                        navigator().push(Route::More {});
+                        navigator().push(Route::MoreSection { section: "ai".into() });
                     },
                     "Set up AI to read menus"
                 }

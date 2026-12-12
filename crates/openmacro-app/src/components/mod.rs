@@ -28,6 +28,11 @@ pub mod toast;
 mod update;
 mod weigh_in;
 
+pub(crate) fn clear_ai_drafts() {
+    ai_log::start_over();
+    menu_snap::clear();
+}
+
 pub use dashboard::Dashboard;
 pub use food_log::FoodLog;
 pub use icons::Icon;
