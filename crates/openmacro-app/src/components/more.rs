@@ -630,9 +630,19 @@ pub(super) fn BackupData(#[props(default)] restore_only: bool) -> Element {
         }
         {local}
         if let Some(ref summary) = pending_summary {
-            div { class: "restore-confirm",
-                p { "{summary}" }
-                p { class: "error", "This replaces your current history, foods and preferences. You can’t undo it." }
+            div { class: "restore-confirm", role: "group", tabindex: "-1",
+                aria_label: "Review backup", aria_describedby: "backup-summary backup-warning",
+                onmounted: move |_| {
+                    // The picker can return below the fold. Focus the warning,
+                    // never the destructive action, and reveal both choices.
+                    document::eval(
+                        "const review = document.querySelector('.restore-confirm');
+                         review?.focus({preventScroll:true});
+                         review?.scrollIntoView({block:'nearest', behavior:'instant'});",
+                    );
+                },
+                p { id: "backup-summary", "{summary}" }
+                p { id: "backup-warning", class: "error", "This replaces your current history, foods and preferences. You can’t undo it." }
                 div { class: "button-row",
                     button { onclick: move |_| pending.set(None), "Cancel" }
                     button {

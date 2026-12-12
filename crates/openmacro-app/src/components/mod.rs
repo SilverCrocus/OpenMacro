@@ -73,8 +73,23 @@ pub fn Shell() -> Element {
         && state.can_start_setup()
         && !plate_open
         && !check_in_open;
+    // WebKit can move the underlying page when a keyboard opens inside a
+    // fixed sheet. Remember the caller's position until the last sheet closes.
+    // Navigation (including to settings from the logger) starts a new page.
     use_effect(use_reactive((&route, &setup), |_| {
-        document::eval("window.scrollTo(0, 0)");
+        document::eval("delete document.documentElement.dataset.returnTop; window.scrollTo(0, 0)");
+    }));
+    use_effect(use_reactive((&covered,), |(open,)| {
+        if open {
+            document::eval("document.documentElement.dataset.returnTop = window.scrollY");
+        } else {
+            document::eval(
+                "const {dataset} = document.documentElement;
+                 const saved = dataset.returnTop;
+                 delete dataset.returnTop;
+                 if (saved !== undefined) window.scrollTo(0, Number(saved));",
+            );
+        }
     }));
     #[cfg(target_os = "android")]
     crate::back::use_system_back(route != Route::Dashboard {});
