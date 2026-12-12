@@ -4,11 +4,18 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      retry_tag:
+        description: Existing unpublished tag to retry after a workflow fix on main
+        type: string
+        required: true
 
 permissions:
   contents: write
 
 env:
+  RELEASE_TAG: ${{ inputs.retry_tag || github.ref_name }}
   DX_VERSION: 0.7.10
   # The Overture Maps release places.db is built from; update it to refresh places.
   OVERTURE_RELEASE: 2026-11-18.0
@@ -17,6 +24,7 @@ env:
 
 jobs:
   android:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -24,21 +32,35 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check the tag matches the app version
+      - name: Check the annotated tag and select its exact source
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/openmacro-app/Cargo.toml | head -1)
-          tag="${GITHUB_REF_NAME#v}"
-          if [ "$version" != "$tag" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match openmacro-app version $version"
-            exit 1
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          ref="refs/tags/$RELEASE_TAG"
+          git fetch --force origin "$ref:$ref"
+          test "$(git cat-file -t "$ref")" = tag
+          commit=$(git rev-parse "$ref^{commit}")
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            # A workflow-only repair can retry an unpublished tag. Never
+            # sign unrelated source or replace an existing release.
+            git merge-base --is-ancestor "$commit" HEAD
+            git diff --quiet "$commit" HEAD -- . \
+              ':(exclude).github/workflows/release.yml' ':(exclude)docs/DEVELOPMENT.md'
+            releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+            if grep -Fxq "$RELEASE_TAG" <<< "$releases"; then
+              echo "::error::Release $RELEASE_TAG already exists"
+              exit 1
+            fi
+            git checkout --detach "$commit"
           fi
+          test "$commit" = "$(git rev-parse HEAD)"
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/openmacro-app/Cargo.toml | head -1)
+          test "$RELEASE_TAG" = "v$version"
           scripts/version-code.sh "$version"
-          # Resolve the original annotated tag before building or signing.
-          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
-          test "$(git rev-parse "$GITHUB_REF_NAME^{commit}")" = "$(git rev-parse HEAD)"
-          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          git tag -l --format='%(contents)' "$RELEASE_TAG" > "$RUNNER_TEMP/notes.md"
           grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -121,6 +143,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          set -euo pipefail
           umask 077
           trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
@@ -130,8 +153,14 @@ jobs:
             "$apksigner" sign --v4-signing-enabled false --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$KEY_ALIAS" \
               --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
               --out "$out" "dist/unsigned-$abi.apk"
-            certs=$("$apksigner" verify --print-certs "$out")
-            actual=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs")
+            # Build Tools 37 changed the human-readable signer label.
+            # Hash the one verified certificate's DER bytes directly.
+            certs=$("$apksigner" verify --print-certs-pem "$out")
+            if [ "$(grep -c '^-----BEGIN CERTIFICATE-----$' <<< "$certs")" != 1 ]; then
+              echo "::error::Expected one signing certificate in $out"
+              exit 1
+            fi
+            actual=$(openssl x509 -outform DER <<< "$certs" | sha256sum | cut -d ' ' -f1)
             if [ "$actual" != "$ANDROID_CERT_SHA256" ]; then
               echo "::error::Release signer differs from the existing GitHub APKs"
               exit 1
@@ -149,11 +178,11 @@ jobs:
           {
             echo
             echo "---"
-            echo "For most Android phones, install [openmacro-$VERSION-arm64-v8a.apk](https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/openmacro-$VERSION-arm64-v8a.apk). Existing GitHub installs offer the update on the dashboard. Keep the current app installed."
+            echo "For most Android phones, install [openmacro-$VERSION-arm64-v8a.apk](https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/openmacro-$VERSION-arm64-v8a.apk). Existing GitHub installs offer the update on the dashboard. Keep the current app installed."
             echo
-            echo "See the [upgrade guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#install) and [offline data credits](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/FOOD_DATA.md)."
+            echo "See the [upgrade guide](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_TAG/README.md#install) and [offline data credits](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_TAG/docs/FOOD_DATA.md)."
             echo
             echo "Food data: USDA FoodData Central (CC0), Australian Food Composition Database (FSANZ, CC BY 4.0), Open Food Facts contributors (ODbL). Places to eat: Overture Maps Foundation (CDLA-Permissive-2.0), release $OVERTURE_RELEASE, with opening hours © OpenStreetMap contributors (ODbL)."
           } >> notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "OpenMacro $VERSION" --notes-file notes.md \
+          gh release create "$RELEASE_TAG" --verify-tag --title "OpenMacro $VERSION" --notes-file notes.md \
             "dist/openmacro-$VERSION-arm64-v8a.apk" "dist/openmacro-$VERSION-x86_64.apk" dist/SHA256SUMS
