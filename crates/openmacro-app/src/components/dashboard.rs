@@ -140,14 +140,23 @@ pub fn Dashboard() -> Element {
 
     // This week, consumed vs target.
     let start = week_start(today);
+    let check_ins = state.check_ins.read();
+    let statuses = state.day_status.read();
+    let target_on = |date| {
+        crate::state::target_on(date, &check_ins, &coach).unwrap_or_else(|| coach.target_for(date))
+    };
+    let complete = |date: NaiveDate| {
+        date < today && statuses.get(&date).copied().unwrap_or_default() == DayStatus::Normal
+    };
     let week: Vec<_> = (0..7)
         .map(|i| {
             let date = start + Duration::days(i);
-            Day::new(date, &day_totals(&log, date), coach.target_for(date))
+            Day::new(date, &day_totals(&log, date), target_on(date))
         })
         .collect();
     let week_logged: Vec<f64> = week
         .iter()
+        .filter(|day| complete(day.date))
         .map(|day| day.meters[0].eaten)
         .filter(|e| *e > 0.0)
         .collect();
@@ -206,7 +215,6 @@ pub fn Dashboard() -> Element {
     // expenditure estimate and its insight page count them: partly logged
     // days are left out, fasted days are 0, and each day is set against that
     // day's expenditure. Eaten and burned are each day's, averaged.
-    let statuses = state.day_status.read();
     let week_balance: Vec<(f64, f64)> = (1..=7)
         .map(|i| today - Duration::days(i))
         .filter_map(|date| {
@@ -224,7 +232,7 @@ pub fn Dashboard() -> Element {
             Some((eaten, burned))
         })
         .collect();
-    drop(statuses);
+
     let days = week_balance.len() as f64;
     let eaten_avg = (days > 0.0).then(|| week_balance.iter().map(|d| d.0).sum::<f64>() / days);
     let burned_avg = if days > 0.0 {
@@ -240,10 +248,11 @@ pub fn Dashboard() -> Element {
     // Calories and protein over the last 7 complete days that were logged.
     let recent: Vec<(f64, f64, f64, f64)> = (1..=7)
         .map(|i| today - Duration::days(i))
+        .filter(|date| complete(*date))
         .filter_map(|date| {
             let totals = day_totals(&log, date);
             let kcal = totals.get(Nutrient::Energy).filter(|k| *k > 0.0)?;
-            let target = coach.target_for(date);
+            let target = target_on(date);
             Some((
                 kcal,
                 target.kcal,
@@ -433,7 +442,11 @@ pub fn Dashboard() -> Element {
         }
         section { class: "weekly-summary",
             div { class: "section-head",
-                h2 { "This week" }
+                h2 {
+                    Link { class: "review-link", to: super::insight::route("week"), aria_label: "Open this week’s review",
+                        "This week" Icon { name: "right" }
+                    }
+                }
                 if let Some(avg) = week_avg {
                     span { class: "weekly-average", "Avg " strong { "{avg}" } " {energy_unit}" }
                 }

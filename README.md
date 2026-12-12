@@ -60,7 +60,7 @@ Most calorie apps give you a target from a formula and leave it there. OpenMacro
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/weight-trend.png" width="230" alt="Weight trend"><br><b>Weight trend</b><br><sub>A smoothed trend that sees past daily water swings</sub></td>
-    <td align="center"><img src="docs/screenshots/expenditure.png" width="230" alt="Expenditure"><br><b>Expenditure</b><br><sub>What you really burn, with its likely range</sub></td>
+    <td align="center"><img src="docs/screenshots/expenditure.png" width="230" alt="Expenditure"><br><b>Expenditure</b><br><sub>Your estimated daily burn and its likely range</sub></td>
     <td align="center"><img src="docs/screenshots/plan.png" width="230" alt="Plan"><br><b>Plan</b><br><sub>Your next check-in, your goal and this week's targets</sub></td>
   </tr>
 </table>
@@ -80,6 +80,8 @@ Most calorie apps give you a target from a formula and leave it there. OpenMacro
 - AI logging from a photo or a description, with corrections in plain words
 
 **Insights**
+- [Weekly review](docs/screenshots/weekly-review.png) compares the same weekdays across weeks. Tap a day to open its log.
+- Touch a chart or use the arrows to see dated values and switch between daily, weekly and monthly views.
 - Expenditure, weight trend, energy balance, calories and macros, goal progress and body measurements, with 1W–All ranges
 - Fibre, vitamins and minerals against standard targets for your age and sex, with the top sources of each
 

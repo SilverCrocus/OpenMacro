@@ -1,6 +1,8 @@
 //! Detail pages behind the dashboard tiles: a chart over a chosen range and
 //! a few numbers that explain it.
 
+mod weekly;
+
 use std::collections::BTreeMap;
 
 use chrono::{Duration, NaiveDate};
@@ -9,7 +11,7 @@ use openmacro_core::KCAL_PER_KG_BODY_MASS;
 use openmacro_core::body::{self, Measurement, MeasurementKind};
 use openmacro_core::expenditure::{DayStatus, EstimateStatus};
 use openmacro_core::micros::{Standing, standard_goals, standing};
-use openmacro_core::nutrients::{Nutrient, NutrientGroup};
+use openmacro_core::nutrients::{Nutrient, NutrientGroup, NutrientProfile};
 
 use super::chart::{Chart, ChartData, Grouping};
 use super::{Icon, fmt0, fmt1};
@@ -76,6 +78,7 @@ static GROUPING: GlobalSignal<Grouping> = Signal::global(Grouping::default);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Metric {
+    Weekly,
     Expenditure,
     Weight,
     Balance,
@@ -88,6 +91,7 @@ enum Metric {
 impl Metric {
     fn from_slug(slug: &str) -> Option<Self> {
         match slug {
+            "week" => Some(Metric::Weekly),
             "expenditure" => Some(Metric::Expenditure),
             "weight" => Some(Metric::Weight),
             "energy-balance" => Some(Metric::Balance),
@@ -101,9 +105,11 @@ impl Metric {
 
     fn title(self) -> &'static str {
         match self {
+            Metric::Weekly => "Weekly review",
             Metric::Expenditure => "Expenditure",
             Metric::Weight => "Weight trend",
             Metric::Balance => "Energy balance",
+            Metric::Macros if prefs::energy_symbol() == "kJ" => "Energy and macros",
             Metric::Macros => "Calories and macros",
             Metric::Goal => "Goal progress",
             Metric::Nutrients => "Nutrients",
@@ -127,75 +133,107 @@ pub fn Insight(metric: String) -> Element {
         };
     };
     let range = RANGE();
+    let has_chart = !matches!(metric, Metric::Nutrients | Metric::Body | Metric::Weekly);
 
     rsx! {
-        header { class: "page-header insight-header",
-            Link { to: Route::Dashboard {}, class: "icon-btn", aria_label: "Back to dashboard",
-                Icon { name: "left" }
-            }
-            h1 { "{metric.title()}" }
-        }
-        div { class: "range-chips", role: "tablist",
-            for r in Range::ALL {
-                button {
-                    key: "{r.label()}",
-                    class: if r == range { "chip active" } else { "chip" },
-                    role: "tab",
-                    aria_selected: "{r == range}",
-                    onclick: move |_| *RANGE.write() = r,
-                    "{r.label()}"
+        div { class: "insights",
+            header { class: "page-header insight-header",
+                Link { to: Route::Dashboard {}, class: "icon-btn", aria_label: "Back to dashboard",
+                    Icon { name: "left" }
                 }
-            }
-        }
-        div { class: "grouping-row",
-            div { class: "segmented", role: "group", aria_label: "Grouping",
-                for g in Grouping::ALL {
-                    button {
-                        key: "{g.label()}",
-                        class: if GROUPING() == g { "active" },
-                        aria_label: match g {
-                            Grouping::Day => "Daily",
-                            Grouping::Week => "Weekly averages",
-                            Grouping::Month => "Monthly averages",
-                        },
-                        onclick: move |_| *GROUPING.write() = g,
-                        "{g.label()}"
+                h1 { "{metric.title()}" }
+                if has_chart {
+                    label { class: "bucket-menu",
+                        span { {GROUPING().label()} }
+                        Icon { name: "chevron-down" }
+                        select { aria_label: "Chart grouping",
+                            onchange: move |event| {
+                                if let Some(g) = Grouping::ALL.into_iter().find(|g| g.label() == event.value()) {
+                                    *GROUPING.write() = g;
+                                }
+                            },
+                            for g in Grouping::ALL {
+                                option { key: "{g.label()}", value: g.label(), selected: GROUPING() == g,
+                                    {g.label()}
+                                }
+                            }
+                        }
                     }
                 }
             }
+            if metric != Metric::Weekly {
+                div { class: "range-chips date-range", role: "group", aria_label: "Date range",
+                    for r in Range::ALL {
+                        button {
+                            key: "{r.label()}",
+                            class: if r == range { "chip active" } else { "chip" },
+                            aria_pressed: "{r == range}",
+                            onclick: move |_| *RANGE.write() = r,
+                            "{r.label()}"
+                        }
+                    }
+                }
+            }
+            match metric {
+                Metric::Weekly => rsx! { weekly::WeeklyReview {} },
+                Metric::Expenditure => rsx! {
+                    ExpenditureInsight { range }
+                },
+                Metric::Weight => rsx! {
+                    WeightInsight { range }
+                },
+                Metric::Balance => rsx! {
+                    BalanceInsight { range }
+                },
+                Metric::Macros => rsx! {
+                    MacrosInsight { range }
+                },
+                Metric::Goal => rsx! {
+                    GoalInsight { range }
+                },
+                Metric::Nutrients => rsx! {
+                    NutrientsInsight { range }
+                },
+                Metric::Body => rsx! {
+                    BodyInsight { range }
+                },
+            }
         }
-        match metric {
-            Metric::Expenditure => rsx! {
-                ExpenditureInsight { range }
-            },
-            Metric::Weight => rsx! {
-                WeightInsight { range }
-            },
-            Metric::Balance => rsx! {
-                BalanceInsight { range }
-            },
-            Metric::Macros => rsx! {
-                MacrosInsight { range }
-            },
-            Metric::Goal => rsx! {
-                GoalInsight { range }
-            },
-            Metric::Nutrients => rsx! {
-                NutrientsInsight { range }
-            },
-            Metric::Body => rsx! {
-                BodyInsight { range }
-            },
-        }
+    }
+}
+
+pub(super) fn number(value: f64, decimals: usize) -> String {
+    if decimals == 0 {
+        super::grouped(fmt0(value))
+    } else {
+        super::unsigned_zero(format!("{value:.decimals$}"))
     }
 }
 
 /// One labelled number under the chart.
 #[component]
 fn Stat(label: String, value: String) -> Element {
+    let (digits, unit) = match value.rsplit_once(' ') {
+        Some((digits, unit @ ("kcal" | "kJ" | "kg" | "lb" | "g"))) => (digits, unit),
+        _ => (value.as_str(), ""),
+    };
+    let digits = if matches!(unit, "kcal" | "kJ")
+        && digits
+            .trim_start_matches(['+', '-'])
+            .bytes()
+            .all(|c| c.is_ascii_digit())
+    {
+        if let Some(amount) = digits.strip_prefix('+') {
+            format!("+{}", super::grouped(amount.to_string()))
+        } else {
+            super::grouped(digits.to_string())
+        }
+    } else {
+        digits.to_string()
+    };
     rsx! {
         div { class: "stat",
-            span { class: "num", "{value}" }
+            span { class: "num", "{digits}" if !unit.is_empty() { small { " {unit}" } } }
             span { class: "muted", "{label}" }
         }
     }
@@ -282,8 +320,8 @@ fn ExpenditureInsight(range: Range) -> Element {
     };
 
     rsx! {
-        section { class: "card",
-            Chart { data, class: "exp" }
+        section { class: "card graph-card plot-exp",
+            Chart { data, class: "exp", unit: prefs::energy_symbol() }
             p { class: "muted small legend",
                 span { class: "swatch exp" }
                 "Expenditure"
@@ -353,8 +391,8 @@ fn WeightInsight(range: Range) -> Element {
         .collect();
 
     rsx! {
-        section { class: "card",
-            Chart { data, class: "trend" }
+        section { class: "card graph-card plot-trend",
+            Chart { data, class: "trend", unit: prefs::weight_symbol() }
             p { class: "muted small legend",
                 span { class: "swatch trend" }
                 "Trend weight"
@@ -463,7 +501,7 @@ fn BalanceInsight(range: Range) -> Element {
             EmptyInsight {}
         };
     };
-    let start = range.start(today, first);
+    let start = range.start(today - Duration::days(1), first);
     // Complete days only: today is still in progress, partial days are
     // incomplete, and unlogged days count only when they were fasts.
     let days: Vec<(NaiveDate, f64)> = start
@@ -483,7 +521,7 @@ fn BalanceInsight(range: Range) -> Element {
     let implied_kg = total / KCAL_PER_KG_BODY_MASS;
     let data = ChartData {
         start: Some(start),
-        end: Some(today),
+        end: Some(today - Duration::days(1)),
         bars: days
             .iter()
             .map(|(d, v)| (*d, prefs::energy_value(*v)))
@@ -496,11 +534,11 @@ fn BalanceInsight(range: Range) -> Element {
     let direction = if total < 0.0 { "lost" } else { "gained" };
 
     rsx! {
-        section { class: "card",
+        section { class: "card graph-card plot-balance",
             if days.is_empty() {
                 div { class: "chart-empty muted", "No complete days logged in this range." }
             } else {
-                Chart { data, class: "balance" }
+                Chart { data, class: "balance", unit: prefs::energy_symbol() }
             }
             p { class: "muted small legend",
                 span { class: "swatch below" }
@@ -509,12 +547,14 @@ fn BalanceInsight(range: Range) -> Element {
                 "Surplus"
             }
         }
+        if !days.is_empty() {
         section { class: "card",
             div { class: "stat-row",
-                Stat { label: "Average per day", value: signed(prefs::energy_value(average), 0, prefs::energy_symbol()) }
+                Stat { label: "Daily average", value: signed(prefs::energy_value(average), 0, prefs::energy_symbol()) }
                 Stat { label: "Total", value: signed_energy(prefs::energy_value(total), prefs::energy_symbol()) }
                 Stat { label: "Days counted", value: days.len().to_string() }
             }
+        }
         }
         section { class: "card",
             h2 { "What it means" }
@@ -543,10 +583,20 @@ impl Macro {
 
     fn label(self) -> &'static str {
         match self {
+            Macro::Calories if prefs::energy_symbol() == "kJ" => "Energy",
             Macro::Calories => "Calories",
             Macro::Protein => "Protein",
             Macro::Fat => "Fat",
             Macro::Carbs => "Carbs",
+        }
+    }
+
+    fn tone(self) -> &'static str {
+        match self {
+            Macro::Calories => "kcal",
+            Macro::Protein => "protein",
+            Macro::Fat => "fat",
+            Macro::Carbs => "carbs",
         }
     }
 
@@ -591,6 +641,23 @@ static MACRO: GlobalSignal<Macro> = Signal::global(|| Macro::Calories);
 /// Share of days within this fraction of target that count as on target.
 const ON_TARGET: f64 = 0.10;
 
+/// One pass over the diary even for an all-time chart. Keep missing days
+/// distinct from days with a log that adds up to zero.
+fn totals_by_date(
+    log: &[LogEntry],
+    start: NaiveDate,
+    end: NaiveDate,
+) -> BTreeMap<NaiveDate, NutrientProfile> {
+    let mut totals = BTreeMap::new();
+    for entry in log
+        .iter()
+        .filter(|entry| (start..=end).contains(&entry.date))
+    {
+        *totals.entry(entry.date).or_default() += &entry.nutrients;
+    }
+    totals
+}
+
 #[component]
 fn MacrosInsight(range: Range) -> Element {
     let state = use_context::<AppState>();
@@ -606,14 +673,12 @@ fn MacrosInsight(range: Range) -> Element {
             EmptyInsight {}
         };
     };
-    let start = range.start(today, first);
+    let start = range.start(today - Duration::days(1), first);
     // Complete, fully logged days: today is still in progress.
-    let days: Vec<(NaiveDate, f64, f64)> = start
-        .iter_days()
-        .take_while(|d| *d < today)
-        .filter(|d| statuses.get(d).copied().unwrap_or_default() != DayStatus::Partial)
-        .filter_map(|date| {
-            let totals = crate::state::day_totals(&log, date);
+    let days: Vec<(NaiveDate, f64, f64)> = totals_by_date(&log, start, today - Duration::days(1))
+        .into_iter()
+        .filter(|(d, _)| statuses.get(d).copied().unwrap_or_default() == DayStatus::Normal)
+        .filter_map(|(date, totals)| {
             // Days with nothing logged aren't counted.
             totals.get(Nutrient::Energy).filter(|k| *k > 0.0)?;
             let target = crate::state::target_on(date, &check_ins, &coach)
@@ -646,21 +711,22 @@ fn MacrosInsight(range: Range) -> Element {
     };
 
     rsx! {
-        div { class: "range-chips macro-chips",
+        div { class: "range-chips macro-chips plot-{picked.tone()}",
             for m in Macro::ALL {
                 button {
                     key: "{m.label()}",
                     class: if m == picked { "chip active" } else { "chip" },
+                    aria_pressed: "{m == picked}",
                     onclick: move |_| *MACRO.write() = m,
                     "{m.label()}"
                 }
             }
         }
-        section { class: "card",
+        section { class: "card graph-card plot-{picked.tone()}",
             if days.is_empty() {
                 div { class: "chart-empty muted", "No complete days logged in this range." }
             } else {
-                Chart { data, class: "macros" }
+                Chart { data, class: "macros", unit }
             }
             p { class: "muted small legend",
                 span { class: "swatch intake" }
@@ -669,15 +735,17 @@ fn MacrosInsight(range: Range) -> Element {
                 "Target"
             }
         }
+        if !days.is_empty() {
         section { class: "card",
             div { class: "stat-row",
-                Stat { label: "Average per day", value: format!("{} {unit}", fmt0(average)) }
+                Stat { label: "Daily average", value: format!("{} {unit}", fmt0(average)) }
                 Stat { label: "Of target", value: format!("{percent:.0}%") }
                 Stat { label: "Days on target", value: format!("{on_target} of {}", days.len()) }
             }
         }
+        }
         p { class: "muted small pad",
-            "A day is on target within {ON_TARGET * 100.0:.0}% of that day's target (for protein, anything from {100.0 - ON_TARGET * 100.0:.0}% up). Today and partly logged days are left out."
+            "A day is on target within {ON_TARGET * 100.0:.0}% of that day's target (for protein, anything from {100.0 - ON_TARGET * 100.0:.0}% up). Today, fasts and partly logged days are left out."
         }
     }
 }
@@ -715,14 +783,17 @@ fn GoalInsight(range: Range) -> Element {
             .filter(|t| t.date >= start)
             .map(|t| (t.date, prefs::weight_value(t.trend_kg)))
             .collect(),
-        dashed: projection_days.map_or_else(Vec::new, |d| {
-            vec![
-                (today, prefs::weight_value(current)),
-                (
-                    end,
-                    prefs::weight_value(current + weekly_kg * d as f64 / 7.0),
-                ),
-            ]
+        dashed: projection_days.map_or_else(Vec::new, |days| {
+            (0..=days)
+                .map(|d| {
+                    let value = if Some(d) == eta_days {
+                        goal.goal_weight_kg
+                    } else {
+                        current + weekly_kg * d as f64 / 7.0
+                    };
+                    (today + Duration::days(d), prefs::weight_value(value))
+                })
+                .collect()
         }),
         level: Some(prefs::weight_value(goal.goal_weight_kg)),
         decimals: 1,
@@ -752,13 +823,15 @@ fn GoalInsight(range: Range) -> Element {
     };
 
     rsx! {
-        section { class: "card",
-            Chart { data, class: "goal" }
+        section { class: "card graph-card plot-trend",
+            Chart { data, class: "goal", unit: prefs::weight_symbol() }
             p { class: "muted small legend",
                 span { class: "swatch trend" }
                 "Trend weight"
-                span { class: "swatch dashed" }
-                "Projection"
+                if projection_days.is_some() {
+                    span { class: "swatch dashed" }
+                    "Projection"
+                }
                 span { class: "swatch level" }
                 "Goal"
             }
@@ -1224,7 +1297,7 @@ fn BodyInsight(range: Range) -> Element {
                         }
                         if is_open {
                             if in_range.len() >= 2 {
-                                Chart { data, class: "trend" }
+                                Chart { data, class: "body", unit: if kind.is_length() { prefs::length_symbol() } else { "%" } }
                             }
                             ul { class: "weigh-in-list",
                                 for (i , m) in entries.into_iter().enumerate() {

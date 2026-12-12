@@ -1,0 +1,145 @@
+/* The calendar heading opens review. Each day still opens its own diary. */
+.review-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  color: inherit;
+  min-height: 44px;
+  margin-block: -9px;
+}
+.review-link .icon { width: 16px; height: 16px; color: var(--accent); }
+.insights { font-variant-numeric: tabular-nums; }
+.insights .page-header { margin: 0 0 14px; gap: 8px; }
+.insights .page-header h1 { flex: 1; font-size: clamp(20px, 5.8vw, 26px); line-height: 1.13; letter-spacing: -.045em; }
+.insights .page-header > .icon-btn { min-width: 44px; height: 44px; margin-left: -9px; }
+.bucket-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-size: 14px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.bucket-menu .icon { height: 16px; width: 16px; }
+.bucket-menu select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.bucket-menu:focus-within, .plot-area:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.insights .range-chips { display: grid; gap: 0; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.insights .range-chips .chip { background: transparent; border: 0; color: var(--muted); min-height: 44px; padding: 0; font-weight: 580; }
+.insights .date-range { background: var(--surface); border-radius: 24px; }
+.insights .date-range .chip.active { background: var(--brand); color: var(--accent-ink); font-weight: 670; }
+.insights .macro-chips { margin-top: -4px; }
+.insights .macro-chips .chip { border-radius: 0; border-bottom: 2px solid var(--hairline); }
+.insights .macro-chips .chip.active { color: var(--data-ink); border-color: currentColor; }
+.plot-trend { --data-ink: var(--trend); }
+.plot-exp { --data-ink: var(--exp); }
+.plot-balance { --data-ink: var(--carbs); }
+.plot-balance .surplus { --data-ink: var(--exp); }
+.plot-kcal { --data-ink: var(--accent); }
+.plot-protein { --data-ink: var(--protein); }
+.plot-fat { --data-ink: var(--fat); }
+.plot-carbs { --data-ink: var(--carbs); }
+
+.insights .graph-card { margin: 6px 0 18px; padding: 8px 0 0; box-shadow: none; background: transparent; }
+.plot-reading { position: relative; padding: 0 90px 0 0; margin-bottom: 16px; }
+.reading-caption { font-size: 13px; color: var(--muted); font-weight: 550; letter-spacing: -.01em; }
+.reading-value { font-size: 40px; line-height: 1.17; font-weight: 735; letter-spacing: -.055em; }
+.reading-value small { font-weight: 570; margin-left: 6px; color: var(--muted); font-size: 18px; letter-spacing: -.025em; }
+.reading-note { display: block; color: var(--data-ink, var(--muted)); font-size: 14px; line-height: 1.4; font-weight: 570; margin-top: 3px; }
+.reading-arrows { display: flex; position: absolute; right: 0; top: 20px; }
+.reading-arrows .icon-btn, .review-nav .icon-btn { width: 44px; height: 44px; background: var(--surface); border: 0; }
+.reading-arrows .icon-btn:first-child { border-radius: 22px 0 0 22px; }
+.reading-arrows .icon-btn:last-child { border-radius: 0 22px 22px 0; }
+.reading-arrows .icon, .review-nav .icon { width: 18px; height: 18px; }
+.plot-area { position: relative; }
+/* The native range input covers just the data area of the SVG. Its tiny
+   invisible thumb puts the end stops directly on the first and last marks. */
+.insights .plot-slider {
+  position: absolute;
+  inset: 0 auto auto 13.3333%;
+  width: 82.5%;
+  height: 90%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: pan-y;
+  cursor: crosshair;
+  opacity: 0;
+}
+.plot-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 1px; }
+.plot-slider::-moz-range-thumb { width: 1px; }
+.insights .chart { color: var(--data-ink, var(--trend)); }
+.insights .chart-label { font-size: 12px; }
+.insights .chart-grid { stroke: var(--border); stroke-dasharray: 2 4; }
+.insights .chart-dot { fill: var(--muted); opacity: .8; }
+.insights .chart-line { stroke-width: 3; }
+.insights .chart-bar { opacity: .58; }
+.insights .chart-bar.intake, .insights .swatch.intake { fill: var(--data-ink); background: var(--data-ink); }
+.insights .chart-bar[data-current=true] { opacity: 1; }
+.chart-guide { stroke: currentColor; stroke-width: 1.25; stroke-dasharray: 3 3; }
+.chart-point, .chart-target { stroke: var(--bg); stroke-width: 2.5; fill: currentColor; }
+.chart-target { fill: var(--text); stroke-width: 1; }
+.insights .legend { margin-top: 12px; font-size: 13px; }
+.insights .swatch.trend, .insights .swatch.exp { width: 17px; height: 3px; border-radius: 2px; }
+.insights .stat-row { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin-bottom: 0; }
+.insights .stat { gap: 4px; }
+.insights .stat .num { font-size: clamp(16px, 5vw, 22px); font-weight: 680; letter-spacing: -.035em; white-space: normal; line-height: 1.25; }
+.insights .stat .num small { font-weight: 560; font-size: .68em; letter-spacing: -.01em; }
+.insights .stat .muted { font-size: 12px; }
+.insights .card h2 { letter-spacing: -.035em; }
+.insights .insight-table td { padding: 10px 0; }
+.insights .weigh-in-list .icon-btn.small { width: 44px; height: 44px; }
+.insights .weigh-in-list li { padding-block: 3px; }
+.insights .chart-empty { background: var(--surface); border-radius: var(--radius); }
+
+/* Weekly review */
+.review-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.review-nav strong { font-weight: 640; font-size: 17px; letter-spacing: -.025em; }
+.week-story .reading-value { margin: 4px 0; }
+.week-story .week-comparison { font-size: 13px; color: var(--muted); margin: 4px 0; }
+.week-comparison strong { color: var(--data-ink); font-weight: 620; }
+.review-bars { display: grid; grid-template-columns: repeat(7, 1fr); margin: 22px -6px 10px; }
+.review-weekday { display: grid; justify-items: center; gap: 8px; color: var(--muted); border: 0; font-size: 12px; background: none; padding: 0; border-radius: 8px; }
+.review-weekday[aria-current=date] { color: var(--accent); font-weight: 750; }
+.review-rail { position: relative; width: 65%; max-width: 34px; height: clamp(88px,14vh,144px); border-radius: 7px; background: var(--surface-2); }
+.review-fill { position: absolute; bottom: 0; left: 0; right: 0; background: var(--data-ink); border-radius: inherit; }
+.review-weekday.incomplete .review-fill { opacity: .42; background: repeating-linear-gradient(-45deg,var(--data-ink) 0 3px, transparent 3px 5px); }
+.review-goal { position: absolute; inset-inline: -3px; height: 3px; border-radius: 4px; background: var(--text); box-shadow: 0 0 0 1px var(--surface); }
+.week-key { display: flex; justify-content: center; gap: 16px; color: var(--muted); font-size: 12px; }
+.week-key span { display: flex; gap: 6px; align-items: center; }
+.week-key span::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--data-ink); }
+.week-key span:nth-child(2)::before { height: 3px; background: var(--text); }
+.week-key span:nth-child(3)::before { background: repeating-linear-gradient(-45deg,var(--data-ink) 0 2px,transparent 2px 4px); opacity: .72; }
+.week-heading { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 0 10px; }
+.week-heading h2 { margin: 0; font-size: 19px; }
+.week-heading span { color: var(--muted); font-size: 13px; }
+.review-metrics { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.review-metric { background: var(--surface); border: 1.5px solid transparent; border-radius: 16px; padding: 12px 13px; text-align: left; font-size: 14px; letter-spacing: -.015em; }
+.review-metric[aria-pressed=true] { border-color: var(--data-ink); }
+.review-metric span { display: block; color: var(--data-ink); font-weight: 610; margin-bottom: 5px; }
+.review-metric strong { font-size: 21px; letter-spacing: -.04em; }
+.review-metric small { color: var(--muted); margin-left: 5px; font-size: 12px; white-space: nowrap; }
+.week-note { font-size: 13px; color: var(--muted); margin: 14px 0 18px; line-height: 1.5; }
+.week-trend { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--radius); color: var(--text); text-decoration: none; background: var(--surface); }
+.week-trend span { flex: 1; }
+.week-trend small { display: block; color: var(--muted); }
+.week-trend b { color: var(--trend); }
+.week-trend .icon { color: var(--muted); width: 16px; }
+@media (max-width: 374px) {
+  .insights .page-header { gap: 4px; }
+  .insights .page-header h1 { font-size: 20px; }
+  .insights .card:not(.graph-card) { padding: 14px; }
+  .insights .legend, .insights .stat .muted { font-size: 12px; }
+  .insights .chart-label { font-size: 13px; }
+  .insights .insight-table { font-size: 13px; }
+  .reading-value { font-size: 34px; }
+  .reading-note { font-size: 13px; }
+  .review-metric { padding: 10px; }
+  .review-metric strong { font-size: 17px; }
+  .review-metric small { font-size: 11px; }
+  .week-key { gap: 10px; }
+}

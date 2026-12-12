@@ -280,3 +280,11 @@ score = 0.65 × min(p, r) / max(1, r) + 0.35 × 4p / k
 Higher scores rank first. Once the protein goal is met, the score is simply `−w`. Without a search query, the first fitting branch of each chain precedes repeat branches. Portions above the remaining daily energy come last, lightest first.
 
 **Shortest walk** keeps each branch's best fit and orders branches by distance. **Most protein** and **Fewest calories** select and rank qualifying portions by that nutrient. Distance breaks ties. The list keeps up to 60 results after sorting, reserving up to ten slots for places without a suggested meal.
+
+## Weekly review and chart readings
+
+The dashboard and review use a Monday to Sunday calendar week. Energy and macro averages use past days with positive energy logged and a normal day status. Today, future days, partial logs, marked fasts and missing days are excluded. These days can still appear in the grid. Each target comes from the check-in in effect that day, falling back to the current plan. The average target uses the same days as intake.
+
+To compare two weeks, take the difference for each weekday that qualifies in **both** weeks. Average those differences before rounding. If no weekdays match, show the number of complete days without suggesting a change. The separate weight figure compares the smoothed trend on the last day through today against the previous Sunday, only if both trends exist and the week includes a weigh-in.
+
+Daily readings preserve gaps. Weekly and monthly readings average the available values in each calendar period, clipped to the selected dates. A missing measurement stays missing. Energy balance counts an explicit fast as zero intake, while macro adherence excludes fasts. A goal projection follows the chosen rate to the goal or the chart horizon. It is separate from the observed weight trend.
