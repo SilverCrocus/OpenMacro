@@ -46,7 +46,8 @@ pub fn Logger() -> Element {
                 .unwrap_or(prefs::PREFS.peek().default_food_tab)
         }
     });
-    let mut detail = use_signal(|| None::<Food>);
+    let mut detail = use_signal(|| None::<(Food, Option<Amount>)>);
+    let near_session = super::eat_out::use_nearby_session();
     // Set when a scanned barcode isn't found, to prefill a new custom food.
     let mut new_barcode = use_signal(|| None::<String>);
     let query = use_signal(String::new);
@@ -80,6 +81,38 @@ pub fn Logger() -> Element {
     let count = plate.items.len();
     // Set while a recipe's ingredients are on the plate for editing.
     let recipe_edit = (state.recipe_edit)();
+    // The dashboard opens a dedicated nearby browser. The same meals
+    // inside the regular logger keep its tabs and plate controls.
+    let nearby_browser = tab() == Tab::EatOut
+        && eat_out_chain.read().is_none()
+        && detail.read().is_none()
+        && item_edit.read().is_none()
+        && copying_food.read().is_none()
+        && !saving_recipe()
+        && crate::places::NEAR_ME.read().open
+        && crate::places::NEAR_ME.read().place.is_none();
+    let nearby = nearby_browser && plate.start_tab == Some(Tab::EatOut);
+    // The logging sheet shares one scroll container. Opening a dish or
+    // restaurant deep in the list should reveal its title and Back button.
+    let browsing_nearby = nearby_browser
+        && crate::places::NEAR_ME.read().origin.is_some()
+        && !(near_session.changing_area)();
+    let mut nearby_offset = use_signal(|| 0.0);
+    let mut body = use_signal(|| None::<Rc<MountedData>>);
+    use_effect(use_reactive!(|(browsing_nearby)| {
+        if let Some(element) = body.peek().clone() {
+            let offset = if browsing_nearby {
+                *nearby_offset.peek()
+            } else {
+                0.0
+            };
+            spawn(async move {
+                let _ = element
+                    .scroll([0.0, offset].into(), ScrollBehavior::Instant)
+                    .await;
+            });
+        }
+    }));
     let quick_add_open = tab() == Tab::QuickAdd
         && !saving_recipe()
         && detail().is_none()
@@ -95,7 +128,7 @@ pub fn Logger() -> Element {
     rsx! {
         div { class: "sheet-backdrop",
             div { class: "sheet food-logger", role: "dialog", aria_label: "Log food",
-                header { class: "sheet-header",
+                header { class: "sheet-header", class: if nearby { "near-header" },
                     button {
                         class: "icon-btn",
                         aria_label: "Close and discard plate",
@@ -109,7 +142,11 @@ pub fn Logger() -> Element {
                         Icon { name: "close" }
                     }
                     div { class: "sheet-when",
-                        span { class: "muted", "{date_text}" }
+                        if nearby && plate.date == crate::state::today() {
+                            h1 { "Near me" }
+                        } else {
+                            span { class: "muted", "{date_text}" }
+                        }
                         select {
                             class: "chip",
                             aria_label: "Time",
@@ -123,11 +160,19 @@ pub fn Logger() -> Element {
                             }
                         }
                     }
-                    // Keyed by the total, so it flashes when food is added.
-                    for text in std::iter::once(total_text.clone()) {
-                        div { key: "{text}", class: "sheet-total",
-                            super::Ring { fraction: day_fraction, size: 22 }
-                            span { "{text}" }
+                    if nearby {
+                        if let Some(origin) = crate::places::NEAR_ME().origin.filter(|_| !(near_session.changing_area)()) {
+                            super::eat_out::AreaButton { origin }
+                        } else {
+                            button { class: "link-btn near-tools", onclick: move |_| state.plate.write().start_tab = None, "All tools" }
+                        }
+                    } else {
+                        // Keyed by the total, so it flashes when food is added.
+                        for text in std::iter::once(total_text.clone()) {
+                            div { key: "{text}", class: "sheet-total",
+                                super::Ring { fraction: day_fraction, size: 22 }
+                                span { "{text}" }
+                            }
                         }
                     }
                 }
@@ -178,7 +223,7 @@ pub fn Logger() -> Element {
                         },
                     }
                 }
-                if !saving_recipe() {
+                if !saving_recipe() && !nearby {
                     nav { class: "sheet-tabs",
                         for value in Tab::ALL {
                             button {
@@ -201,6 +246,10 @@ pub fn Logger() -> Element {
                     }
                 }
                 div { class: if quick_add_open { "quick-add-panel" } else { "sheet-body" },
+                    onmounted: move |event| body.set(Some(event.data())),
+                    onscroll: move |event| {
+                        if browsing_nearby { nearby_offset.set(event.scroll_top()); }
+                    },
                     if saving_recipe() {
                         super::recipe::RecipeForm {
                             items: plate.items.clone(),
@@ -232,19 +281,20 @@ pub fn Logger() -> Element {
                                     },
                                 }
                             },
-                            (None, Some(food), _) => rsx! {
+                            (None, Some((food, initial_amount)), _) => rsx! {
                                 FoodDetail {
+                                    initial_amount,
                                     food,
                                     on_back: move |_| detail.set(None),
                                     on_copy: move |food| copying_food.set(Some(food)),
                                 }
                             },
                             (None, None, Tab::Search) => rsx! {
-                                SearchTab { query, on_select: move |food| detail.set(Some(food)) }
+                                SearchTab { query, on_select: move |food| detail.set(Some((food, None))) }
                             },
                             (None, None, Tab::Scan) => rsx! {
                                 super::scan::ScanTab {
-                                    on_found: move |food| detail.set(Some(food)),
+                                    on_found: move |food| detail.set(Some((food, None))),
                                     on_create: move |code| {
                                         new_barcode.set(Some(code));
                                         tab.set(Tab::Library);
@@ -252,16 +302,19 @@ pub fn Logger() -> Element {
                                 }
                             },
                             (None, None, Tab::Library) => rsx! {
-                                super::library::LibraryTab { on_select: move |food| detail.set(Some(food)), new_barcode }
+                                super::library::LibraryTab { on_select: move |food| detail.set(Some((food, None))), new_barcode }
                             },
                             (None, None, Tab::EatOut) => rsx! {
                                 super::eat_out::EatOutTab {
                                     chain: eat_out_chain,
+                                    compact: nearby,
+                                    protein_target: targets.protein_g,
+                                    on_adjust: move |(food, amount)| detail.set(Some((food, Some(amount)))),
                                     kcal_left: target_kcal - day_kcal - plate_kcal,
                                     kcal_target: target_kcal,
                                     protein_left,
                                     hour: plate.hour,
-                                    on_select: move |food| detail.set(Some(food)),
+                                    on_select: move |food| detail.set(Some((food, None))),
                                 }
                             },
                             (None, None, Tab::Ai) => rsx! {
@@ -292,7 +345,7 @@ pub fn Logger() -> Element {
                 on_detail: move |food| {
                     camera.set(None);
                     tab.set(Tab::Scan);
-                    detail.set(Some(food));
+                    detail.set(Some((food, None)));
                 },
                 on_create: move |code| {
                     camera.set(None);
@@ -613,6 +666,9 @@ pub(super) fn amount_summary(food: &Food, amount: Amount) -> Element {
 pub(super) fn FoodDetail(
     food: Food,
     on_back: EventHandler<()>,
+    /// A suggested portion can contain several servings, e.g. pizza slices.
+    #[props(default)]
+    initial_amount: Option<Amount>,
     /// A logged entry of this food to edit: the keypad starts at its amount
     /// and `on_save` replaces Log and Add.
     #[props(default)]
@@ -636,7 +692,15 @@ pub(super) fn FoodDetail(
     let units = keypad::units(&food);
     let start = editing
         .as_ref()
-        .and_then(|e| keypad::amount_from_label(&food, &e.amount));
+        .and_then(|e| keypad::amount_from_label(&food, &e.amount))
+        .or_else(|| {
+            initial_amount.map(|amount| match amount {
+                Amount::Servings { index, count } => {
+                    (crate::foods::fmt_qty(count), keypad::Unit::Serving(index))
+                }
+                Amount::Grams(g) => (crate::foods::fmt_qty(g), keypad::Unit::Grams),
+            })
+        });
     // Foods without named servings start at 100 g rather than 1 g.
     let default_qty = if food.servings.is_empty() { "100" } else { "1" };
     let mut qty = use_signal(|| {

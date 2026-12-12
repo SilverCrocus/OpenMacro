@@ -355,19 +355,19 @@ pub fn fmt_qty(v: f64) -> String {
 pub fn amount_label(food: &Food, amount: Amount) -> Option<String> {
     match amount {
         Amount::Grams(g) => Some(format!("{} g", fmt_qty(g))),
-        // A menu item without a published weight: "2 wrap" rather than a
-        // made-up weight.
-        Amount::Servings { index, count } if crate::eat_out::unweighed(food) => food
-            .servings
-            .get(index)
-            .map(|s| format!("{} {}", fmt_qty(count), s.label)),
         Amount::Servings { index, count } => food.servings.get(index).map(|s| {
-            format!(
-                "{} {} ({} g)",
-                fmt_qty(count),
-                s.label,
-                fmt_qty(s.grams * count)
-            )
+            let label = match (s.label.as_str(), count > 1.0) {
+                ("roll", true) => "rolls",
+                ("slice", true) => "slices",
+                ("piece", true) => "pieces",
+                (label, _) => label,
+            };
+            let portion = format!("{} {label}", fmt_qty(count));
+            if crate::eat_out::unweighed(food) {
+                portion
+            } else {
+                format!("{portion} ({} g)", fmt_qty(s.grams * count))
+            }
         }),
     }
 }

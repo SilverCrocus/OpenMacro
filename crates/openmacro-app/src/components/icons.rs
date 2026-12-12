@@ -193,6 +193,15 @@ pub fn Icon(name: &'static str) -> Element {
             path { d: "M3 28.9V23Q3 17.4 8.8 17.4H14.5V23Q14.5 29 8.6 29Z", fill: "currentColor", opacity: "0.74" }
             rect { x: "17.4", y: "17.4", width: "11.6", height: "11.6", rx: "5.8", fill: "currentColor" }
         },
+        "map" => rsx! {
+            path { d: "M3 8L11 4L21 8L29 4V24L21 28L11 24L3 28Z M11 4V24 M21 8V28", stroke: "currentColor", stroke_width: "3.3", fill: "none" }
+        },
+        "swap" => rsx! {
+            path { d: "M4 10H27M21 4L27 10L21 16 M28 22H5M11 16L5 22L11 28", stroke: "currentColor", stroke_width: "3.3", fill: "none" }
+        },
+        "list" => rsx! {
+            path { d: "M4 7H5M11 7H28M4 16H5M11 16H28M4 25H5M11 25H28", stroke: "currentColor", stroke_width: "3.3", fill: "none" }
+        },
         "minus" => rsx! {
             rect { x: "3", y: "13.3", width: "26", height: "5.4", rx: "2.7", fill: "currentColor" }
         },

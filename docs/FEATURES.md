@@ -48,10 +48,16 @@ The logger sheet has six tabs:
 |---|---|---|
 | **Search** | Text search across the food database. Results are grouped as *Common* (generic foods) and *Branded*, with "see more" on each group. In Australia, fast-food menu items show as *Fast food*, after Common. Each row shows calories, P/F/C and the default serving, and has a one-tap add. History, favorites, custom foods and recipes appear as their own sections. | P0 |
 | **Scan** | Two modes: *Barcode* (live camera with a torch toggle) and *Label* (photograph a nutrition label, AI-assisted). A keyboard button opens manual barcode entry with a "Look up" button. When a barcode isn't found, the user can create a custom food with that barcode. | P0 (barcode), P2 (label) |
-| **Eat out** | Australian fast-food chains (McDonald's, KFC, Oporto, Grill'd, Subway and more). Each chain's menu by section, from the chain's own nutrition information, with *Suggested for you*: meal-sized orders that fit the calories left today, most protein per calorie first (see ALGORITHMS.md §7). *Near me* opens from the dashboard or Eat out. It shows nearby places and previews the calories and protein left after a suggested meal at restaurants with published menus; see [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md). | P1 (menus), P2 (Near me) |
+| **Eat out** | Browse Australian chain menus and their published nutrition. Each menu suggests up to three meal-sized orders ranked by protein per calorie. **Near me** also opens directly from the dashboard. | P1 (menus), P2 (Near me) |
 | **Quick Add** | Enter energy (kcal or kJ) plus optional protein, fat, carbs and alcohol in grams. Shows the calories implied by the macro grams for comparison. | P0 |
 | **Library** | The user's Recipes, custom Foods and Favorites, with a filter box and a "+" to create new items. | P0 |
 | **AI** | *Snap*: photograph a meal. *Describe*: free text of up to about 500 characters, plus up to 3 photos. The AI returns plate items mapped onto real database foods with quantities and units. Composite dishes expand into editable ingredient rows. A disclaimer asks users to verify the results. Users bring their own API key, and nothing is sent unless they turn it on. An optional *second opinion* asks a slower, more accurate model about each photo as well: the first answer shows straight away, and the second replaces it when it arrives, even after the meal is logged, unless the user changed it (with Undo). | P2 (pluggable provider) |
+
+#### Near me (P2)
+
+Choose a suburb or use the device's location. Search for a place or dish, filter the list and compare two meals or select a map pin. **Best fit** uses the selected day's remaining energy and protein, including the draft plate, plus estimated walking time. The leading meal and each comparison show what would be left after eating that portion.
+
+Tap a dish to adjust its serving, tap the venue to browse its menu, or use **Log** or **Add** for the portion shown. Places without a published menu offer optional AI menu estimates for review. See [Near me](EAT_OUT_NEAR_ME.md#current-experience) for coverage and limitations.
 
 ### 2.3 Food detail (P0)
 - **Header:** calories, then protein, fat and carbs in grams, each with its percentage of the food's calories.
