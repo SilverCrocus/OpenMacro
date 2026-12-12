@@ -16,7 +16,10 @@ android_main_activity = "android/MainActivity.kt"
 # Health Connect's client library needs Android 8 and compiles against 35.
 min_sdk = 26
 compile_sdk = 35
-gradle_dependencies = ["androidx.health.connect:connect-client:1.1.0-beta01"]
+gradle_dependencies = [
+    "androidx.health.connect:connect-client:1.1.0-beta01",
+    "androidx.lifecycle:lifecycle-process:2.8.7",
+]
 
 [android.application]
 theme = "@style/Theme.AppCompat.NoActionBar"

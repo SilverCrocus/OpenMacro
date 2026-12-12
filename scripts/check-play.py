@@ -4,12 +4,12 @@ import json
 import os
 from pathlib import Path
 import re
-import struct
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
+from android_library import check_library
 from release_catalogues import check_catalogues
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,19 +21,8 @@ def require(condition, message):
         raise SystemExit(f"Play preflight failed. {message}")
 
 
-def check_library(data, name):
-    # ELF64 little-endian program headers. Check every loadable segment.
-    require(data[:6] == b"\x7fELF\x02\x01", f"Expected ELF64 in {name}")
-    offset = struct.unpack_from("<Q", data, 32)[0]
-    size, count = struct.unpack_from("<HH", data, 54)
-    loads = 0
-    for i in range(count):
-        pos = offset + i * size
-        if struct.unpack_from("<I", data, pos)[0] == 1:
-            loads += 1
-            align = struct.unpack_from("<Q", data, pos + 48)[0]
-            require(align >= 16384, f"{name} has a {align}-byte load alignment")
-    require(loads, f"No loadable segments in {name}")
+def check_store_library(data, name):
+    check_library(data, name)
     for marker in (b"MANAGE_UNKNOWN_APP_SOURCES", b"api.github.com/repos/",
                    b"Check for updates", b"Supporter preview"):
         require(marker not in data, f"Unexpected {marker!r} in {name}")
@@ -62,6 +51,7 @@ def main(bundle):
     require(root.get("package") == "dev.openmacro.app", "Unexpected application ID")
     require(root.get(ANDROID + "versionName") == version and
             root.get(ANDROID + "versionCode") == code, "Version mismatch")
+    require(root.find("uses-sdk").get(ANDROID + "minSdkVersion") == "26", "Expected minimum API 26")
     sdk = int(root.find("uses-sdk").get(ANDROID + "targetSdkVersion"))
     require(sdk >= 36, "Update target SDK to 36 or higher")
     for flag in ("debuggable", "testOnly", "usesCleartextTraffic", "allowBackup"):
@@ -83,7 +73,7 @@ def main(bundle):
         require("base/lib/arm64-v8a/libmain.so" in files, "Missing arm64 library")
         for name in files:
             if name.startswith("base/lib/") and name.endswith(".so"):
-                check_library(archive.read(name), name)
+                check_store_library(archive.read(name), name)
     print(f"Play preflight passed for {version} ({code}) · API {sdk} · "
           f"{bundle.stat().st_size / 1048576:.1f} MiB · 16 KB alignment")
 

@@ -48,6 +48,7 @@ sed -i.bak -E "s/^( *)versionCode = .*/\1versionCode = $version_code/" "$gradle"
 (cd "$project" && ./gradlew --quiet assembleDebug >&2)
 
 apk="$project/app/build/outputs/apk/debug/app-debug.apk"
+python3 "$root/scripts/android_library.py" "$apk"
 if [ -n "$out" ]; then
     mkdir -p "$(dirname "$out")"
     cp "$apk" "$out"

@@ -71,10 +71,49 @@ private fun Activity.fitSystemBars() {
 class MainActivity : WryActivity() {
     private var webView: WebView? = null
 
+    private external fun bindContext(context: Context)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         fitSystemBars()
+        // The bundled interpreter uses optional chaining and nullish
+        // coalescing. A factory WebView can predate both or be absent.
+        val provider = WebView.getCurrentWebViewPackage()
+        val major = provider?.versionName?.substringBefore('.')?.toIntOrNull()
+        if (provider == null || (major != null && major < 80)) {
+            showWebViewHelp()
+            return
+        }
         HealthBridge.register(this)
+        // Only now have Tao and Wry installed the activity and window.
+        bindContext(applicationContext)
+    }
+
+    // Native views work even when Android cannot create a WebView.
+    private fun showWebViewHelp() {
+        val unit = resources.displayMetrics.density
+        val pad = (28 * unit).toInt()
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, 2 * pad, pad, pad)
+        }
+        fun line(label: String, size: Float, color: Int, bold: Boolean = false) {
+            column.addView(TextView(this).apply {
+                text = label
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(typeface, Typeface.BOLD)
+                setPadding(0, 0, 0, pad / 2)
+            })
+        }
+        line("OpenMacro", 19f, 0xff42dfa8.toInt(), true)
+        line("Update Android System WebView", 28f, 0xfff8faff.toInt(), true)
+        line("OpenMacro needs WebView to display your diary. Enable it and check for updates to Android System WebView or Chrome in your app store. Then reopen OpenMacro.", 17f, 0xffd8e1f2.toInt())
+        line("Keep OpenMacro installed. Clearing storage or uninstalling can erase your diary.", 17f, 0xffd8e1f2.toInt())
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(0xff0b1120.toInt())
+            addView(column)
+        })
     }
 
     override fun onWebViewCreate(webView: WebView) {

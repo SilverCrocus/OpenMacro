@@ -60,6 +60,7 @@ default = [
 ]
 devtools = [
     "wry/devtools",
+    "wry_android/devtools",
     "dep:dioxus-devtools",
     "dioxus-signals",
 ]
@@ -191,11 +192,14 @@ version = "0.4.10"
 version = "2.6"
 features = ["const-generics"]
 
-# OpenMacro: iOS uses tao 0.37 for the UIScene life cycle, which the iOS 27
-# SDK requires (DioxusLabs/dioxus#5893). Android stays on tao 0.34, whose
-# JNI entry points match what wry 0.53 calls.
-[target.'cfg(not(target_os = "ios"))'.dependencies.tao]
+# OpenMacro uses tao 0.37 on iOS for UIScene. Android needs the
+# display metrics fallback in 0.35.3 and the matching Wry JNI API.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies.tao]
 version = "0.34.0"
+features = ["rwh_05"]
+
+[target.'cfg(target_os = "android")'.dependencies.tao]
+version = "0.35.3"
 features = ["rwh_05"]
 
 [target.'cfg(target_os = "ios")'.dependencies.tao]
@@ -224,7 +228,14 @@ version = "0.1.41"
 [dependencies.webbrowser]
 version = "1.0"
 
-[dependencies.wry]
+# Tao and the generated Kotlin must agree on the activity JNI bindings.
+[target.'cfg(target_os = "android")'.dependencies.wry_android]
+package = "wry"
+version = "0.55.1"
+features = ["protocol"]
+default-features = false
+
+[target.'cfg(not(target_os = "android"))'.dependencies.wry]
 version = "0.53.5"
 features = [
     "os-webview",

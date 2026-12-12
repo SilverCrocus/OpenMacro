@@ -39,7 +39,10 @@ pub use tao;
 pub use tao::dpi::{LogicalPosition, LogicalSize};
 pub use tao::event::WindowEvent;
 pub use tao::window::WindowBuilder;
+#[cfg(not(target_os = "android"))]
 pub use wry;
+#[cfg(target_os = "android")]
+pub extern crate wry_android as wry;
 // Reexport muda only if we are on desktop platforms that support menus
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub use muda;
