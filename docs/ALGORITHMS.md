@@ -270,6 +270,8 @@ For both chain menus and Near me, remaining energy and protein equal the selecte
 
 `openmacro-app/src/nearby_meals.rs` applies [search and filters](EAT_OUT_NEAR_ME.md#search-and-filters) before choosing one portion per branch. It uses the meal sizes above, falling back to the lightest eligible single serve. Explicit dish searches can include items outside the usual mains.
 
+The list, map and comparison add a serving to the unrounded diary and plate totals. The daily balance is the rounded target minus the rounded combined intake, with ties rounded to even. For kJ, convert both totals before rounding. Protein uses the same calculation in grams. A negative balance reads as an amount over target. Changing units leaves the raw inputs to the ranking unchanged.
+
 **Best fit** scores each fitting portion using energy `k` in kcal, protein `p` and remaining protein `r` in grams, and estimated walk `w` in rounded minutes.
 
 ```text

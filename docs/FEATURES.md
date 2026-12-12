@@ -60,7 +60,7 @@ In Weight trend, Expenditure, Energy balance, Calories and macros and Goal progr
 - A week strip at the top selects the day. Each day shows a bar for calorie progress.
 - A header shows calories, protein, fat and carbs as consumed against target, with a toggle between "consumed" and "remaining".
 - There are no fixed meal slots: time-of-day *is* the grouping.
-- Optional extras: per-hour macro subtotals, and a setting for whether overages show as negative "remaining" numbers.
+- The remaining view shows how much is left or over for energy and each macro. Per-hour energy totals are optional.
 
 ### 2.2 Logging a serving or building a plate (P0)
 With an empty plate, **Log** records the displayed portion directly. **Undo** removes that entry. Tapping the food name first lets you adjust the portion. Quick Add and recognised barcodes also support direct logging.

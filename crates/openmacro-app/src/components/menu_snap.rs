@@ -16,6 +16,7 @@ use openmacro_core::eat_out::{MenuChoice, Pick, Suggestions, suggest};
 use openmacro_core::places::Place;
 
 use super::ai_log::jpeg_bytes;
+use super::eat_out::amount_status;
 use crate::Route;
 use crate::ai;
 use crate::prefs;
@@ -257,12 +258,7 @@ fn put_on_plate(state: AppState, place: Place, index: usize, dish: Dish) {
 
 /// The Snap the menu panel on a place's page.
 #[component]
-pub(super) fn SnapTheMenu(
-    place: Place,
-    kcal_left: f64,
-    kcal_target: f64,
-    protein_left: f64,
-) -> Element {
+pub(super) fn SnapTheMenu(place: Place, budget: super::eat_out::MealBudget) -> Element {
     let state = use_context::<AppState>();
     let id = place.id;
     let pick_photo = move |_| {
@@ -366,10 +362,10 @@ pub(super) fn SnapTheMenu(
             }
         },
         Phase::Read(Menu { dishes, cut_short }) => {
-            let (suggestions, rest) = ranked(&dishes, kcal_left, kcal_target);
-            let left = prefs::energy_text(kcal_left.max(0.0));
-            let protein = protein_left.max(0.0);
-            let why = super::eat_out::why_text(&suggestions, kcal_left);
+            let (suggestions, rest) = ranked(&dishes, budget.kcal_left(), budget.target.kcal);
+            let (energy, energy_status) = amount_status(budget.energy_after(0.0));
+            let (protein, protein_status) = amount_status(budget.protein_after(0.0));
+            let why = super::eat_out::why_text(&suggestions, budget);
             let picks: Vec<Pick> = suggestions.picks().to_vec();
             rsx! {
                 div { class: "menu-snap",
@@ -379,7 +375,7 @@ pub(super) fn SnapTheMenu(
                         {plural(dishes.len(), "dish", "dishes")}
                         " read from "
                         {plural(count, "photo", "photos")}
-                        ", with {left} and {protein:.0} g protein left today."
+                        ". {energy} {prefs::energy_symbol()} {energy_status} · {protein} g protein {protein_status}."
                     }
                     if cut_short {
                         p { class: "muted small",

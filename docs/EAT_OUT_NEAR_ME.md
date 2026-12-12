@@ -6,7 +6,7 @@ Open **Near me** from the dashboard for a focused meal list, or choose **+ → E
 
 To search without location permission, type the start of a suburb or postcode. OpenMacro shows up to six choices from the local database, busiest first. Duplicate spellings with the same name, state and postcode share the busiest result’s centre. Melbourne, Melbourne CBD and Melbourne Airport remain separate. Postcodes with leading zeroes work.
 
-The dials show energy and protein left or over for the selected day, including the draft plate. **Best fit** ranks one portion per branch using remaining energy, protein and estimated walk. The first meal previews **After this meal**. Other sorts are **Shortest walk**, **Most protein** and **Fewest calories** (**Least energy** in kJ). See [how portions and ranks are calculated](ALGORITHMS.md#nearby-meals).
+The dials show energy and protein left or over for the selected day, including the draft plate. **Best fit** ranks one portion per branch using remaining energy, protein and estimated walk. The first meal previews **After this meal**. The daily balance uses the same rounding as the dashboard, so logging that serving keeps the projected balance. Other sorts are **Shortest walk**, **Most protein** and **Fewest calories** (**Least energy** in kJ). See [how portions and ranks are calculated](ALGORITHMS.md#nearby-meals).
 
 - Tap the dish or portion to adjust the exact serving shown. Tap the restaurant to browse its full menu. **Log** records the displayed portion at the selected time and offers **Undo**. **Add** keeps it on an existing plate or in a recipe being edited.
 - **Compare** shows up to two portions side by side, including walk, energy, macros and the balance after each choice. **Switch dish** replaces either column when another meal is available. **Filters** opens search and sorting in Compare. A count shows how many constraints and sort changes are active. **Done** closes the controls without resetting the pair. The list and map keep search visible.
@@ -17,7 +17,7 @@ The dials show energy and protein left or over for the selected day, including t
 |---|---|---|
 | ![Meal list and the projected daily balance](screenshots/nearby-meals.png) | ![Map and selected branch in Melbourne](screenshots/nearby-map.png) | ![Two meals and the totals after each](screenshots/nearby-compare.png) |
 
-The screenshots use the Melbourne sample in the web preview. Map data from OpenFreeMap, OpenMapTiles and OpenStreetMap contributors.
+The list and map show the web preview’s Melbourne sample. Compare shows the Android app with an example diary. Map data from OpenFreeMap, OpenMapTiles and OpenStreetMap contributors.
 
 ### Search and filters
 
