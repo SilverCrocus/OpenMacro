@@ -246,14 +246,12 @@ fn LiveVideo(
 #[derive(Debug, Clone, PartialEq)]
 enum Scan {
     Scanning,
-    LookingUp(String),
+    Unknown(String),
     Found {
         code: String,
         food: Box<Food>,
         item: Box<PlateItem>,
     },
-    NotFound(String),
-    Problem(String),
 }
 
 /// One arc of the ring, in percent of the way round.
@@ -407,6 +405,20 @@ pub fn CameraScreen(
         }
     });
 
+    let mut show_product = move |code: String, food: Food| match super::logger::serving_for(
+        state,
+        &food,
+        &portions.read(),
+    )
+    .0
+    {
+        Some(item) => scan.set(Scan::Found {
+            code,
+            food: Box::new(food),
+            item: Box::new(item),
+        }),
+        None => on_detail.call(food),
+    };
     let on_code = move |code: String| {
         if !matches!(*scan.peek(), Scan::Scanning) {
             return;
@@ -420,23 +432,11 @@ pub fn CameraScreen(
             just_added.set(Some((code, now)));
             return;
         }
-        scan.set(Scan::LookingUp(code.clone()));
-        spawn(async move {
-            match super::scan::lookup(foods, state.custom_foods, code.clone()).await {
-                Ok(Some(food)) => {
-                    match super::logger::serving_for(state, &food, &portions.read()).0 {
-                        Some(item) => scan.set(Scan::Found {
-                            code,
-                            food: Box::new(food),
-                            item: Box::new(item),
-                        }),
-                        None => on_detail.call(food),
-                    }
-                }
-                Ok(None) => scan.set(Scan::NotFound(code)),
-                Err(message) => scan.set(Scan::Problem(message)),
-            }
-        });
+        if let Some(food) = super::scan::local_product(foods, state.custom_foods, &code) {
+            show_product(code, food);
+        } else {
+            scan.set(Scan::Unknown(code));
+        }
     };
     let on_photo = move |photo: String| ai_log::send_photo(state, photo);
 
@@ -643,8 +643,8 @@ pub fn CameraScreen(
                     Mode::Barcode => rsx! {
                         div { class: if matches!(scan(), Scan::Found { .. }) { "cam-frame found" } else { "cam-frame" },
                             match scan() {
-                                Scan::LookingUp(code) => rsx! {
-                                    span { class: "cam-pill cam-frame-note", aria_live: "polite", "Looking up {code}…" }
+                                Scan::Unknown(_) => rsx! {
+                                    span { class: "cam-pill cam-frame-note", "Barcode read" }
                                 },
                                 Scan::Found { .. } => rsx! {
                                     span { class: "cam-pill cam-frame-note found", role: "status",
@@ -686,7 +686,7 @@ pub fn CameraScreen(
                 } else {
                     match mode {
                         Mode::Barcode => rsx! {
-                            if !matches!(scan(), Scan::Scanning | Scan::LookingUp(_)) {
+                            if !matches!(scan(), Scan::Scanning) {
                                 Modes { mode, on_pick: set_mode }
                             }
                             match scan() {
@@ -755,24 +755,16 @@ pub fn CameraScreen(
                                         }
                                     }
                                 }
-                                Scan::NotFound(code) => rsx! {
-                                    div { class: "cam-card", role: "alert",
-                                        p { "No product found for {code}. Create it as your own food, or try again." }
-                                        div { class: "cam-buttons",
-                                            button { onclick: move |_| scan.set(Scan::Scanning), "Scan again" }
-                                            button { class: "primary", onclick: move |_| on_create.call(code.clone()), "Create food" }
-                                        }
+                                Scan::Unknown(code) => rsx! {
+                                    super::scan::UnknownBarcode {
+                                        key: "{code}",
+                                        code: code.clone(),
+                                        on_found: move |food| show_product(code.clone(), food),
+                                        on_create,
+                                        on_rescan: move |_| scan.set(Scan::Scanning),
                                     }
                                 },
-                                Scan::Problem(message) => rsx! {
-                                    div { class: "cam-card", role: "alert",
-                                        p { "{message}" }
-                                        div { class: "cam-buttons",
-                                            button { class: "primary", onclick: move |_| scan.set(Scan::Scanning), "Scan again" }
-                                        }
-                                    }
-                                },
-                                _ => rsx! {
+                                Scan::Scanning => rsx! {
                                     p { class: "cam-hint", "Line the barcode up in the frame" }
                                     Modes { mode, on_pick: set_mode }
                                     div { class: "cam-row",

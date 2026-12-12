@@ -17,7 +17,7 @@ Publish stable, public privacy and support pages identifying the publisher and p
 | Surface | What to verify |
 | --- | --- |
 | Diary, profile and settings | Local storage, deletion, backup exclusion and the contents of unencrypted exports. Deleting the app does not remove separately saved copies. |
-| Barcodes | The camera decodes locally. Online product lookup sends a code, sometimes in more than one barcode format, to Open Food Facts. Review network metadata and provider terms. |
+| Barcodes | Check for no requests on a local match or miss. Only **Check online** sends the code to Open Food Facts, sometimes in more than one barcode format. Review network metadata and provider terms. |
 | Nearby | Test denied and granted location, manual search, map tile requests for the viewport, IP exposure to OpenFreeMap and external directions. |
 | Optional AI | Check the provider, request contents, authentication, correction and retry queue, retention, revocation and permission before sharing. Keep real user data and keys out of test artefacts. |
 | Health Connect | Android only. Match every requested read and write permission to an actual user action. Test partial grant, revocation, deletion and duplicate prevention. |

@@ -74,11 +74,22 @@ The logger sheet has six tabs:
 | Tab | Behavior | Priority |
 |---|---|---|
 | **Search** | Switch between Recent and Favorites or repeat a meal. Typing a query shows matching favorites first, followed by your foods, common foods, Australian fast food where available, and branded products. Each result shows the portion, energy, protein, fat and carbs. | P0 |
-| **Scan** | Two modes: *Barcode* (live camera with a torch toggle) and *Label* (photograph a nutrition label, AI-assisted). A keyboard button opens manual barcode entry with a "Look up" button. When a barcode isn't found, the user can create a custom food with that barcode. | P0 (barcode), P2 (label) |
+| **Scan** | Scan a retail barcode or type it. OpenMacro checks the phone first. For a missing product, choose **Create food** or **Check online** for this number. | P0 |
 | **Eat out** | Browse Australian chain menus and their published nutrition. Each menu suggests up to three meal-sized orders ranked by protein per calorie. **Near me** also opens directly from the dashboard. | P1 (menus), P2 (Near me) |
 | **Quick Add** | Enter energy (kcal or kJ) plus optional protein, fat, carbs and alcohol in grams. Shows the calories implied by the macro grams for comparison. | P0 |
 | **Library** | The user's Recipes, custom Foods and Favorites, with a filter box and a "+" to create new items. | P0 |
 | **AI** | *Snap*: photograph a meal. *Describe*: free text of up to about 500 characters, plus up to 3 photos. The AI returns plate items mapped onto real database foods with quantities and units. Composite dishes expand into editable ingredient rows. A disclaimer asks users to verify the results. Users bring their own API key, and nothing is sent unless they turn it on. An optional *second opinion* asks a slower, more accurate model about each photo as well: the first answer shows straight away, and the second replaces it when it arrives, even after the meal is logged, unless the user changed it (with Undo). | P2 (pluggable provider) |
+
+#### Barcode lookup
+
+**+ → Scan** opens the viewfinder. The keyboard button opens manual entry, which also works when camera access is denied. A valid barcode goes through custom foods and the bundled catalogue, including equivalent UPC and EAN forms.
+
+On a miss, **Create food** fills the barcode locally. **Check online** sends this product number to Open Food Facts. The service sees the request and IP address. The camera image stays on the phone. Another barcode needs its own choice. A failed or incomplete lookup still allows creating a food. Edit a typed code or tap **Scan again** to discard a pending result. A request already sent cannot be taken back.
+
+<p>
+  <img width="225" alt="Choose a local food or an online barcode check" src="screenshots/barcode-choice.png">
+  <img width="225" alt="Keep creating a food during a network failure" src="screenshots/barcode-offline.png">
+</p>
 
 #### Repeat a meal or portion
 
