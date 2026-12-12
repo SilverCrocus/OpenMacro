@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<title>OpenMacro · Google Play feature graphic</title>
+<style>
+  @font-face {
+    font-family: Inter;
+    src: url(../../crates/openmacro-app/assets/fonts/inter-variable.woff2) format("woff2");
+    font-weight: 100 900;
+  }
+  body { background: #0b1120; margin: 0; font-family: Inter, sans-serif; }
+  main {
+    position: relative;
+    overflow: hidden;
+    width: 1024px;
+    height: 500px;
+    color: #f8faff;
+    background:
+      radial-gradient(ellipse 47% 92% at 76% 47%, #21395a 0%, #162643 39%, transparent 75%),
+      radial-gradient(ellipse 66% 110% at 0% 115%, #123438, transparent 78%), #0b1120;
+  }
+  header { position: absolute; top: 149px; left: 93px; }
+  strong { font-size: 31px; letter-spacing: -.052em; font-weight: 700; }
+  h1 { margin: 21px 0 0 -3px; font-size: 62px; font-weight: 730; letter-spacing: -.052em; line-height: 1.055; }
+  h1 span { color: #42dfa8; }
+  figure { margin: 0; position: absolute; top: 55px; right: 79px; width: 390px; height: 390px; }
+  svg { display: block; }
+  .arc { stroke-width: 25; stroke-linecap: round; }
+  .ticks { stroke-width: 16; opacity: .48; }
+  .lit { filter: drop-shadow(0 0 10px color-mix(in srgb,currentColor 35%,transparent)); }
+  img { position: absolute; filter: drop-shadow(0 10px 9px #050c2140); }
+  .bowl { width: 62%; top: 16%; left: 19%; transform: rotate(-8deg); }
+  .egg { width: 24%; top: -2%; left: 3%; transform: rotate(-18deg); }
+  .fruit { width: 28%; bottom: 3%; right: 2%; transform: rotate(19deg); }
+  .apple { width: 19%; bottom: 9%; left: 5%; transform: rotate(-13deg); }
+</style>
+<main>
+  <header>
+    <strong>OpenMacro</strong>
+    <h1>Find meals that<br><span>fit your day.</span></h1>
+  </header>
+  <!-- Static version of the introductory MacroDial with the same example amounts. -->
+  <figure aria-label="Salad bowl, eggs, apple and avocado around the macro dial">
+    <svg viewBox="0 0 320 320" aria-hidden="true" stroke="currentColor" fill="none">
+      <g color="#ff78b8">
+        <path class="arc" d="M177.77 23.15 A138 138 0 0 1 259.87 255.24" opacity=".24"/>
+        <path class="ticks" d="M177.77 23.15 A138 138 0 0 1 227.65 39.72" transform="rotate(104.285 160 160)" stroke-dasharray="2 4.61"/>
+        <path class="arc lit" d="M177.77 23.15 A138 138 0 0 1 294.28 191.85"/>
+        <circle cx="294.28" cy="191.85" r="4" fill="black" stroke="none" opacity=".75"/>
+      </g>
+      <g color="#ffd255">
+        <path class="arc" d="M232.23 277.59 A138 138 0 0 1 58.52 253.52" opacity=".24"/>
+        <path class="ticks" d="M232.23 277.59 A138 138 0 0 1 170.47 297.60" transform="rotate(51.693 160 160)" stroke-dasharray="2 4.55"/>
+        <path class="arc lit" d="M232.23 277.59 A138 138 0 0 1 133.56 295.44"/>
+        <circle cx="133.56" cy="295.44" r="4" fill="black" stroke="none" opacity=".75"/>
+      </g>
+      <g color="#8ca6ff">
+        <path class="arc" d="M38 224.49 A138 138 0 0 1 142.23 23.15" opacity=".24"/>
+        <path class="ticks" d="M38 224.49 A138 138 0 0 1 22.13 153.94" transform="rotate(80.084 160 160)" stroke-dasharray="2 4.65"/>
+        <path class="arc lit" d="M38 224.49 A138 138 0 0 1 60.63 64.24"/>
+        <circle cx="60.63" cy="64.24" r="4" fill="black" stroke="none" opacity=".75"/>
+      </g>
+    </svg>
+    <img class="bowl" src="../../crates/openmacro-app/assets/icons/foods/salad.svg" alt="">
+    <img class="egg" src="../../crates/openmacro-app/assets/icons/foods/whole-eggs.svg" alt="">
+    <img class="fruit" src="../../crates/openmacro-app/assets/icons/foods/avocado.svg" alt="">
+    <img class="apple" src="../../crates/openmacro-app/assets/icons/foods/apple.svg" alt="">
+  </figure>
+</main>
+</html>

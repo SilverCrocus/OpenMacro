@@ -1,0 +1,44 @@
+# Mobile launch checklist
+
+The [GitHub APK](DEVELOPMENT.md#releasing), Google Play bundle and iPhone app have different release paths. Keep the existing APK workflow independent. A local preflight checks packaging. The publisher still controls signing, store access, validation and release.
+
+## Decisions before a store build
+
+- [ ] Complete organisation enrolment, confirm publisher and support details, check name availability and reserve the identifiers. Confirm the proposed `dev.openmacro.app` identity and build numbers against both store accounts.
+- [ ] Decide whether Play installs should update existing GitHub installs. Confirm the package ID and signing certificate strategy **before** enrolling in [Play App Signing](https://developer.android.com/studio/publish/app-signing). Preserve existing signing material. Validate update and backup recovery on a spare device. Keep keys and passwords out of Git.
+- [ ] Review contributor permissions for a commercial build. The repository uses [PolyForm Noncommercial](../LICENSE). Confirm which contributions and assets the publisher owns or has commercial permission to distribute. Check [food database](FOOD_DATA.md), restaurant menu, map, places, typeface and icon terms and attributions. Record how recipients can obtain any required database distributions.
+- [ ] Regenerate or verify both local datasets for release. Record hashes, build dates, versions, origins, attribution and completeness for the exact files in each package. Test address, menu, time and barcode coverage. Check translations and limits on health or accuracy claims.
+- [ ] Approve [listing copy, screenshots and alt text](STORE_LISTING.md). The illustrated colour previews in the demo and any future hosted AI remain outside this release.
+
+## Privacy review
+
+Publish stable, public privacy and support pages identifying the publisher and providing a private contact route. Include data access, recipients, retention, deletion, consent and support. A repository issue is public. Do not request user diaries, API keys or medical details there. Check these flows on the signed builds and match the in-app explanation, store answers and policy.
+
+| Surface | What to verify |
+| --- | --- |
+| Diary, profile and settings | Local storage, deletion, backup exclusion and the contents of unencrypted exports. Deleting the app does not remove separately saved copies. |
+| Barcodes | The camera decodes locally. Online product lookup sends a code, sometimes in more than one barcode format, to Open Food Facts. Review network metadata and provider terms. |
+| Nearby | Test denied and granted location, manual search, map tile requests for the viewport, IP exposure to OpenFreeMap and external directions. |
+| Optional AI | Check the provider, request contents, authentication, correction and retry queue, retention, revocation and permission before sharing. Keep real user data and keys out of test artefacts. |
+| Health Connect | Android only. Match every requested read and write permission to an actual user action. Test partial grant, revocation, deletion and duplicate prevention. |
+| Updates | Check the Play and iPhone builds have no GitHub APK installer or update requests. The independent APK has its own behaviour. |
+
+- [ ] Complete [App Privacy](https://developer.apple.com/app-store/app-privacy-details/) and verify the app against [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/). Review the reasons in the privacy manifest with the final dependency list.
+- [ ] Complete [Google Play Data safety](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en) and the [Health apps declaration](https://support.google.com/googleplay/android-developer/answer/14738291?hl=en). Verify permissions, app access, store description and policy with [Health Content and Services](https://support.google.com/googleplay/android-developer/answer/16679511?hl=en) and [User Data](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en).
+- [ ] Confirm the audience, age rating and countries in each console. The guided setup targets adults. Review suitability, explanations and empty states with representative users.
+
+## Build and verify
+
+| Target | Local check | Next gate |
+| --- | --- | --- |
+| iPhone | [Release build and preflight](APP_STORE.md) for simulator and device | Sign the distribution build, validate it, then test using TestFlight on compact and large iPhones. |
+| Google Play | [Unsigned arm64 AAB and preflight](DEVELOPMENT.md#google-play-bundle) with both databases | Sign with the approved upload key, install from internal testing, check the delivered split APKs and review the pre-launch report. |
+
+- [ ] On both platforms test first launch, skip, profile changes, offline restart and upgrade from a previous release or representative backup. Test backup export and restore on a spare device and record before and after counts.
+- [ ] Test small screens, enlarged text, screen readers, dark and light appearance, reduced motion and physical haptics. Check the keyboard, system bars, modal dismissal and platform Back.
+- [ ] Check all permission paths for photo import, live camera, barcode, map, location and Android Health Connect. Test local lookup without a network. Confirm manual entry and correction work after denial or a failed request.
+- [ ] Check meal repetition, portion edits and Undo, postcode and meal comparisons, partial and missing days, kilojoules, pounds, weekday changes, daylight saving and midnight rollover.
+- [ ] Record versions, device models, OS, build hashes, tester, failures and owner sign-off. Pick the staged rollout, support coverage and pause criteria. Back up before any destructive migration test.
+- [ ] Confirm entitlements, hosted inference and checkout remain disabled until [the separate paid-feature checks](SUPPORTER.md) pass.
+
+No script here signs, publishes or submits a store release.
