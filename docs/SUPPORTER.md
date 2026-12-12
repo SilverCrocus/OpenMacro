@@ -8,6 +8,10 @@ Open **More → Display → App colours** in the web demo or a debug build. Try 
 
 Native release builds hide the preview. There is no checkout, payment SDK, permanent unlock, server, usage meter or change to existing AI requests. No purchase information belongs in the user-editable backup.
 
+## Check dashboard contrast
+
+Start [the local demo with Chrome and Puppeteer Core](../promo/nearby/README.md#record-locally). With the same `CHROME` and `NODE_PATH` settings, run `node scripts/check-themes.cjs` from the repository root. A fresh browser checks the rendered tab labels, current day and macro labels against their backgrounds at a minimum ratio of 4.5 to 1. It tests Dark, Light and System on both dark and light devices. Also try each palette from Display and check the diary, food search and settings at a narrow width.
+
 ## Proposed first offer
 
 - **Free.** Keep the Midnight Mint palette, dark and light appearances, tracking, adaptive targets, progress, Nearby, data export and the option to connect your own AI provider. A provider may charge the user for their own API usage.
