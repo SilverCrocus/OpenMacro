@@ -1,4 +1,7 @@
 /* Repeat a meal and food shortcuts */
+/* Android WebView 124 can repaint distant rows over the search field.
+   Only clip the scrolling list. Full-screen meal dialogs are siblings. */
+.food-logger > .food-search { contain: paint; }
 .repeat-heading, .meal-overlay .sheet-header {
   display: flex;
   justify-content: space-between;

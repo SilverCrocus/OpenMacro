@@ -17,23 +17,46 @@ pub(super) enum Shelf {
     Favorites,
 }
 
+/// A review can be opened from the first card or from the full list.
+#[derive(Default)]
+pub(super) struct MealDialogs {
+    list: bool,
+    review: Option<Meal>,
+}
+
+fn can_log_now(state: AppState) -> bool {
+    state.plate.read().items.is_empty()
+        && state.recipe_edit.read().is_none()
+        && !crate::components::ai_log::pending()
+}
+
+fn repeat_meal(state: AppState, meal: Meal, instant: bool) {
+    if instant {
+        state.repeat_meal(&meal.entries);
+    } else {
+        state.stage_meal(&meal.entries);
+    }
+}
+
+fn suggestions(state: AppState) -> Vec<Meal> {
+    let plate = state.plate.read();
+    repeat_meals::recent(&state.log.read(), plate.date, plate.hour, 15)
+}
+
 #[component]
 pub(super) fn Shortcuts(
     recent: Vec<FoundFood>,
     hint: String,
     mut shelf: Signal<Shelf>,
     mut query: Signal<String>,
+    mut dialogs: Signal<MealDialogs>,
     on_select: EventHandler<Food>,
 ) -> Element {
     let state = use_context::<AppState>();
-    let mut all_meals = use_signal(|| false);
-    let mut review = use_signal(|| None::<Meal>);
     let plate = state.plate.read();
-    let instant = plate.items.is_empty()
-        && state.recipe_edit.read().is_none()
-        && !crate::components::ai_log::pending();
+    let instant = can_log_now(state);
     let favorites = state.favorites.read();
-    let meals = repeat_meals::recent(&state.log.read(), plate.date, plate.hour, 15);
+    let meals = suggestions(state);
     let count = favorites.len();
     let show_recent = shelf() == Shelf::Recent;
     let star = if show_recent {
@@ -41,27 +64,20 @@ pub(super) fn Shortcuts(
     } else {
         "favorite-fill"
     };
-    let view = move |meal| review.set(Some(meal));
-    let repeat = move |meal: Meal| {
-        if instant {
-            state.repeat_meal(&meal.entries);
-        } else {
-            state.stage_meal(&meal.entries);
-        }
-        all_meals.set(false);
-        review.set(None);
-    };
     rsx! {
         if show_recent && let Some(meal) = meals.first() {
             div { class: "repeat-heading",
                 h3 { "Repeat a meal" }
                 if meals.len() > 1 {
-                    button { class: "link-btn", onclick: move |_| all_meals.set(true),
+                    button { class: "link-btn", onclick: move |_| dialogs.write().list = true,
                         "View all" Icon { name: "right" }
                     }
                 }
             }
-            MealCard { meal: meal.clone(), instant, on_view: view, on_repeat: repeat }
+            MealCard { meal: meal.clone(), instant,
+                on_view: move |meal| dialogs.write().review = Some(meal),
+                on_repeat: move |meal| repeat_meal(state, meal, instant),
+            }
         }
         nav { class: "food-shelf", aria_label: "Food shortcuts",
             button { aria_pressed: "{show_recent}", onclick: move |_| shelf.set(Shelf::Recent),
@@ -102,17 +118,31 @@ pub(super) fn Shortcuts(
         } else {
             ResultSection { title: "", foods: favorites.iter().cloned().map(|food| FoundFood { food, source: "Favorite" }).collect(), on_select }
         }
-        if all_meals() {
-            MealList { meals, instant, on_view: view, on_repeat: repeat,
-                on_close: move |_| all_meals.set(false),
+    }
+}
+
+// Keep fixed dialogs outside the clipped search viewport, including after scrolling.
+#[component]
+pub(super) fn MealOverlays(mut dialogs: Signal<MealDialogs>, mut shelf: Signal<Shelf>) -> Element {
+    let state = use_context::<AppState>();
+    let current = dialogs.read();
+    let instant = can_log_now(state);
+    rsx! {
+        if current.list {
+            MealList { meals: suggestions(state), instant,
+                on_view: move |meal| dialogs.write().review = Some(meal),
+                on_repeat: move |meal| {
+                    repeat_meal(state, meal, instant);
+                    dialogs.set(MealDialogs::default());
+                },
+                on_close: move |_| dialogs.write().list = false,
             }
         }
-        if let Some(meal) = review() {
+        if let Some(meal) = current.review.clone() {
             MealReview { meal, instant,
-                on_close: move |_| review.set(None),
+                on_close: move |_| dialogs.write().review = None,
                 on_done: move |saved| {
-                    review.set(None);
-                    all_meals.set(false);
+                    dialogs.set(MealDialogs::default());
                     if saved { shelf.set(Shelf::Favorites); }
                 },
             }
