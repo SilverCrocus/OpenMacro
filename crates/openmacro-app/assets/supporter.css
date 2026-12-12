@@ -55,6 +55,7 @@
 
 :root[data-palette="sea-glass"][data-theme="light"] {
   --bg: #eff8f6;
+  --surface: #fbfffe;
   --surface-2: #deeeea;
   --surface-3: #bbdbd6;
   --text: #092529;
@@ -63,6 +64,7 @@
   --hairline: #d7eae6;
   --glow-center: #f9fffd;
   --glow-edge: #ebf8f6;
+  --tabbar-bg: #fbfffe;
   --plot-kcal: #729994;
   --plot-protein: #20c99b;
   --plot-fat: #9098f5;
@@ -106,6 +108,7 @@
 @media (prefers-color-scheme: light) {
   :root[data-palette="sea-glass"][data-theme="system"] {
     --bg: #eff8f6;
+    --surface: #fbfffe;
     --surface-2: #deeeea;
     --surface-3: #bbdbd6;
     --text: #092529;
@@ -114,6 +117,7 @@
     --hairline: #d7eae6;
     --glow-center: #f9fffd;
     --glow-edge: #ebf8f6;
+    --tabbar-bg: #fbfffe;
     --plot-kcal: #729994;
     --plot-protein: #20c99b;
     --plot-fat: #9098f5;
