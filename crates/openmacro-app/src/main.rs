@@ -29,14 +29,15 @@ mod second_opinion;
 mod seed;
 mod state;
 mod streak;
+#[cfg(not(feature = "play-store"))]
 mod updater;
 
 use dioxus::prelude::*;
 
-use components::check_for_update;
 pub use routes::Route;
 use state::{AppState, today};
 
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 const DASHBOARD_CSS: Asset = asset!("/assets/dashboard.css");
 const DIARY_CSS: Asset = asset!("/assets/diary.css");
@@ -100,9 +101,12 @@ fn App() -> Element {
     let coach = use_memo(move || state::CoachSnapshot::compute(&state.data(), today()));
     use_context_provider(|| coach);
 
-    // Look for a newer release once per launch (Android only).
-    let update = use_context_provider(|| Signal::new(updater::UpdateState::Idle));
-    use_hook(move || check_for_update(update));
+    // Only the GitHub APK checks for releases. Play updates its own app.
+    #[cfg(not(feature = "play-store"))]
+    {
+        let update = use_context_provider(|| Signal::new(updater::UpdateState::Idle));
+        use_hook(move || components::check_for_update(update));
+    }
 
     // The AI service and key for logging from photos.
     ai::use_ai_settings(state);

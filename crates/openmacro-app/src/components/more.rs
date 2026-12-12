@@ -102,7 +102,7 @@ pub fn More() -> Element {
                     to: page("about"),
                     icon: "about",
                     label: "About",
-                    value: crate::updater::CURRENT_VERSION,
+                    value: crate::VERSION,
                 }
             }
         }
@@ -390,10 +390,15 @@ fn DataSettings() -> Element {
 /// Updates, what the app is, and its source.
 #[component]
 fn AboutApp() -> Element {
+    #[cfg(not(feature = "play-store"))]
+    let updates = rsx! { super::update::UpdateCheck {} };
+    #[cfg(feature = "play-store")]
+    let updates = rsx! {};
     rsx! {
         section { class: "card",
             h2 { "About" }
-            super::update::UpdateCheck {}
+            p { "OpenMacro {crate::VERSION}" }
+            {updates}
             p { class: "muted small",
                 "An independent nutrition tracker, built in the open. Not affiliated with any commercial app."
             }

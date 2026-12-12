@@ -24,6 +24,7 @@ mod recipe;
 mod scan;
 mod start;
 pub mod toast;
+#[cfg(not(feature = "play-store"))]
 mod update;
 mod weigh_in;
 
@@ -33,6 +34,7 @@ pub use icons::Icon;
 pub use insight::Insight;
 pub use more::{More, MoreSection};
 pub use plan::{Plan, PlanSection};
+#[cfg(not(feature = "play-store"))]
 pub use update::check_for_update;
 
 use dioxus::prelude::*;

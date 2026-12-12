@@ -61,4 +61,5 @@ Status of the features in [FEATURES.md](FEATURES.md), in the order we plan to bu
 | 🕓 More recipe features | Import from a link (schema.org Recipe), split a logged recipe into ingredients, recipes inside recipes |
 | 🕓 Weight trend V2 | Kalman smoother with a noise band; calibrated expenditure uncertainty band |
 | 🕓 Body metrics and progress photos | Measurements, front/side/back photos with comparison |
-| 🕓 Google Play / F-Droid | Silent store updates for non-technical users |
+| 🚧 Google Play | The [unsigned Play bundle](DEVELOPMENT.md#google-play-bundle) has a separate update path. Publisher setup, signing and internal testing are pending. |
+| 🕓 F-Droid | Investigate distribution and updates. |

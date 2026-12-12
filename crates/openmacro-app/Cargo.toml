@@ -53,3 +53,6 @@ mobile = ["dioxus/mobile"]
 bundled-foods = []
 # Bundle assets/places.db (built with `build-places-db`) for Eat out near me.
 bundled-places = []
+# Google Play owns updates. scripts/android-play.sh also removes the
+# package installer permission from the final bundle.
+play-store = []

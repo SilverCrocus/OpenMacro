@@ -271,8 +271,9 @@ The program card shows a 7-day bar chart with calories and P/F/C for each weekda
 ## 8. Distribution and updates (P0)
 
 - **Release builds:** signed release APKs are built by CI and published as GitHub Releases. All updates must be signed with the same key.
-- **In-app updater:** on launch the app checks the latest GitHub Release. If it's newer, the app shows "Update available" with the release notes, downloads the APK and hands it to Android's package installer. Android asks the user once to allow installs from OpenMacro, and the user confirms each update.
-- **Later:** Google Play or F-Droid listings for silent updates.
+- **GitHub APK updater:** on launch the app checks the latest GitHub Release. If it's newer, the app shows "Update available" with the release notes, downloads the APK and hands it to Android's package installer. Android asks the user once to allow installs from OpenMacro, and the user confirms each update.
+- **Google Play.** The [Play bundle](DEVELOPMENT.md#google-play-bundle) leaves updates to the store. It excludes the GitHub installer, its permission and the manual update check.
+- **Later.** F-Droid listing.
 
 ## 9. Out of scope (for now)
 

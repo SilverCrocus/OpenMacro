@@ -55,6 +55,26 @@ It builds with `dx` in release mode with the bundled food database, so build `fo
 - **Manifest and activity:** `crates/openmacro-app/android/` holds the Android manifest and `MainActivity.kt`, which replace the ones `dx` generates. `MainActivity.kt` has the Health Connect bridge and the app's HTTP bridge for AI logging.
 - **Icon**. Edit the Open Spoon artwork in `crates/openmacro-app/assets/open-spoon.svg`, then run `python3 scripts/make-android-icons.py` with Pillow and resvg-py installed. It writes the Android launcher icons, including the themed-icon layer for Android 13+, the iOS icon, the app's favicon, and the rounded icon in `docs/images/` and `promo/tour/assets/`. `docs/images/social-preview.png` has the icon in it too and is updated by hand.
 
+### Google Play bundle
+
+Use the release script for the store. It builds a separate unsigned arm64 AAB from both [food](FOOD_DATA.md) and [restaurant](EAT_OUT_NEAR_ME.md) databases. The normal GitHub APK keeps its own updater. Both channels currently share the package name. Plan the signing key and test upgrades before switching channels or publishing a higher version code. See [Android app signing](https://developer.android.com/studio/publish/app-signing).
+
+Install the [official bundletool JAR](https://developer.android.com/tools/bundletool) and use a matching NDK, SDK, JDK and Dioxus CLI. Set `BUNDLETOOL_JAR` for automatic verification or run the last step separately.
+
+```bash
+sdkmanager "platforms;android-35" "platforms;android-36" "build-tools;36.0.0"
+rustup target add aarch64-linux-android
+export BUNDLETOOL_JAR=/path/to/bundletool-all.jar
+scripts/android-play.sh
+python3 scripts/check-play.py target/openmacro-play.aab
+```
+
+- The `play-store` feature removes GitHub update checks, downloads and installation from Rust. The script also removes the [installer permission](https://support.google.com/googleplay/android-developer/answer/12085295?hl=en) from the generated manifest and packages the release variant. A plain `dx build` is insufficient.
+- The staged Gradle project uses [API 36](https://developer.android.com/google/play/requirements/target-sdk) and [AGP 8.13](https://developer.android.com/build/releases/agp-8-13-0-release-notes). The script strips only its own copy of the native library. Retain the matching symbols in the generated dx project for diagnosing crashes. Avoid running two Android builds at once because dx shares one output folder.
+- Dioxus sends UI updates through an in-process loopback WebSocket. Only 127.0.0.1 gets a cleartext exception. Removing it can leave a blank WebView despite a valid bundle. See [Android network security configuration](https://developer.android.com/privacy-and-security/security-config).
+- Check the merged manifest, version, databases, release flags and [16 KB alignment](https://developer.android.com/guide/practices/page-sizes) with the preflight script. Exercise a bundletool-generated APK on a clean test device and an upgrade. Test system bars, keyboard, camera denial, manual search, offline restart, Health Connect and backup export. Play builds opt out of automatic Android backup. Use **More → Backup and export** before changing devices.
+- The script has no upload key or publishing step. Use a private upload key and Play's internal testing track once the publisher account is ready. Keep keys and passwords out of the repository. Check the signed build and Play's pre-launch report before rollout.
+
 ## iOS
 
 **Setup:**
