@@ -46,12 +46,27 @@ The logger sheet has six tabs:
 
 | Tab | Behavior | Priority |
 |---|---|---|
-| **Search** | Text search across the food database. Results are grouped as *Common* (generic foods) and *Branded*, with "see more" on each group. In Australia, fast-food menu items show as *Fast food*, after Common. Each row shows calories, P/F/C and the default serving, and has a one-tap add. History, favorites, custom foods and recipes appear as their own sections. | P0 |
+| **Search** | Switch between Recent and Favorites or repeat a meal. Typing a query shows matching favorites first, followed by your foods, common foods, Australian fast food where available, and branded products. Each result shows the portion, energy, protein, fat and carbs. | P0 |
 | **Scan** | Two modes: *Barcode* (live camera with a torch toggle) and *Label* (photograph a nutrition label, AI-assisted). A keyboard button opens manual barcode entry with a "Look up" button. When a barcode isn't found, the user can create a custom food with that barcode. | P0 (barcode), P2 (label) |
 | **Eat out** | Browse Australian chain menus and their published nutrition. Each menu suggests up to three meal-sized orders ranked by protein per calorie. **Near me** also opens directly from the dashboard. | P1 (menus), P2 (Near me) |
 | **Quick Add** | Enter energy (kcal or kJ) plus optional protein, fat, carbs and alcohol in grams. Shows the calories implied by the macro grams for comparison. | P0 |
 | **Library** | The user's Recipes, custom Foods and Favorites, with a filter box and a "+" to create new items. | P0 |
 | **AI** | *Snap*: photograph a meal. *Describe*: free text of up to about 500 characters, plus up to 3 photos. The AI returns plate items mapped onto real database foods with quantities and units. Composite dishes expand into editable ingredient rows. A disclaimer asks users to verify the results. Users bring their own API key, and nothing is sent unless they turn it on. An optional *second opinion* asks a slower, more accurate model about each photo as well: the first answer shows straight away, and the second replaces it when it arrives, even after the meal is logged, unless the user changed it (with Undo). | P2 (pluggable provider) |
+
+#### Repeat a meal or portion
+
+With Search as the default tab and an empty plate, tap **+** and then **Log** on the suggested meal or a recent food. For a saved food or meal, tap **+ → Favorites → Log**. If you have a draft or are editing a recipe, **Add** keeps the food on the plate for review.
+
+<p>
+  <img width="240" alt="Search with a recent meal and a half-cup portion of oats" src="screenshots/log-shortcuts.png">
+  <img width="240" alt="Meal review with the original ingredients and new log time" src="screenshots/meal-review.png">
+  <img width="240" alt="A saved meal and oats in Favorites" src="screenshots/log-favorites.png">
+</p>
+
+- **Repeat a meal** considers earlier hours within the previous 30 days. It groups foods logged in the same hour, keeping named meals separate. At least two items are required. Water is excluded. Meals within two hours of the selected time appear first, newest first, followed by other recent meals. The list shows up to 15 distinct meals.
+- **Log** copies the original entries, portions and nutrients to the selected date and hour. **Undo** removes the whole repeat. Tap the meal name to check the ingredients, then **Add to plate** to make changes or **Save** to create a favorite. Each saved meal becomes a one-serving recipe you can edit in Library.
+- **Last portion** appears when the remembered amount differs from the default. The list, editor and barcode preview use the latest portion recorded for that food through the selected hour. Tap the food to adjust it or choose **Reset**. If a serving changed, the original gram weight is used when available. AI estimates and water do not supply portion defaults. Editing a recipe or opening a specific portion suggested by Near me keeps that amount.
+- **Favorites** also works offline from saved food details. Tap the star in food details to add or remove a favorite. Removing the star on a recipe keeps the recipe in Library.
 
 #### Near me (P2)
 

@@ -202,6 +202,18 @@ pub fn Icon(name: &'static str) -> Element {
         "list" => rsx! {
             path { d: "M4 7H5M11 7H28M4 16H5M11 16H28M4 25H5M11 25H28", stroke: "currentColor", stroke_width: "3.3", fill: "none" }
         },
+        "favorite" | "favorite-fill" => rsx! {
+            path {
+                d: "M13.9 4.6Q16 0 18.1 4.6L21 10.1L27.1 11Q32 11.8 28.4 15.4L24.1 19.6L25.1 25.7Q25.8 30.6 21.4 28.3L16 25.4L10.6 28.3Q6.2 30.6 6.9 25.7L7.9 19.6L3.6 15.4Q0 11.8 4.9 11L11 10.1Z",
+                transform: "translate(1.6 1.6) scale(.9)",
+                stroke: "currentColor", stroke_width: "3",
+                fill: if name == "favorite-fill" { "currentColor" } else { "none" },
+            }
+        },
+        "repeat" => rsx! {
+            path { d: "M4 16A12 12 0 1 1 7.5 24.5M4 7.5V16H12.5", stroke: "currentColor", stroke_width: "3.5", fill: "none" }
+            path { d: "M24.5 8L18 14C15 13 12 16.6 13.8 18.5S19.6 18 19.1 15.2L26 10Z", fill: "currentColor" }
+        },
         "minus" => rsx! {
             rect { x: "3", y: "13.3", width: "26", height: "5.4", rx: "2.7", fill: "currentColor" }
         },

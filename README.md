@@ -38,7 +38,7 @@
 Most calorie apps give you a target from a formula and leave it there. OpenMacro **works out what you actually burn** from what you eat and how your weight changes, and updates your targets every week. It's the same evidence-based approach as the best paid coaching apps, but free, and built in the open.
 
 - 🎯 **Coaching that adapts.** Your expenditure is estimated from your own data, with a weekly check-in that adjusts calories and macros to your goal: lose, maintain or gain.
-- ⚡ **Fast logging.** Search 58,000 foods, scan barcodes, reuse recipes and recent foods, copy whole meals, or snap a photo and let AI fill in the plate.
+- ⚡ **Fast logging.** Repeat a recent meal or log your last portion in two taps from the dashboard. Search 58,000 foods, scan barcodes or take a photo to fill your plate.
 - 🔒 **Yours.** No account, no subscription, no ads, no tracking. Your data lives on your phone and works offline, with backups, CSV export and Health Connect sync.
 - 🛠️ **Open.** The source code is public and written in Rust. Read how every number is calculated in [the algorithms doc](docs/ALGORITHMS.md).
 
@@ -74,7 +74,7 @@ Most calorie apps give you a target from a formula and leave it there. OpenMacro
 **Logging**
 - 58,000 foods from USDA FoodData Central, the Australian Food Composition Database and Open Food Facts
 - Live barcode scanning, with Open Food Facts lookup for products not in the database
-- Custom foods, recipes with cooked weights, favourites, recent foods and quick add
+- [Remembered portions, repeat meals and favourites](docs/FEATURES.md#repeat-a-meal-or-portion), custom foods, recipes with cooked weights and quick add
 - Menus of Australian fast-food chains (McDonald's, KFC, Oporto, Grill'd, Subway, GYG and more), with suggestions of what to order that fit the rest of your day, and what to leave off (no mayo, no cheese) to make it lighter
 - Copy a meal or a whole day; a timeline by hour; water tracking
 - AI logging from a photo or a description, with corrections in plain words

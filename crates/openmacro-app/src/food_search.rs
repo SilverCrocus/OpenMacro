@@ -4,6 +4,7 @@
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
+use chrono::NaiveDate;
 use openmacro_core::food::{Food, FoodSource, Serving};
 use openmacro_core::log::LogEntry;
 use openmacro_core::nutrients::NutrientProfile;
@@ -86,6 +87,15 @@ pub struct Results {
 }
 
 impl Results {
+    fn sections_mut(&mut self) -> [&mut Vec<FoundFood>; 4] {
+        [
+            &mut self.yours,
+            &mut self.eat_out,
+            &mut self.common,
+            &mut self.branded,
+        ]
+    }
+
     pub fn is_empty(&self) -> bool {
         self.yours.is_empty()
             && self.eat_out.is_empty()
@@ -104,6 +114,47 @@ fn menu_item(item: &crate::eat_out::MenuItem) -> FoundFood {
     }
 }
 
+fn matches_words(food: &Food, words: &[String]) -> bool {
+    let text = format!(
+        "{} {}",
+        food.name,
+        food.brand.as_deref().unwrap_or_default()
+    )
+    .to_lowercase();
+    words.iter().all(|w| text.contains(w.as_str()))
+}
+
+/// Pull favorites into their own section, preserving saved order. Prefer a
+/// current search hit, but also search the saved copies of offline products.
+pub fn matched_favorites(results: &mut Results, favorites: &[Food], query: &str) -> Vec<FoundFood> {
+    let mut hits: HashMap<_, Option<FoundFood>> = favorites
+        .iter()
+        .filter(|f| !f.id.trim().is_empty())
+        .map(|f| (f.id.as_str(), None))
+        .collect();
+    for section in results.sections_mut() {
+        section.retain(|hit| {
+            let Some(slot) = hits.get_mut(hit.food.id.as_str()) else {
+                return true;
+            };
+            slot.get_or_insert_with(|| hit.clone());
+            false
+        });
+    }
+    let words: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
+    favorites
+        .iter()
+        .filter_map(|food| {
+            hits.remove(food.id.as_str())?.or_else(|| {
+                matches_words(food, &words).then(|| FoundFood {
+                    food: food.clone(),
+                    source: "Favorite",
+                })
+            })
+        })
+        .collect()
+}
+
 /// Custom foods whose name or brand contains every word of `query`.
 pub fn search_custom(custom: &[Food], query: &str) -> Vec<FoundFood> {
     let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
@@ -112,11 +163,7 @@ pub fn search_custom(custom: &[Food], query: &str) -> Vec<FoundFood> {
     }
     custom
         .iter()
-        .filter(|f| {
-            let text =
-                format!("{} {}", f.name, f.brand.as_deref().unwrap_or_default()).to_lowercase();
-            words.iter().all(|w| text.contains(w.as_str()))
-        })
+        .filter(|f| matches_words(f, &words))
         .map(yours)
         .collect()
 }
@@ -136,12 +183,7 @@ pub fn search(
     region: FoodRegion,
 ) -> Results {
     let mut results = search_unranked(db, custom, query, region);
-    for section in [
-        &mut results.yours,
-        &mut results.eat_out,
-        &mut results.common,
-        &mut results.branded,
-    ] {
+    for section in results.sections_mut() {
         section.sort_by_key(|f| Reverse(history.get(&f.food.id).copied().unwrap_or(0)));
     }
     results
@@ -243,7 +285,7 @@ pub fn resolve(db: Option<&Database>, custom: &[Food], id: &str) -> Option<Found
 }
 
 /// Grams in an amount label such as "1.5 large (75 g)" or "250 g".
-fn grams_in(amount: &str) -> Option<f64> {
+pub(crate) fn grams_in(amount: &str) -> Option<f64> {
     let inner = match (amount.rfind('('), amount.rfind(" g)")) {
         (Some(open), Some(end)) if open < end => &amount[open + 1..end],
         _ => amount.strip_suffix(" g")?,
@@ -293,30 +335,28 @@ pub fn resolve_entry(
     resolve(db, custom, entry.food_id.as_deref()?).or_else(|| from_entry(entry))
 }
 
-/// Foods logged most recently, newest first, without repeats.
+/// Foods logged through the selected hour, newest first, without repeats.
 pub fn recent_foods(
     db: Option<&Database>,
     custom: &[Food],
     log: &[LogEntry],
+    date: NaiveDate,
+    hour: u32,
     limit: usize,
 ) -> Vec<FoundFood> {
-    let mut entries: Vec<&LogEntry> = log.iter().filter(|e| e.food_id.is_some()).collect();
+    let mut entries: Vec<_> = log
+        .iter()
+        .filter(|e| (e.date, e.hour) <= (date, hour))
+        .filter(|e| e.food_id.as_deref().is_some_and(|id| !id.trim().is_empty()))
+        .collect();
     entries.sort_by_key(|e| Reverse((e.date, e.hour, e.id)));
     let mut seen = HashSet::new();
-    let mut recent = Vec::new();
-    for entry in entries {
-        let id = entry.food_id.as_deref().unwrap_or_default();
-        if !seen.insert(id.to_string()) {
-            continue;
-        }
-        if let Some(found) = resolve(db, custom, id).or_else(|| from_entry(entry)) {
-            recent.push(found);
-            if recent.len() == limit {
-                break;
-            }
-        }
-    }
-    recent
+    entries
+        .into_iter()
+        .filter(|e| seen.insert(e.food_id.as_deref()))
+        .filter_map(|entry| resolve_entry(db, custom, entry))
+        .take(limit)
+        .collect()
 }
 
 /// A product by barcode: the user's custom foods first, then the database,
@@ -495,6 +535,39 @@ mod tests {
         assert!(by_barcode(None, &custom, "9300652010053").is_none());
     }
 
+    #[test]
+    fn favorites_search_saved_names_and_brands_offline() {
+        let mut food = resolve(None, &[], "sample:eggs").unwrap().food;
+        food.id = "off:001".into();
+        food.name = "Free range eggs".into();
+        food.brand = Some("Sunny Farm".into());
+        let favorites = [food.clone(), food.clone()];
+        let mut results = Results::default();
+        let matched = matched_favorites(&mut results, &favorites, "FaRm  egg");
+        assert_eq!(matched.len(), 1);
+        assert_eq!(matched[0].food, food);
+        assert!(matched_favorites(&mut results, &favorites, "farm bacon").is_empty());
+        assert_eq!(matched_favorites(&mut results, &favorites, "").len(), 1);
+    }
+
+    #[test]
+    fn favorites_use_current_data_and_remove_only_matching_ids_from_all_sections() {
+        let current = resolve(None, &[], "sample:eggs").unwrap();
+        let mut saved = current.food.clone();
+        saved.name = "Outdated name".into();
+        let mut other = current.clone();
+        other.food.id = "custom:1".into();
+        let mut results = Results {
+            yours: vec![other.clone()],
+            common: vec![current.clone()],
+            branded: vec![current.clone()],
+            ..Default::default()
+        };
+        assert_eq!(matched_favorites(&mut results, &[saved], "eggs"), [current]);
+        assert_eq!(results.yours, [other]);
+        assert!(results.common.is_empty() && results.branded.is_empty());
+    }
+
     fn logged(id: i64, day: u32, food_id: &str, amount: &str) -> LogEntry {
         LogEntry {
             id,
@@ -518,7 +591,8 @@ mod tests {
             logged(3, 14, "sample:oats", "0.5 cup (40 g)"),
             logged(4, 13, "off:000000", "1 serving (30 g)"),
         ];
-        let recent = recent_foods(None, &[], &log, 10);
+        let date = log[2].date;
+        let recent = recent_foods(None, &[], &log, date, 8, 10);
         let ids: Vec<&str> = recent.iter().map(|f| f.food.id.as_str()).collect();
         assert_eq!(ids, ["sample:oats", "off:000000", "sample:banana"]);
         // The online product isn't available offline, so it is rebuilt from the entry.
@@ -530,7 +604,31 @@ mod tests {
                 .get(openmacro_core::nutrients::Nutrient::Energy),
             Some(500.0)
         );
-        assert_eq!(recent_foods(None, &[], &log, 1).len(), 1);
+        assert_eq!(recent_foods(None, &[], &log, date, 8, 1).len(), 1);
+        assert!(recent_foods(None, &[], &log, date, 8, 0).is_empty());
+    }
+
+    #[test]
+    fn backdated_recents_rebuild_only_from_the_latest_eligible_entry() {
+        let log = [
+            logged(2, 12, "off:001", "30 g"),
+            logged(1, 12, "off:001", "20 g"),
+            LogEntry {
+                hour: 9,
+                ..logged(3, 12, "off:001", "40 g")
+            },
+            logged(4, 13, "sample:oats", "50 g"),
+            logged(5, 12, "  ", "50 g"),
+            LogEntry {
+                hour: 21,
+                ..logged(6, 11, "sample:banana", "90 g")
+            },
+        ];
+        let recent = recent_foods(None, &[], &log, log[0].date, 8, 10);
+        assert_eq!(recent.len(), 2);
+        assert_eq!(recent[0].food.id, "off:001");
+        assert_eq!(recent[0].food.servings, [Serving::new("portion", 30.0)]);
+        assert_eq!(recent[1].food.id, "sample:banana");
     }
 
     #[test]

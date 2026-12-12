@@ -21,26 +21,42 @@ pub enum Undo {
     },
 }
 
-#[derive(Debug, Clone, PartialEq)]
 struct Toast {
-    id: u64,
     message: String,
     undo: Option<Undo>,
 }
 
-static TOAST: GlobalSignal<Option<Toast>> = Signal::global(|| None);
+#[derive(Default)]
+struct ToastState {
+    // A dismissed toast's timer can still fire while the next one is showing.
+    id: u64,
+    current: Option<Toast>,
+}
+
+impl ToastState {
+    fn show(&mut self, message: String, undo: Option<Undo>) -> u64 {
+        self.id = self.id.wrapping_add(1);
+        self.current = Some(Toast { message, undo });
+        self.id
+    }
+
+    fn dismiss(&mut self, id: u64) -> Option<Undo> {
+        if self.id != id {
+            return None;
+        }
+        self.current.take()?.undo
+    }
+}
+
+static TOAST: GlobalSignal<ToastState> = Signal::global(ToastState::default);
 
 /// Shows `message`, replacing any message already showing.
 pub fn show(message: String, undo: Option<Undo>) {
-    let id = TOAST.peek().as_ref().map_or(1, |t| t.id + 1);
-    *TOAST.write() = Some(Toast { id, message, undo });
+    let id = TOAST.write().show(message, undo);
     spawn_forever(async move {
         let wait = format!("await new Promise((r) => setTimeout(r, {SHOWN_FOR_MS})); return true;");
         let _ = document::eval(&wait).await;
-        let mut toast = TOAST.write();
-        if toast.as_ref().is_some_and(|t| t.id == id) {
-            *toast = None;
-        }
+        TOAST.write().dismiss(id);
     });
 }
 
@@ -61,21 +77,45 @@ fn undo(state: AppState, undo: Undo) {
 #[component]
 pub fn ToastView() -> Element {
     let state = use_context::<AppState>();
-    let Some(toast) = TOAST.read().clone() else {
+    let showing = TOAST.read();
+    let id = showing.id;
+    let Some(toast) = &showing.current else {
         return rsx! {};
     };
     rsx! {
-        div { key: "{toast.id}", class: "toast", role: "status", aria_live: "polite",
+        div { key: "{id}", class: "toast", role: "status", aria_live: "polite",
             span { "{toast.message}" }
-            if let Some(action) = toast.undo.clone() {
+            if toast.undo.is_some() {
                 button {
                     onclick: move |_| {
-                        *TOAST.write() = None;
-                        undo(state, action.clone());
+                        let action = TOAST.write().dismiss(id);
+                        if let Some(action) = action {
+                            undo(state, action);
+                        }
                     },
                     "Undo"
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn undo_then_log_again_ignores_the_previous_timer_and_duplicate_taps() {
+        let mut toast = ToastState::default();
+        let remove = |id| Undo::Entries {
+            remove: vec![id],
+            restore: vec![],
+        };
+        let first = toast.show("First".into(), Some(remove(1)));
+        assert_eq!(toast.dismiss(first), Some(remove(1)));
+        let second = toast.show("Second".into(), Some(remove(2)));
+        assert_eq!(toast.dismiss(first), None);
+        assert_eq!(toast.dismiss(second), Some(remove(2)));
+        assert_eq!(toast.dismiss(second), None);
     }
 }

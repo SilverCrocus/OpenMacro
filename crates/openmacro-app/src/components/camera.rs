@@ -364,11 +364,6 @@ fn short_name(name: &str) -> String {
     }
 }
 
-/// A packet's usual amount: one serving, or 100 g when it has none.
-fn default_item(food: &Food) -> Option<PlateItem> {
-    crate::foods::plate_item(food, food.default_amount())
-}
-
 #[component]
 pub fn CameraScreen(
     /// Switch to manual entry, even when this camera was opened from AI.
@@ -379,6 +374,7 @@ pub fn CameraScreen(
     on_create: EventHandler<String>,
 ) -> Element {
     let open = use_context::<CameraOpen>();
+    let portions = use_context::<Memo<crate::portions::Portions>>();
     let mut state = use_context::<AppState>();
     ai_log::use_plate_round(state);
     let coach = use_context::<Memo<CoachSnapshot>>();
@@ -427,14 +423,16 @@ pub fn CameraScreen(
         scan.set(Scan::LookingUp(code.clone()));
         spawn(async move {
             match super::scan::lookup(foods, state.custom_foods, code.clone()).await {
-                Ok(Some(food)) => match default_item(&food) {
-                    Some(item) => scan.set(Scan::Found {
-                        code,
-                        food: Box::new(food),
-                        item: Box::new(item),
-                    }),
-                    None => on_detail.call(food),
-                },
+                Ok(Some(food)) => {
+                    match super::logger::serving_for(state, &food, &portions.read()).0 {
+                        Some(item) => scan.set(Scan::Found {
+                            code,
+                            food: Box::new(food),
+                            item: Box::new(item),
+                        }),
+                        None => on_detail.call(food),
+                    }
+                }
                 Ok(None) => scan.set(Scan::NotFound(code)),
                 Err(message) => scan.set(Scan::Problem(message)),
             }
@@ -1061,15 +1059,23 @@ mod tests {
     #[test]
     fn scanned_serving_uses_the_label_or_a_hundred_grams() {
         let mut oats = crate::foods::food_by_id("oats").unwrap().clone();
-        let serving = default_item(&oats).unwrap();
+        let serving = crate::components::logger::suggested_item(&oats, None).unwrap();
         assert_eq!(serving.amount, "1 cup (80 g)");
         assert!(close(
             serving.nutrients.get_or_zero(Nutrient::Energy),
             303.2
         ));
 
+        let half = crate::portions::Portion::from_label(&oats, "0.5 cup (40 g)").unwrap();
+        let previous = crate::components::logger::suggested_item(&oats, Some(&half)).unwrap();
+        assert_eq!(previous.amount, "0.5 cup (40 g)");
+        assert!(close(
+            previous.nutrients.get_or_zero(Nutrient::Energy),
+            151.6
+        ));
+
         oats.servings.clear();
-        let fallback = default_item(&oats).unwrap();
+        let fallback = crate::components::logger::suggested_item(&oats, None).unwrap();
         assert_eq!(fallback.amount, "100 g");
         assert_eq!(fallback.nutrients, oats.per_100g);
     }
