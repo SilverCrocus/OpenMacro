@@ -356,20 +356,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .ring.protein .ring-fill.over { stroke: var(--protein); }
 .impact-cell.protein.over .impact-plate { background: var(--protein); }
 .impact-cell.protein.over .num { color: inherit; }
-/* A light sheen over the top of every arc, whatever its colour. The
-   gradient and the glow filter are drawn once, in RingDefs. */
+/* The sheen gradient is drawn once in RingDefs. */
 .ring-sheen { stroke: url(#ring-sheen); transition: stroke-dasharray 0.6s var(--ease-out); }
-/* Only the dashboard's ring glows, so it's the one thing that does. */
-.ring.glow .ring-fill { filter: url(#ring-glow); }
-/* The glowing ring gets a layer of its own. Painted in with the rest of the
-   page, its blur left grey lines, boxes and a stray copy of the hero card
-   over the dashboard in Android's WebView (seen on the emulator). */
-.ring.glow { will-change: transform; }
-/* On a light page the glow only blurs the edge. */
-:root[data-theme="light"] .ring .ring-fill { filter: none; }
-@media (prefers-color-scheme: light) {
-  :root[data-theme="system"] .ring .ring-fill { filter: none; }
-}
 
 /* The week's days: on target, under it, nothing logged, and still to come.
    Over target is red, as everywhere. */

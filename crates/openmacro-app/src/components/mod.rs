@@ -218,7 +218,7 @@ pub fn ListRow(
 }
 
 /// A progress ring; `fraction` of 1.0 is a full circle. `tone` colours it
-/// (`protein`, `fat`, `carbs`) or styles it (`glow`, and the day states in
+/// (`protein`, `fat`, `carbs`) or styles it (the day states in
 /// the food log); without one it uses the accent.
 #[component]
 pub fn Ring(fraction: f64, size: u32, #[props(default)] tone: &'static str) -> Element {
@@ -256,8 +256,7 @@ fn arc(class: &'static str, pct: f64) -> Element {
     }
 }
 
-/// The sheen gradient and glow filter that every [`Ring`] uses, drawn once
-/// so their ids are unique on the page.
+/// Draw the sheen once for the daily dial and progress rings.
 #[component]
 fn RingDefs() -> Element {
     rsx! {
@@ -269,17 +268,6 @@ fn RingDefs() -> Element {
                 linearGradient { id: "ring-sheen", x1: "1", y1: "0", x2: "0", y2: "0",
                     stop { offset: "0", "stop-color": "#fff", "stop-opacity": "0.4" }
                     stop { offset: "0.6", "stop-color": "#fff", "stop-opacity": "0" }
-                }
-                // A soft glow in the arc's own colour.
-                filter { id: "ring-glow", x: "-50%", y: "-50%", width: "200%", height: "200%",
-                    feGaussianBlur { "in": "SourceGraphic", "stdDeviation": "1.2", result: "blur" }
-                    feComponentTransfer { "in": "blur", result: "glow",
-                        feFuncA { r#type: "linear", slope: "0.7" }
-                    }
-                    feMerge {
-                        feMergeNode { "in": "glow" }
-                        feMergeNode { "in": "SourceGraphic" }
-                    }
                 }
             }
         }

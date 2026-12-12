@@ -61,6 +61,9 @@
 .dial-segment.carbs, .weekly-meter.carbs { color: var(--plot-carbs); }
 .dial-track, .dial-fill, .dial-sheen { stroke-width: 25; stroke-linecap: round; }
 .dial-sheen { opacity: .64; }
+/* Keep the filtered arcs off the surrounding Android WebView tiles.
+   Otherwise the glow can leave horizontal bars across the dashboard. */
+.daily-summary .macro-dial { will-change: transform; }
 .daily-summary .dial-fill { filter: drop-shadow(0 0 11px color-mix(in srgb, currentColor 37%, transparent)); }
 .daily-summary {
   position: relative;
