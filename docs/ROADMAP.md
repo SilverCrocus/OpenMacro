@@ -23,7 +23,7 @@ Status of the features in [FEATURES.md](FEATURES.md), in the order we plan to bu
 | ✅ Favorites | Star foods on their detail page. Search includes a Favorites tab and prioritises matching favourites. |
 | ✅ Barcode scanning | Live camera scanning (EAN/UPC with rxing), torch and manual entry. Check local foods first. On a miss, choose whether to ask Open Food Facts. |
 | ✅ Weekly check-in | Check-in day setting, due card on Plan and Dashboard. Three steps: weigh-in, review of unlogged and partly logged days, then new targets. Targets stay fixed until the next check-in |
-| ✅ Data export | CSV files for the food log (every nutrient), weigh-ins and a daily summary (intake, weight, trend, expenditure, targets). Saved to Downloads/OpenMacro on Android |
+| ✅ Data export | CSV files for the food log (every nutrient), weigh-ins and a daily summary (intake, weight, trend, expenditure, targets). Choose a ZIP on Android 8–9 or find the files in Downloads/OpenMacro on Android 10+ |
 | ✅ Insight pages | Tap the Expenditure, Weight trend or Energy balance tile for a chart with 1W–All ranges. Expenditure shows its likely range; weight shows scale weigh-ins and trend change over 3–90 days; energy balance shows each complete day's surplus or deficit and the weight change it implies |
 | ✅ Recipes | Put the ingredients on the plate and tap *Save as recipe*: name, servings and an optional cooked weight. Recipes appear in search and the Library and log by the serving, the whole recipe or by weight. Ingredients are kept for editing later |
 | ✅ Backup and restore | One file for the diary, foods, recipes, favourites and preferences, with a review before replacement. AI keys, pending photos and device connections are excluded. |
