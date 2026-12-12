@@ -128,6 +128,8 @@ The final column estimates provider costs at three photos per day using prices f
 2. Open it, and allow your browser or file manager to install apps if Android asks.
 3. The GitHub build checks for updates on launch.
 
+On an older Android phone, keep Android System WebView or Chrome up to date. If the screen stays blank, check for updates and reopen OpenMacro. Clearing storage or uninstalling can erase your diary.
+
 You can also add the repository to [Obtainium](https://github.com/ImranR98/Obtainium) to get updates. The screenshots show the development build. The latest APK can differ. Store releases are in preparation.
 
 ## Contributing

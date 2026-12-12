@@ -1,10 +1,47 @@
 //! Android platform calls over JNI, shared by the updater and export.
 
+use std::sync::Mutex;
 use std::sync::mpsc::{self, TryRecvError};
 use std::time::Duration;
 
-use jni::objects::{JClass, JObject, JValue};
+use jni::objects::{GlobalRef, JClass, JObject, JValue, WeakRef};
 use jni::{JNIEnv, JavaVM};
+use once_cell::sync::OnceCell;
+
+// Tao 0.35 no longer initialises ndk-context for Dioxus. An Application
+// lives for the whole process. Activities can be recreated at any time.
+static APPLICATION: OnceCell<GlobalRef> = OnceCell::new();
+static ACTIVITY: Mutex<Option<WeakRef>> = Mutex::new(None);
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_dioxus_main_MainActivity_bindContext(
+    env: JNIEnv,
+    activity: JObject,
+    application: JObject,
+) {
+    *ACTIVITY.lock().unwrap() = env.new_weak_ref(activity).ok().flatten();
+    APPLICATION.get_or_init(|| {
+        let app = env
+            .new_global_ref(application)
+            .expect("Android application");
+        let vm = env.get_java_vm().expect("Android JVM");
+        // SAFETY: before starting Dioxus, once per process. APPLICATION
+        // owns the global reference and the VM lives until process exit.
+        unsafe {
+            ndk_context::initialize_android_context(
+                vm.get_java_vm_pointer().cast(),
+                app.as_obj().as_raw().cast(),
+            )
+        }
+        app
+    });
+}
+
+/// The process lifecycle starts Rust on a worker before Wry finishes
+/// registering the first activity. Wait here, never on the Java UI thread.
+pub fn wait_for_activity() {
+    APPLICATION.wait();
+}
 
 /// Runs `f` with the JNI environment and the activity, freeing local
 /// references afterwards. Java exceptions become `None`.
@@ -12,18 +49,22 @@ pub fn with_activity<T>(
     f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<T>,
 ) -> Option<T> {
     let ctx = ndk_context::android_context();
-    // SAFETY: ndk-context holds a valid JavaVM and a global reference to
-    // the activity for the life of the process.
+    // SAFETY: bindContext stores a process-lifetime JavaVM pointer.
     let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }.ok()?;
     let mut env = vm.attach_current_thread().ok()?;
-    let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-    let result = env.with_local_frame(32, |env| f(env, &activity));
+    let reference = ACTIVITY.lock().ok()?.clone()?;
+    let result = env.with_local_frame(32, |env| {
+        let Some(activity) = reference.upgrade_local(env)? else {
+            return Ok(None);
+        };
+        f(env, &activity).map(Some)
+    });
     if env.exception_check().unwrap_or(false) {
         let _ = env.exception_describe();
         let _ = env.exception_clear();
         return None;
     }
-    result.ok()
+    result.ok().flatten()
 }
 
 /// One of the app's own classes (from android/MainActivity.kt), through

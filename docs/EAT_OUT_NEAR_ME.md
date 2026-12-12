@@ -346,11 +346,11 @@ The build follows the same steps as `foods.db`:
 - Read once when the page opens, and again from the centre button, with `navigator.geolocation.getCurrentPosition` through `document::eval`.
   - No background location.
   - The position is kept in memory only: it isn't saved, synced or put in backups.
-- **Why no Kotlin shim:** wry 0.53.5 (our version, through Dioxus 0.7.10) already handles the WebView's location prompt.
+- **Why no Kotlin shim:** [Wry 0.55.1](../vendor/README.md#android) already handles the WebView's location prompt.
   - Its `onGeolocationPermissionsShowPrompt` asks Android for location, then allows the page.
   - Android only lets secure pages ask for location. Dioxus serves the app from an `https` scheme on Android, so that's satisfied.
 - **Manifest:** add both `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`.
-  - wry 0.53.5 asks for both, and only counts it as granted when both are allowed.
+  - Wry asks for both. Android 12 and later can grant approximate location alone.
   - With coarse only, location would be refused on Android 8–11 (our minimum is Android 8).
   - On Android 12+ the user can still choose *Approximate*, which is plenty for this page.
 - **To check on a device:** this is from wry's source and hasn't been tried in the app yet.

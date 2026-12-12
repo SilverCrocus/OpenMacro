@@ -15,7 +15,7 @@ jobs:
           components: rustfmt, clippy
           targets: wasm32-unknown-unknown
       - run: cargo fmt --all --check
-      - name: Test mobile catalogue checks with synthetic SQLite data
+      - name: Test catalogue and Android library preflights
         run: python3 -m unittest discover -s scripts
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test

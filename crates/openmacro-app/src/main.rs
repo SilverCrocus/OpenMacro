@@ -64,6 +64,8 @@ fn font_face() -> String {
 }
 
 fn main() {
+    #[cfg(target_os = "android")]
+    android::wait_for_activity();
     #[cfg(feature = "mobile")]
     dioxus::LaunchBuilder::new()
         .with_cfg(first_paint())

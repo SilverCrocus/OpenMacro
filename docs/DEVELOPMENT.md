@@ -40,6 +40,10 @@ The iOS check needs a Mac with Xcode (see [iOS](#ios)).
 
 ## Android
 
+Android 8 and later need an enabled, updated Android System WebView or Chrome. The interpreter uses [optional chaining](https://v8.dev/features/optional-chaining). When the provider is missing or older than version 80, a native screen explains how to update it without clearing the diary.
+
+The [Android dependency patch](../vendor/README.md#android) pairs Tao and Wry. Android 8 cannot load [RELR relocations](https://android.googlesource.com/platform/bionic/%2B/refs/heads/main/android-changes-for-ndk-developers.md). Both distribution paths check the packaged libraries for compatible relocations and 16 KB alignment.
+
 Set `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME` (JDK 17+). The build needs Android SDK platform 35, which the Health Connect library compiles against:
 
 ```bash
