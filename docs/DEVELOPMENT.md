@@ -2,6 +2,8 @@
 
 How to build, test and release OpenMacro. For how to contribute, see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+For store distribution, start with the [mobile launch checklist](RELEASE.md) and the [listing and screenshot guide](STORE_LISTING.md). The GitHub release workflow below is separate.
+
 ## Layout
 
 | Crate | What it is |

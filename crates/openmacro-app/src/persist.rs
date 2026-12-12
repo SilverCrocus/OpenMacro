@@ -604,6 +604,58 @@ mod native {
     mod backup_tests {
         use super::*;
 
+        /// Build a portable QA diary without opening a live profile, reading
+        /// device settings or adding a demo switch to mobile release builds.
+        fn example_diary(now: chrono::DateTime<chrono::Utc>) -> crate::backup::BackupFile {
+            let data = crate::seed::demo(now.with_timezone(&chrono::Local).date_naive());
+            let mut example = Persistence {
+                store: Some(Store::open_in_memory().unwrap()),
+                path: None,
+            };
+            example.replace_history(&data).unwrap();
+            example.save_settings(&data.profile, &data.goal, &data.program);
+            example.save_prefs(&crate::prefs::Prefs {
+                setup: crate::prefs::Setup::Finished,
+                ..Default::default()
+            });
+            crate::backup::BackupFile::new(example.snapshot().unwrap(), now)
+        }
+
+        #[test]
+        fn example_diary_restores_without_device_connections() {
+            let example = example_diary(chrono::Utc::now());
+            let parsed = crate::backup::BackupFile::parse(&example.to_json()).unwrap();
+            assert!(!parsed.data.settings.contains_key(AI));
+            assert!(!parsed.data.settings.contains_key(HEALTH));
+            assert!(parsed.data.settings.contains_key(PREFS));
+            let mut device = Persistence {
+                store: Some(Store::open_in_memory().unwrap()),
+                path: None,
+            };
+            device.restore(&parsed.data).unwrap();
+            let restored = device.load().unwrap();
+            assert!(restored.log.len() > 100);
+            assert_eq!(restored.log.len(), example.data.log.len());
+            assert_eq!(restored.weigh_ins, example.data.weigh_ins);
+            assert_eq!(
+                device.load_prefs().unwrap().setup,
+                crate::prefs::Setup::Finished
+            );
+        }
+
+        #[test]
+        #[ignore = "Set OPENMACRO_DEMO_OUTPUT to a new file for a test device"]
+        fn write_example_diary() {
+            use std::io::Write;
+            let path =
+                std::env::var_os("OPENMACRO_DEMO_OUTPUT").expect("Set OPENMACRO_DEMO_OUTPUT");
+            let example = example_diary(chrono::Utc::now());
+            std::fs::File::create_new(path)
+                .expect("Choose a new output path")
+                .write_all(example.to_json().as_bytes())
+                .unwrap();
+        }
+
         #[test]
         fn portable_backups_cannot_transfer_connections_or_replace_local_approval() {
             let mut device = Persistence {
