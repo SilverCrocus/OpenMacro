@@ -25,7 +25,7 @@ What's done for the iPhone version, and what's left before it can go to the App 
   - choosing a file in Restore (the picker opens, but the Simulator's picker didn't take taps);
   - a real AI answer with a real key;
   - a real iPhone.
-- **Icon:** `crates/openmacro-app/ios/AppIcon.png`, drawn by `scripts/make-android-icons.py` with the other icons.
+- **Icon:** `crates/openmacro-app/ios/Assets.xcassets/AppIcon.appiconset/AppIcon.png`, drawn by `scripts/make-android-icons.py` with the other icons.
 - **Storage:**
   - **Your data:** the database is in Application Support, which iCloud and computer backups include.
   - **Food database:** in Caches, which backups skip. If iOS clears it to free space, it's copied again from the app.

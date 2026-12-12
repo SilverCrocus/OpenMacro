@@ -15,13 +15,13 @@ There are five bottom tabs:
 
 | Tab | Purpose |
 |---|---|
-| Dashboard | A summary banner plus customizable insight tiles |
-| Food Log | A timeline of the selected day's food |
-| **+** (center) | The shortcuts sheet: search, barcode, AI, weight, recipes, quick add, photos, metrics |
-| Strategy | Check-in countdown, active program, goal, goal history |
+| Dashboard | The daily macro dial, weekly grid, Near me, progress and weigh-in |
+| Log | A timeline of the selected day's food |
+| **+** (center) | The food logger with Search, Scan, AI, Eat out, Quick Add and Library |
+| Plan | Check-in countdown, active program, goal, goal history |
 | More | Settings, data management, support, about |
 
-A floating "Search for a food" bar with barcode and AI buttons sits above the tab bar on the main tabs.
+The **+** button opens a new plate for the day shown in Log or for today on other tabs. Returning to a plate with food on it keeps its date and hour.
 
 ---
 
@@ -30,18 +30,17 @@ A floating "Search for a food" bar with barcode and AI buttons sits above the ta
 ### 2.1 Timeline log (P0)
 - The day is shown as a vertical list of clock hours. The hour range is configurable, with a default of 7 AM to 11 PM.
 - Each hour has a "+" button that adds food at that hour. Entries show their timestamp.
-- A week strip at the top selects the day. Each day pill shows a ring for calorie progress.
+- A week strip at the top selects the day. Each day shows a bar for calorie progress.
 - A header shows calories, protein, fat and carbs as consumed against target, with a toggle between "consumed" and "remaining".
 - There are no fixed meal slots: time-of-day *is* the grouping.
 - Optional extras: per-hour macro subtotals, and a setting for whether overages show as negative "remaining" numbers.
 
-### 2.2 The Plate: staging before logging (P0)
-Every way of adding food puts items on a **plate** first. The plate is a draft list that the user reviews, then logs to a chosen date and time in one action.
+### 2.2 Logging a serving or building a plate (P0)
+With an empty plate, **Log** records the displayed portion directly. **Undo** removes that entry. Tapping the food name first lets you adjust the portion. Quick Add and recognised barcodes also support direct logging.
 
-- The plate header shows the target time, the running total against today's calorie target, and icons for the items.
-- A nutrition panel can switch between "Plate" (this plate only) and "Day" (the day's totals plus the plate).
-- Each item has an inline quantity field and a unit picker.
-- Leaving with a non-empty plate asks for confirmation before discarding it.
+- Use **Add to plate** to build a meal. Once a plate has items, the quick action adds to the draft. Editing a recipe also keeps items on the plate.
+- Check the date, hour and energy total in the header. Tap an item to change its portion before logging the plate.
+- Going back keeps a draft. Discarding the plate asks for confirmation.
 
 The logger sheet has six tabs:
 
@@ -49,7 +48,7 @@ The logger sheet has six tabs:
 |---|---|---|
 | **Search** | Text search across the food database. Results are grouped as *Common* (generic foods) and *Branded*, with "see more" on each group. In Australia, fast-food menu items show as *Fast food*, after Common. Each row shows calories, P/F/C and the default serving, and has a one-tap add. History, favorites, custom foods and recipes appear as their own sections. | P0 |
 | **Scan** | Two modes: *Barcode* (live camera with a torch toggle) and *Label* (photograph a nutrition label, AI-assisted). A keyboard button opens manual barcode entry with a "Look up" button. When a barcode isn't found, the user can create a custom food with that barcode. | P0 (barcode), P2 (label) |
-| **Eat out** | Australian fast-food chains (McDonald's, KFC, Oporto, Grill'd, Subway and more). Each chain's menu by section, from the chain's own nutrition information, with *Suggested for you*: meal-sized orders that fit the calories left today, most protein per calorie first (see ALGORITHMS.md §7). *Near me* (planned) shows places to eat nearby on a map, and what to order at each; see [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md). | P1 (menus), P2 (Near me) |
+| **Eat out** | Australian fast-food chains (McDonald's, KFC, Oporto, Grill'd, Subway and more). Each chain's menu by section, from the chain's own nutrition information, with *Suggested for you*: meal-sized orders that fit the calories left today, most protein per calorie first (see ALGORITHMS.md §7). *Near me* opens from the dashboard or Eat out. It shows nearby places and previews the calories and protein left after a suggested meal at restaurants with published menus; see [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md). | P1 (menus), P2 (Near me) |
 | **Quick Add** | Enter energy (kcal or kJ) plus optional protein, fat, carbs and alcohol in grams. Shows the calories implied by the macro grams for comparison. | P0 |
 | **Library** | The user's Recipes, custom Foods and Favorites, with a filter box and a "+" to create new items. | P0 |
 | **AI** | *Snap*: photograph a meal. *Describe*: free text of up to about 500 characters, plus up to 3 photos. The AI returns plate items mapped onto real database foods with quantities and units. Composite dishes expand into editable ingredient rows. A disclaimer asks users to verify the results. Users bring their own API key, and nothing is sent unless they turn it on. An optional *second opinion* asks a slower, more accurate model about each photo as well: the first answer shows straight away, and the second replaces it when it arrives, even after the meal is logged, unless the user changed it (with Undo). | P2 (pluggable provider) |
@@ -115,7 +114,7 @@ Our implementation plan:
 
 | Feature | Notes | Priority |
 |---|---|---|
-| Scale weight | Multiple weigh-ins per day allowed (averaged). Body fat % optional. | P0 |
+| Scale weight | Type a value, slide the ruler or use the buttons to change by 0.1 kg or lb. The dashboard and weekly check-in start from the last reading. Save explicitly. Use *Add another* to record a second reading on the same day. The trend uses the daily average. | P0 |
 | Trend weight | A smoothed weight line; see [ALGORITHMS.md](ALGORITHMS.md). Users can pick the smoothing speed. | P0 |
 | Body measurements | Neck, shoulders, chest, waist, hips, and left/right biceps, forearms, wrists, thighs, calves and ankles. Waist-to-height and waist-to-hip ratios are derived. | P1 |
 | Progress photos | Front, side and back poses, with before/after side-by-side and overlay comparison | P1 |
@@ -188,10 +187,9 @@ The program card shows a 7-day bar chart with calories and P/F/C for each weekda
 
 ## 5. Dashboard (P1)
 
-- **Summary banner** (carousel; the user chooses which comes first):
-  - Weekly Nutrition: a 7-day grid of calories and P/F/C, consumed or remaining;
-  - Energy Balance: nutrition − expenditure over the last 30 days;
-  - Daily Nutrition.
+- **Daily dial** with a separate arc for each macro and the energy remaining, eaten and targeted.
+- **This week** shows calories, protein, fat and carbs against each day’s targets. Tap a day to open its log.
+- **Energy balance** shows the last seven days.
 - **Insight tiles:** Expenditure, Weight Trend, Energy Balance, Goal Progress, Macros, Nutrient Explorer (nutrient intake against floor, target and ceiling, plus top contributing foods), Scale Weight, Steps, and Body Metrics.
 - **Habit tiles:** weigh-in and food-logging streaks, shown as "x/7 this week" plus a heatmap.
 - **Customization:** tiles can be added, removed and reordered, and there is a "see all" gallery.

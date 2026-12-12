@@ -53,7 +53,7 @@ scripts/android-apk.sh aarch64-linux-android
 It builds with `dx` in release mode with the bundled food database, so build `foods.db` first (see [FOOD_DATA.md](FOOD_DATA.md)). It then swaps in the OpenMacro launcher icon and sets the version code, neither of which `dx` can set itself, and prints the APK's path. Install the APK with `adb install -r <apk>`. Use `x86_64-linux-android` for the emulator.
 
 - **Manifest and activity:** `crates/openmacro-app/android/` holds the Android manifest and `MainActivity.kt`, which replace the ones `dx` generates. `MainActivity.kt` has the Health Connect bridge and the app's HTTP bridge for AI logging.
-- **Icon:** `scripts/make-android-icons.py` draws it (the calorie ring in the three macro colours) and is its source: change the colours or sizes at the top of the script, then run `python3 scripts/make-android-icons.py` (needs Pillow). It writes the Android launcher icons, including the themed-icon layer for Android 13+, the iOS icon, the app's favicon, and the rounded icon in `docs/images/` and `promo/tour/assets/`. `docs/images/social-preview.png` has the icon in it too and is updated by hand.
+- **Icon**. Edit the Open Spoon artwork in `crates/openmacro-app/assets/open-spoon.svg`, then run `python3 scripts/make-android-icons.py` with Pillow and resvg-py installed. It writes the Android launcher icons, including the themed-icon layer for Android 13+, the iOS icon, the app's favicon, and the rounded icon in `docs/images/` and `promo/tour/assets/`. `docs/images/social-preview.png` has the icon in it too and is updated by hand.
 
 ## iOS
 
