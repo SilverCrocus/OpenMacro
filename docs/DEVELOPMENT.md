@@ -10,7 +10,7 @@ For store distribution, start with the [mobile launch checklist](RELEASE.md) and
 |---|---|
 | [`openmacro-core`](../crates/openmacro-core) | The maths and models, with no I/O. Covers 55 nutrients, foods and servings, recipes, BMR equations, trend weight, adaptive expenditure (a Kalman-style estimator with an uncertainty band), goal-driven targets, weekly calorie shifting, macro splits, check-ins, micronutrient reference targets and body measurements. |
 | [`openmacro-store`](../crates/openmacro-store) | SQLite storage on the device, with schema migrations and whole-database snapshots for backups. |
-| [`openmacro-foods`](../crates/openmacro-foods) | The food database: 58k foods from USDA, the Australian AFCD and Open Food Facts, with full-text search. See [FOOD_DATA.md](FOOD_DATA.md). |
+| [`openmacro-foods`](../crates/openmacro-foods) | Full-text search over foods from USDA, the Australian AFCD and Open Food Facts. See [FOOD_DATA.md](FOOD_DATA.md). |
 | [`openmacro-ai`](../crates/openmacro-ai) | AI logging: builds each provider's request, reads its reply, and matches foods to the database. Also holds the `food-photo-eval` tool ([AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md)). |
 | [`openmacro-app`](../crates/openmacro-app) | The [Dioxus](https://dioxuslabs.com) app: Android, iOS and a web preview. |
 

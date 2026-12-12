@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en-AU">
 <meta charset="utf-8">
-<title>OpenMacro · Google Play feature graphic</title>
+<title>OpenMacro · Play feature and social preview</title>
 <style>
   @font-face {
     font-family: Inter;
@@ -33,10 +33,24 @@
   .egg { width: 24%; top: -2%; left: 3%; transform: rotate(-18deg); }
   .fruit { width: 28%; bottom: 3%; right: 2%; transform: rotate(19deg); }
   .apple { width: 19%; bottom: 9%; left: 5%; transform: rotate(-13deg); }
+  /* Open this file with #social to capture the repository preview. */
+  .mark { display: none; }
+  #social:target + main {
+    height: 512px;
+    transform-origin: 0 0;
+    transform: scale(1.25);
+  }
+  #social:target + main header { top: 149px; }
+  #social:target + main strong { display: flex; gap: 6px; align-items: center; }
+  #social:target + main .mark { display: block; width: 42px; margin-left: -4px; }
+  #social:target + main figure { top: 61px; }
 </style>
+<div id="social"></div>
 <main>
   <header>
-    <strong>OpenMacro</strong>
+    <strong><svg class="mark" aria-hidden="true" viewBox="0 0 100 100">
+      <path fill="#42dfa8" d="M82.63 25.47A40.8 40.8 0 1 1 74.53 17.37L56.4 35.5C50.6 33.1 42.85 35.5 36.45 41.9C28 50.35 26.4 61.4 32.55 67.45C38.6 73.6 49.65 72 58.1 63.55C64.5 57.15 66.9 49.4 64.5 43.6Z"/>
+    </svg>OpenMacro</strong>
     <h1>Find meals that<br><span>fit your day.</span></h1>
   </header>
   <!-- Static version of the introductory MacroDial with the same example amounts. -->
