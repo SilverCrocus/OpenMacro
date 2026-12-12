@@ -420,7 +420,10 @@ fn Privacy() -> Element {
                 if cfg!(target_arch = "wasm32") {
                     p { "This browser preview keeps data in memory. Refreshing the page clears it." }
                 }
-                p { "Barcode recognition runs locally. Scanning a barcode does not send a picture to an AI service." }
+            }
+            section {
+                h3 { "Barcodes" }
+                p { "OpenMacro reads the barcode and searches your foods on this device. If there’s no match, you can create a food or choose Check online. Open Food Facts receives the barcode number and your IP address. The camera image stays on your device." }
             }
             section {
                 h3 { "AI logging" }

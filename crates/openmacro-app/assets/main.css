@@ -1080,8 +1080,26 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 
 /* Barcode scanning: the Scan tab (the camera itself is below). */
 
-.scan-message { min-height: 2.6em; }
 .manual-barcode-label { margin: 10px 0 6px; }
+.barcode-choice {
+  width: 100%; margin-top: 16px; padding: 16px; border-radius: 22px;
+  background: var(--surface); color: var(--text); text-align: left;
+}
+.barcode-heading, .barcode-actions { display: flex; align-items: center; gap: 8px; }
+.barcode-heading { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.barcode-heading .icon { color: var(--accent); width: 24px; height: 24px; }
+.barcode-heading .link-btn { margin-left: auto; padding: 0 2px; min-height: 44px; }
+.barcode-choice h3 { margin: 12px 0 6px; font-size: 19px; letter-spacing: -.035em; }
+.barcode-choice p { margin: 0; line-height: 1.42; font-size: 14px; color: var(--muted); }
+.barcode-actions { margin-top: 16px; }
+.barcode-actions button { flex: 1; min-height: 48px; padding: 8px 4px; font-size: 14px; font-weight: 640; }
+.barcode-actions button:not(.primary) { color: var(--text); background: var(--surface-2); }
+.cam .barcode-choice { margin: 0; padding-top: 8px; }
+.cam .barcode-choice h3 { margin-top: 2px; }
+@media (max-width: 360px) {
+  .barcode-choice { padding: 13px; }
+  .barcode-actions button { font-size: 13px; }
+}
 
 /* AI logging */
 .ai-view {
@@ -1206,7 +1224,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   .toast { animation: none; }
 }
 .link-button { background: none; border: none; padding: 4px 0; color: var(--accent); text-align: left; }
-.manual-barcode input { flex: 1; font-size: 16px; letter-spacing: 0.04em; }
+.manual-barcode input { flex: 1; min-width: 0; font-size: 16px; letter-spacing: 0.04em; }
 .manual-barcode .primary { display: inline-flex; align-items: center; gap: 6px; }
 .manual-barcode .icon { width: 18px; height: 18px; }
 

@@ -73,7 +73,7 @@ Most calorie apps give you a target from a formula and leave it there. OpenMacro
 
 **Logging**
 - 58,000 foods from USDA FoodData Central, the Australian Food Composition Database and Open Food Facts
-- Live barcode scanning, with Open Food Facts lookup for products not in the database
+- Live barcode scanning, with a choice to create missing foods or look them up on Open Food Facts
 - [Remembered portions, repeat meals and favourites](docs/FEATURES.md#repeat-a-meal-or-portion), custom foods, recipes with cooked weights and quick add
 - Menus of Australian fast-food chains (McDonald's, KFC, Oporto, Grill'd, Subway, GYG and more), with suggestions of what to order that fit the rest of your day, and what to leave off (no mayo, no cheese) to make it lighter
 - Copy a meal or a whole day; a timeline by hour; water tracking
