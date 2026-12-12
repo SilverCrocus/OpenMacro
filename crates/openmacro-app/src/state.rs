@@ -20,6 +20,7 @@ use openmacro_core::trend::{self, TrendPoint, TrendSmoothing, WeighIn};
 pub use openmacro_core::log::{Goal, LogEntry, Profile, day_totals};
 
 use crate::components::ai_log;
+use crate::feedback::Feedback;
 use crate::food_search::FoodRegion;
 use crate::persist::Persistence;
 
@@ -516,6 +517,7 @@ impl AppState {
     /// Re-reads everything from the device, e.g. after restoring a backup.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn reload(mut self) {
+        crate::components::toast::clear();
         let saved = Saved::read(&self.persist.peek());
         self.next_id.set(next_id_after(&saved.data.log));
         self.log.set(saved.data.log);
@@ -589,6 +591,7 @@ impl AppState {
 
     /// Replaces everything, e.g. to load demo data or clear the account.
     pub fn replace_data(mut self, mut data: Data) {
+        crate::components::toast::clear();
         if let Some(saved) = self.persist.write().replace_history(&data) {
             data.log = saved;
         }
@@ -666,7 +669,15 @@ impl AppState {
 
     /// Moves everything on the plate into the log at the plate's date and hour.
     pub fn log_plate(self) {
-        self.commit_plate();
+        let logged = self.commit_plate();
+        if !logged.is_empty() {
+            let name = if logged.len() == 1 {
+                logged[0].name.clone()
+            } else {
+                format!("{} foods", logged.len())
+            };
+            Self::show_logged(&name, logged);
+        }
     }
 
     /// A one-tap serving can be undone without affecting an earlier entry.
@@ -732,16 +743,22 @@ impl AppState {
         let recipe = meal_recipe(name, entries)?;
         let food = self.add_recipe(&recipe);
         self.set_favorite(&food, true);
+        Feedback::Success.play();
         Some(food)
     }
 
     fn show_logged(name: &str, logged: Vec<LogEntry>) {
+        Self::show_change(format!("Logged {name}"), logged);
+    }
+
+    fn show_change(action: String, logged: Vec<LogEntry>) {
         let Some(first) = logged.first() else { return };
         let date = first.date.format("%a %-d %b");
+        Feedback::Success.play();
         crate::components::toast::show(
-            format!("Logged {name} · {date}"),
+            format!("{action} · {date}"),
             Some(crate::components::toast::Undo::Entries {
-                remove: logged.into_iter().map(|entry| entry.id).collect(),
+                remove: logged,
                 restore: Vec::new(),
             }),
         );
@@ -750,6 +767,9 @@ impl AppState {
     fn commit_plate(mut self) -> Vec<LogEntry> {
         let (number, date, hour, items, meal) = {
             let mut plate = self.plate.write();
+            if !plate.open || plate.items.is_empty() {
+                return Vec::new();
+            }
             let number = plate.number;
             plate.open = false;
             plate.number = plate.number.wrapping_add(1);
@@ -798,7 +818,13 @@ impl AppState {
     /// Logs copies of `entries` on `date`, at `hour` or at their own times,
     /// and shows that day.
     pub fn copy_entries(mut self, entries: &[LogEntry], date: NaiveDate, hour: Option<u32>) {
-        self.insert_entries(copies_for(entries, date, hour));
+        if self.copying.peek().is_none() || entries.is_empty() {
+            return;
+        }
+        let copied = self.insert_entries(copies_for(entries, date, hour));
+        let count = copied.len();
+        let noun = if count == 1 { "food" } else { "foods" };
+        Self::show_change(format!("Copied {count} {noun}"), copied);
         self.copying.set(None);
         self.selected_date.set(date);
     }
@@ -849,7 +875,8 @@ impl AppState {
             food_id: Some(WATER_ID.into()),
             meal: None,
         };
-        self.insert_entries(vec![entry]);
+        let logged = self.insert_entries(vec![entry]);
+        Self::show_logged(&format!("{} ml water", ml.round()), logged);
     }
 
     /// Saves a recipe; it becomes a food in the Library and search.
@@ -935,6 +962,7 @@ impl AppState {
     /// Stars or unstars a food.
     pub fn toggle_favorite(self, food: &Food) {
         self.set_favorite(food, !self.is_favorite(&food.id));
+        Feedback::Selection.play();
     }
 
     fn set_favorite(mut self, food: &Food, starred: bool) {

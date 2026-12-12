@@ -52,7 +52,7 @@ pub fn Shell() -> Element {
     let editing = (state.editing)();
     let copying = (state.copying)();
 
-    // Each tab starts at the top instead of inheriting the previous tab's scroll position.
+    let covered = plate_open || check_in_open || editing.is_some() || copying.is_some();
     let route = use_route::<Route>();
     // A deep link always wins over first-run setup.
     let deep_link = !matches!(route, Route::Dashboard {});
@@ -74,6 +74,8 @@ pub fn Shell() -> Element {
 
     rsx! {
         div { class: "app", class: if setup { "first-run" },
+            class: if crate::prefs::PREFS.read().reduce_motion { "reduced-motion" },
+            class: if covered { "sheet-open" },
             if setup {
                 start::Start {}
             } else {

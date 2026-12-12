@@ -104,6 +104,7 @@ Tap a dish to adjust its serving, tap the venue to browse its menu, or use **Log
 
 ### 2.4 Editing the log (P1)
 - **Move or copy:** move an entry to another hour; copy or paste entries to another hour, date, or several dates.
+- **Undo:** after logging a serving, plate, repeat or water, or copying food, the confirmation offers Undo for eight seconds. Opening another sheet hides the confirmation. Undo only removes the exact entries from that action. An intervening edit protects the whole group.
 - **Delete:** multi-select delete, swipe-to-delete with undo, and clear the whole day.
 - **Recipes:** turn selected entries into a recipe, or split a logged recipe back into its ingredients.
 - **Day notes:** free-text notes attached to a day.
@@ -257,6 +258,8 @@ The program card shows a 7-day bar chart with calories and P/F/C for each weekda
 |---|---|---|
 | Units | Weight (kg/lb), energy (kcal/kJ), height (cm/ft-in), clock (12/24 h), distance | P0 |
 | Theme | Light, dark or system | P0 |
+| Reduce motion | Disable animated transitions and celebrations. The system's reduced-motion preference also applies. | P1 |
+| Haptic feedback | Optional on iOS and Android. Successful saves and selections use the device's native feedback. | P1 |
 | Accent colour and alternate app icons | | P2 |
 | Language | i18n-ready strings from day one | P1 |
 | Logger options | Hour range, alignment, "+" per hour, timestamps, hourly totals, week banner | P1 |

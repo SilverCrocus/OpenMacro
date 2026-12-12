@@ -238,6 +238,7 @@ fn ReviewStep(on_next: EventHandler<()>) -> Element {
 
 #[component]
 fn UpdateStep(on_done: EventHandler<Option<f64>>) -> Element {
+    let mut submitted = use_signal(|| false);
     let state = use_context::<AppState>();
     let coach = use_context::<Memo<CoachSnapshot>>();
     let coach = coach.read();
@@ -337,7 +338,10 @@ fn UpdateStep(on_done: EventHandler<Option<f64>>) -> Element {
             button {
                 class: "primary wide",
                 onclick: move |_| {
+                    if *submitted.peek() { return; }
+                    submitted.set(true);
                     state.add_check_in(check_in.clone());
+                    crate::feedback::Feedback::Success.play();
                     on_done.call((!manual).then_some(new_target));
                 },
                 "Apply new targets"

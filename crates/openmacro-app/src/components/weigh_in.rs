@@ -51,6 +51,7 @@ pub(super) fn WeighInCard(on_next: Option<EventHandler<()>>) -> Element {
     let date = today();
     let last = latest(&state.weigh_ins.read(), date);
     let mut another = use_signal(|| false);
+    let mut just_saved = use_signal(|| false);
     let current = last.filter(|w| w.date == date);
     let unit = prefs::weight_symbol();
     rsx! {
@@ -74,10 +75,10 @@ pub(super) fn WeighInCard(on_next: Option<EventHandler<()>>) -> Element {
                     span { "{unit}" }
                 }
                 Ruler { position: tenths(reading.kg, prefs::PREFS.read().weight) }
-                div { class: "weigh-saved",
+                div { class: "weigh-saved", class: if just_saved() { "confirmed" },
                     span { role: "status", Icon { name: "check" } "Logged today" }
                     if on_next.is_none() {
-                        button { onclick: move |_| another.set(true),
+                        button { onclick: move |_| { just_saved.set(false); another.set(true); },
                             Icon { name: "plus" } "Add another"
                         }
                     }
@@ -87,6 +88,7 @@ pub(super) fn WeighInCard(on_next: Option<EventHandler<()>>) -> Element {
                     key: "{date}-{unit}",
                     last,
                     another,
+                    just_saved,
                     on_next,
                 }
             }
@@ -103,6 +105,7 @@ pub(super) fn WeighInCard(on_next: Option<EventHandler<()>>) -> Element {
 fn WeightEditor(
     last: Option<WeighIn>,
     mut another: Signal<bool>,
+    mut just_saved: Signal<bool>,
     on_next: Option<EventHandler<()>>,
 ) -> Element {
     let state = use_context::<AppState>();
@@ -135,6 +138,8 @@ fn WeightEditor(
                 if let Some(kg) = parse_weight(&input.peek(), unit) {
                     submitted.set(true);
                     state.add_weigh_in(today(), kg);
+                    crate::feedback::Feedback::Success.play();
+                    just_saved.set(true);
                     another.set(false);
                     if let Some(next) = on_next { next.call(()); }
                 }

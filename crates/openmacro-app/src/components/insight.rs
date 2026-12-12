@@ -1391,6 +1391,7 @@ fn MeasurementForm() -> Element {
                     if let Some(v) = value {
                         let m = Measurement { date: today(), kind: kind(), value: v };
                         state.add_measurement(m);
+                        crate::feedback::Feedback::Success.play();
                         saved.set(Some(format!("Saved {} {}.", kind().label().to_lowercase(), measure_text(m.kind, v))));
                         text.set(String::new());
                     }

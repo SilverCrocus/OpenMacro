@@ -184,6 +184,7 @@ impl Answers {
         if self.weigh_in {
             state.add_weigh_in(today(), profile.stats.weight_kg);
         }
+        crate::feedback::Feedback::Success.play();
         if log {
             state.open_plate(today(), current_hour());
         }

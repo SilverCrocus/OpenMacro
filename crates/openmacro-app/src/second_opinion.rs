@@ -284,7 +284,7 @@ fn update_logged(state: AppState, job: &Job, entries: &[LogEntry], estimate: Est
             crate::prefs::energy_text(energy(&added)),
         ),
         Some(Undo::Entries {
-            remove: added.iter().map(|e| e.id).collect(),
+            remove: added,
             restore: entries.to_vec(),
         }),
     );

@@ -1,0 +1,98 @@
+/* Keep the foreground sheet fully usable if a user starts another task
+   immediately after saving. The previous Undo retains its original timer. */
+.sheet-open .toast, .sheet-open .celebration { display: none; }
+.app .toast {
+  background: var(--surface);
+  padding: 8px 7px 8px 13px;
+  border-radius: 21px;
+  gap: 7px;
+  min-height: 52px;
+}
+.toast-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.toast-check .icon, .toast-dismiss .icon { width: 17px; height: 17px; }
+.toast .toast-message {
+  line-height: 1.35;
+  letter-spacing: -.01em;
+  text-wrap: pretty;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.toast button { min-height: 44px; min-width: 44px; font-size: 15px; }
+.toast .toast-dismiss { display: grid; place-items: center; padding: 0; color: var(--muted); }
+.toast button:active { background: var(--surface-2); }
+@media (max-width: 350px) {
+  .app .toast { padding-inline: 10px 2px; gap: 4px; width: calc(100% - 22px); }
+  .toast .toast-message { font-size: 13px; }
+}
+.choice.feedback-choice { align-items: center; flex-direction: row; justify-content: space-between; margin-bottom: 5px; }
+.feedback-choice .choice-label { color: var(--text); font-size: 15px; font-weight: 540; }
+.preference-toggle {
+  position: relative;
+  width: 52px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.preference-toggle::before, .preference-toggle::after {
+  content: "";
+  position: absolute;
+  display: block;
+  border-radius: 30px;
+}
+.preference-toggle::before { inset: 7px 1px; background: var(--surface-3); }
+.preference-toggle::after { left: 4px; top: 10px; width: 24px; height: 24px; background: var(--text); }
+.preference-toggle[aria-checked=true]::before { background: var(--brand); }
+.preference-toggle[aria-checked=true]::after { background: var(--accent-ink); transform: translateX(20px); }
+
+@keyframes om-confirm {
+  from { transform: scale(.68); opacity: .3; }
+  70% { transform: scale(1.08); }
+  to { transform: none; opacity: 1; }
+}
+@keyframes om-step {
+  from { opacity: .5; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.reduced-motion) .toast-check,
+  .app:not(.reduced-motion) .weigh-saved.confirmed .icon-check,
+  .app:not(.reduced-motion) .star.active .icon { animation: om-confirm .3s var(--ease-out); }
+  .app:not(.reduced-motion) .setup-step,
+  .app:not(.reduced-motion) .week-story,
+  .app:not(.reduced-motion) .subpage { animation: om-step .2s var(--ease-out); }
+  .app:not(.reduced-motion) .setup-progress span,
+  .app:not(.reduced-motion) .preference-toggle::before { transition: background-color .18s; }
+  .app:not(.reduced-motion) .preference-toggle::after { transition: transform .21s var(--ease-out); }
+  .app:not(.reduced-motion) .review-fill { transition: height .22s var(--ease-out), background-color .18s; }
+  .app:not(.reduced-motion) .review-goal { transition: bottom .22s var(--ease-out); }
+  .app:not(.reduced-motion) .tab { transition: background-color .15s, color .15s, transform .12s; }
+  .app:not(.reduced-motion) .tab:active { transform: scale(.95); }
+  .app:not(.reduced-motion) .sheet { animation-duration: .27s; }
+}
+
+/* Leave the final state visible when motion is off. The system preference
+   always wins over the in-app toggle. */
+.reduced-motion *, .reduced-motion *::before, .reduced-motion *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+.reduced-motion .done-circle, .reduced-motion .done-tick { stroke-dashoffset: 0; }
+.reduced-motion .done-spark, .reduced-motion .ai-scan, .reduced-motion .confetti { display: none; }
+.reduced-motion .ai-steps > span:first-child { opacity: 1; }
+.reduced-motion button:active:not(:disabled) { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .app button:active:not(:disabled) { transform: none; }
+}
