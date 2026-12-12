@@ -237,11 +237,25 @@ fn put_on_plate(state: AppState, round: &mut Round, estimate: Estimate) {
     round.phase = Phase::Added;
 }
 
+/// Manual additions may also come from an earlier AI estimate. Reserve
+/// IDs even when the user removed an item, as Undo may put it back.
+pub(crate) fn reserved_ids(number: u32) -> Vec<String> {
+    let round = ROUND.peek();
+    if round.plate != number {
+        return Vec::new();
+    }
+    let mut ids = round.plate_ids.clone();
+    if let Second::Applied(before) = &round.second {
+        ids.extend(before.plate.iter().filter_map(|i| i.food_id.clone()));
+    }
+    ids
+}
+
 /// Gives the answer's foods ids of their own where the plate already holds
 /// the same food from an earlier photo ("ai:rice" becomes "ai:rice#2"), so
 /// a correction or second opinion replaces only this answer's foods. Foods
 /// named alike within one answer keep sharing an id.
-fn own_ids(added: &mut [PlateItem], taken: &[String]) {
+pub(crate) fn own_ids(added: &mut [PlateItem], taken: &[String]) {
     let mut renamed: Vec<(String, String)> = Vec::new();
     for item in added.iter_mut() {
         let Some(id) = item.food_id.clone() else {

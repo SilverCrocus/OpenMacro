@@ -4,16 +4,17 @@ use dioxus::prelude::*;
 use openmacro_core::food::{Food, FoodSource};
 use openmacro_core::nutrients::Nutrient;
 
-use super::{Icon, food_icon, macro_tags};
+use super::{Icon, food_icon, logger, macro_tags};
 use crate::back::use_back_handler;
 use crate::custom_food::{self, Basis, Input, LabelStyle};
 use crate::food_search::FoodRegion;
-use crate::foods::{amount_label, plate_item};
+use crate::foods::plate_item;
 use crate::state::AppState;
 
 #[component]
 pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<String>>) -> Element {
     let state = use_context::<AppState>();
+    let portions = use_context::<Memo<crate::portions::Portions>>();
     let mut creating = use_signal(|| false);
     let mut editing = use_signal(|| None::<Food>);
     let mut new_barcode = new_barcode;
@@ -101,28 +102,8 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
             }
         }
         if !favorites.is_empty() {
-            h3 { class: "section-title", "Favorites" }
-            ul { class: "results",
-                for food in favorites {
-                    {
-                        let open = food.clone();
-                        let origin = food.brand.clone().unwrap_or_default();
-                        rsx! {
-                            li { key: "fav-{food.id}", class: "result food-result",
-                                button { class: "result-main", onclick: move |_| on_select.call(open.clone()),
-                                    {food_icon(&food.name)}
-                                    div { class: "result-info",
-                                        div { class: "entry-name", "{food.name}" }
-                                        if !origin.is_empty() {
-                                            div { class: "entry-origin", "{origin}" }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            logger::ResultSection { title: "Favorites", foods: favorites.into_iter()
+                .map(|food| crate::food_search::FoundFood { food, source: "Favorite" }).collect(), on_select }
         }
         div { class: "library-head",
             h3 { class: "section-title", "Your foods" }
@@ -142,16 +123,15 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
             for food in foods {
                 {
                     let summary = {
-                        let amount = food.default_amount();
-                        match (food.nutrients_for(amount), amount_label(&food, amount)) {
-                            (Some(n), Some(label)) => rsx! {
+                        match logger::serving_for(state, &food, &portions.read()).0 {
+                            Some(item) => rsx! {
                                 if food.source == FoodSource::Recipe {
                                     "Recipe · "
                                 }
-                                {crate::prefs::energy_text(n.get_or_zero(Nutrient::Energy))}
+                                {crate::prefs::energy_text(item.nutrients.get_or_zero(Nutrient::Energy))}
                                 " · "
-                                {macro_tags(&n)}
-                                " · {label}"
+                                {macro_tags(&item.nutrients)}
+                                " · {item.amount}"
                             },
                             _ => rsx! {},
                         }
@@ -162,7 +142,7 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                     rsx! {
                         li { key: "{food.id}", class: "result food-result",
                             button { class: "result-main", onclick: move |_| on_select.call(open.clone()),
-                                {food_icon(&food.name)}
+                                {logger::result_art(state, &food)}
                                 div { class: "result-info",
                                     div { class: "entry-name", "{food.name}" }
                                     div { class: "entry-sub", {summary} }

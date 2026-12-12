@@ -13,12 +13,13 @@ use openmacro_core::expenditure::{
 };
 use openmacro_core::food::Food;
 use openmacro_core::nutrients::{Nutrient, NutrientGoal, NutrientProfile};
-use openmacro_core::recipe::Recipe;
+use openmacro_core::recipe::{Ingredient, Recipe};
 use openmacro_core::targets::{self, CalorieTarget, CoachedProgram, MacroTargets};
 use openmacro_core::trend::{self, TrendPoint, TrendSmoothing, WeighIn};
 
 pub use openmacro_core::log::{Goal, LogEntry, Profile, day_totals};
 
+use crate::components::ai_log;
 use crate::food_search::FoodRegion;
 use crate::persist::Persistence;
 
@@ -48,6 +49,56 @@ pub struct PlateItem {
     pub food_id: Option<String>,
     /// Weight, when known (not for quick adds); used to weigh recipes.
     pub grams: Option<f64>,
+}
+
+impl From<Ingredient> for PlateItem {
+    fn from(item: Ingredient) -> Self {
+        Self {
+            name: item.name,
+            amount: item.amount,
+            nutrients: item.nutrients,
+            food_id: item.food_id,
+            grams: item.grams,
+        }
+    }
+}
+
+/// Use the logged nutrients even if the food has since been edited or removed.
+/// Quick adds and unweighed menu items have no grams to carry over.
+fn logged_ingredient(entry: &LogEntry) -> Ingredient {
+    Ingredient {
+        name: entry.name.clone(),
+        amount: entry.amount.clone(),
+        nutrients: entry.nutrients.clone(),
+        food_id: entry.food_id.clone(),
+        grams: crate::food_search::grams_in(&entry.amount).filter(|g| g.is_finite()),
+    }
+}
+
+fn meal_recipe(name: &str, entries: &[LogEntry]) -> Option<Recipe> {
+    let name = name.trim();
+    if name.is_empty() || entries.is_empty() {
+        return None;
+    }
+    Some(Recipe {
+        name: name.to_string(),
+        servings: 1.0,
+        cooked_grams: None,
+        ingredients: entries.iter().map(logged_ingredient).collect(),
+    })
+}
+
+/// Keep the original portions and named groups. Insertion assigns the new ids.
+fn copies_for(entries: &[LogEntry], date: NaiveDate, hour: Option<u32>) -> Vec<LogEntry> {
+    entries
+        .iter()
+        .map(|entry| LogEntry {
+            id: 0,
+            date,
+            hour: hour.unwrap_or(entry.hour),
+            ..entry.clone()
+        })
+        .collect()
 }
 
 /// Foods staged for logging together at one date and hour.
@@ -82,6 +133,16 @@ impl Plate {
 
     pub fn totals(&self) -> NutrientProfile {
         self.items.iter().map(|i| &i.nutrients).sum()
+    }
+
+    fn append_meal(&mut self, entries: &[LogEntry], reserved_ids: &[String]) {
+        if self.items.is_empty() {
+            self.meal = entries.first().and_then(|e| e.meal.clone());
+        }
+        let start = self.items.len();
+        self.items
+            .extend(entries.iter().map(logged_ingredient).map(PlateItem::from));
+        ai_log::own_ids(&mut self.items[start..], reserved_ids);
     }
 }
 
@@ -556,7 +617,11 @@ impl AppState {
         self.recipe_edit.set(None);
     }
 
-    pub fn add_to_plate(mut self, item: PlateItem) {
+    pub fn add_to_plate(mut self, mut item: PlateItem) {
+        if is_ai_food(item.food_id.as_deref()) {
+            let reserved = ai_log::reserved_ids(self.plate.peek().number);
+            ai_log::own_ids(std::slice::from_mut(&mut item), &reserved);
+        }
         self.plate.write().items.push(item);
     }
 
@@ -581,14 +646,72 @@ impl AppState {
     /// A one-tap serving can be undone without affecting an earlier entry.
     /// A plate with other food on it always stays in the review flow.
     pub fn log_serving(self, item: PlateItem) {
-        let name = item.name.clone();
+        // A second tap can arrive before the sheet disappears.
+        if !self.plate.peek().open {
+            return;
+        }
         if !self.plate.peek().items.is_empty() || self.recipe_edit.peek().is_some() {
             self.add_to_plate(item);
             return;
         }
-        let date = self.plate.peek().date.format("%a %-d %b").to_string();
+        let name = item.name.clone();
         self.add_to_plate(item);
-        let logged = self.commit_plate();
+        Self::show_logged(&name, self.commit_plate());
+    }
+
+    /// Append an earlier meal for review without replacing a draft or its name.
+    pub fn stage_meal(mut self, entries: &[LogEntry]) {
+        if entries.is_empty() || !self.plate.peek().open {
+            return;
+        }
+        let reserved = ai_log::reserved_ids(self.plate.peek().number);
+        self.plate.write().append_meal(entries, &reserved);
+    }
+
+    /// Repeat the original entries at the selected time as one undoable action.
+    /// Existing plates and recipe edits always stay in the review flow.
+    pub fn repeat_meal(mut self, entries: &[LogEntry]) {
+        if entries.is_empty() || !self.plate.peek().open {
+            return;
+        }
+        if !self.plate.peek().items.is_empty() || self.recipe_edit.peek().is_some() {
+            self.stage_meal(entries);
+            return;
+        }
+        let (date, hour) = {
+            let plate = self.plate.peek();
+            (plate.date, plate.hour)
+        };
+        let logged = self.insert_entries(copies_for(entries, date, Some(hour)));
+        self.close_plate();
+        self.selected_date.set(date);
+        crate::components::celebrate::plate_logged();
+        Self::show_logged("meal", logged);
+    }
+
+    pub fn meal_name_taken(&self, name: &str) -> bool {
+        let name = name.trim();
+        self.custom_foods
+            .read()
+            .iter()
+            .any(|food| food.name.trim().eq_ignore_ascii_case(name))
+    }
+
+    /// Save a complete meal as one serving without touching the current plate.
+    pub fn save_meal(self, name: &str, entries: &[LogEntry]) -> Option<Food> {
+        // Recheck at the point of saving in case two taps preceded the redraw.
+        if self.meal_name_taken(name) {
+            return None;
+        }
+        let recipe = meal_recipe(name, entries)?;
+        let food = self.add_recipe(&recipe);
+        self.set_favorite(&food, true);
+        Some(food)
+    }
+
+    fn show_logged(name: &str, logged: Vec<LogEntry>) {
+        let Some(first) = logged.first() else { return };
+        let date = first.date.format("%a %-d %b");
         crate::components::toast::show(
             format!("Logged {name} · {date}"),
             Some(crate::components::toast::Undo::Entries {
@@ -649,16 +772,7 @@ impl AppState {
     /// Logs copies of `entries` on `date`, at `hour` or at their own times,
     /// and shows that day.
     pub fn copy_entries(mut self, entries: &[LogEntry], date: NaiveDate, hour: Option<u32>) {
-        let copies = entries
-            .iter()
-            .map(|e| LogEntry {
-                id: 0,
-                date,
-                hour: hour.unwrap_or(e.hour),
-                ..e.clone()
-            })
-            .collect();
-        self.insert_entries(copies);
+        self.insert_entries(copies_for(entries, date, hour));
         self.copying.set(None);
         self.selected_date.set(date);
     }
@@ -770,13 +884,7 @@ impl AppState {
         let items = recipe
             .ingredients
             .into_iter()
-            .map(|i| PlateItem {
-                name: i.name,
-                amount: i.amount,
-                nutrients: i.nutrients,
-                food_id: i.food_id,
-                grams: i.grams,
-            })
+            .map(PlateItem::from)
             .collect();
         self.set_plate_items(items);
         self.recipe_edit.set(Some(id.to_string()));
@@ -799,18 +907,24 @@ impl AppState {
     }
 
     /// Stars or unstars a food.
-    pub fn toggle_favorite(mut self, food: &Food) {
-        let starred = !self.is_favorite(&food.id);
+    pub fn toggle_favorite(self, food: &Food) {
+        self.set_favorite(food, !self.is_favorite(&food.id));
+    }
+
+    fn set_favorite(mut self, food: &Food, starred: bool) {
         self.persist.read().set_favorite(food, starred);
         let mut favorites = self.favorites.write();
+        favorites.retain(|f| f.id != food.id);
         if starred {
             favorites.insert(0, food.clone());
-        } else {
-            favorites.retain(|f| f.id != food.id);
         }
     }
 
     pub fn delete_custom_food(mut self, id: &str) {
+        let favorite = self.favorites.peek().iter().find(|f| f.id == id).cloned();
+        if let Some(food) = favorite {
+            self.set_favorite(&food, false);
+        }
         self.persist.read().delete_custom_food(id);
         self.recipes.write().remove(id);
         self.custom_foods.write().retain(|f| f.id != id);
@@ -906,6 +1020,113 @@ mod tests {
 
     fn date() -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 10, 15).unwrap()
+    }
+
+    fn meal_entries() -> Vec<LogEntry> {
+        let rice = LogEntry {
+            id: 14,
+            date: date(),
+            hour: 11,
+            name: "Rice".into(),
+            amount: "1.5 cups (240 g)".into(),
+            nutrients: NutrientProfile::from_macros(310.0, 6.0, 0.0, 70.0),
+            food_id: Some("ai:rice".into()),
+            meal: Some("Rice bowl".into()),
+        };
+        let sauce = LogEntry {
+            id: 15,
+            name: "Sauce".into(),
+            amount: "1 serve".into(),
+            nutrients: NutrientProfile::from_macros(75.0, 0.0, 7.0, 3.0),
+            food_id: None,
+            ..rice.clone()
+        };
+        vec![rice, sauce]
+    }
+
+    #[test]
+    fn repeat_changes_only_the_ids_and_target_time() {
+        let entries = meal_entries();
+        let tomorrow = date() + Duration::days(1);
+        let repeated = copies_for(&entries, tomorrow, Some(19));
+        assert_eq!(repeated.len(), entries.len());
+        for (copy, original) in repeated.iter().zip(&entries) {
+            assert_eq!(
+                *copy,
+                LogEntry {
+                    id: 0,
+                    date: tomorrow,
+                    hour: 19,
+                    ..original.clone()
+                }
+            );
+        }
+        assert_eq!(copies_for(&entries, tomorrow, None)[0].hour, 11);
+        assert!(copies_for(&[], tomorrow, Some(19)).is_empty());
+    }
+
+    #[test]
+    fn staged_meal_keeps_its_name_and_survives_photo_corrections() {
+        let mut plate = Plate::closed(date());
+        let entries = meal_entries();
+        plate.append_meal(&entries, &[]);
+        assert_eq!(plate.meal, entries[0].meal);
+
+        let reserved = vec!["ai:rice".to_string(), "ai:rice#2".into()];
+        plate.append_meal(&entries, &reserved);
+        assert_eq!(plate.items[2].food_id.as_deref(), Some("ai:rice#3"));
+        plate.items.retain(|item| {
+            !item
+                .food_id
+                .as_ref()
+                .is_some_and(|id| reserved.contains(id))
+        });
+        assert_eq!(plate.items.len(), 3);
+        assert_eq!(plate.items[1].amount, entries[0].amount);
+    }
+
+    #[test]
+    fn meal_snapshots_append_without_changing_the_draft() {
+        let entries = meal_entries();
+        let mut plate = Plate::closed(date());
+        plate.open = true;
+        plate.meal = Some("Lunch".into());
+        plate
+            .items
+            .push(PlateItem::from(logged_ingredient(&entries[1])));
+        let before = plate.clone();
+        plate.append_meal(&entries, &[]);
+        assert_eq!(plate.items.len(), 3);
+        assert_eq!(plate.items[1].grams, Some(240.0));
+        assert_eq!(plate.items[2].grams, None);
+        assert_eq!(plate.items[2].food_id, None);
+        plate.items.truncate(1);
+        assert_eq!(plate, before);
+    }
+
+    #[test]
+    fn saved_meal_is_one_complete_serving_without_a_guessed_weight() {
+        let entries = meal_entries();
+        assert!(meal_recipe(" ", &entries).is_none());
+        assert!(meal_recipe("Lunch", &[]).is_none());
+        let recipe = meal_recipe("  Lunch  ", &entries).unwrap();
+        assert_eq!(recipe.name, "Lunch");
+        assert_eq!(recipe.servings, 1.0);
+        assert_eq!(recipe.ingredients[0].amount, entries[0].amount);
+        assert_eq!(recipe.ingredients[0].food_id, entries[0].food_id);
+        assert_eq!(recipe.weight(), None);
+        assert_eq!(recipe.total(), day_totals(&entries, date()));
+    }
+
+    #[test]
+    fn saved_meal_counts_only_valid_logged_weights() {
+        let mut entries = meal_entries();
+        entries[1].amount = "60 g".into();
+        assert_eq!(meal_recipe("Rice", &entries).unwrap().weight(), Some(300.0));
+        for label in ["1 entry", "0 g", "inf g", "1 serve (NaN g)"] {
+            entries[1].amount = label.into();
+            assert_eq!(meal_recipe("Rice", &entries).unwrap().weight(), None);
+        }
     }
 
     #[test]

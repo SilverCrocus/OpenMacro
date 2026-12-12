@@ -1,5 +1,9 @@
 //! The logging sheet: stage foods on a plate, then log them together.
 
+mod shortcuts;
+
+use crate::portions::{Portion, Portions};
+use shortcuts::{Shelf, Shortcuts};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -51,10 +55,22 @@ pub fn Logger() -> Element {
     // Set when a scanned barcode isn't found, to prefill a new custom food.
     let mut new_barcode = use_signal(|| None::<String>);
     let query = use_signal(String::new);
+    let shelf = use_signal(Shelf::default);
+    // Only rebuild the diary index when the destination or log changes.
+    let destination = use_memo(move || {
+        let plate = state.plate.read();
+        (plate.date, plate.hour)
+    });
+    let portions = use_memo(move || {
+        let (date, hour) = destination();
+        Portions::from_log(&state.log.read(), date, hour)
+    });
+    use_context_provider(|| portions);
     // The Eat out tab's open chain.
     let eat_out_chain = use_signal(|| None::<String>);
     let mut saving_recipe = use_signal(|| false);
     // A memo, so typing a correction only re-renders the sheet when this flips.
+    super::ai_log::use_plate_round(state);
     let ai_has_pending = use_memo(super::ai_log::pending);
     // The full-screen camera, over the sheet (see camera.rs).
     let mut camera = use_signal(|| None::<super::camera::Mode>);
@@ -97,12 +113,20 @@ pub fn Logger() -> Element {
     let browsing_nearby = nearby_browser
         && crate::places::NEAR_ME.read().origin.is_some()
         && !(near_session.changing_area)();
+    let browsing_foods = matches!(tab(), Tab::Search | Tab::Library)
+        && detail.read().is_none()
+        && item_edit.read().is_none()
+        && copying_food.read().is_none()
+        && !saving_recipe();
+    let mut food_offset = use_signal(|| 0.0);
     let mut nearby_offset = use_signal(|| 0.0);
     let mut body = use_signal(|| None::<Rc<MountedData>>);
-    use_effect(use_reactive!(|(browsing_nearby)| {
+    use_effect(use_reactive!(|(browsing_nearby, browsing_foods)| {
         if let Some(element) = body.peek().clone() {
             let offset = if browsing_nearby {
                 *nearby_offset.peek()
+            } else if browsing_foods {
+                *food_offset.peek()
             } else {
                 0.0
             };
@@ -231,6 +255,7 @@ pub fn Logger() -> Element {
                                 class: if tab() == value && detail().is_none() { "active" },
                                 onclick: move |_| {
                                     detail.set(None);
+                                    if value != tab() { food_offset.set(0.0); }
                                     tab.set(value);
                                     // The AI and Scan tabs go straight to the camera.
                                     match value {
@@ -249,6 +274,7 @@ pub fn Logger() -> Element {
                     onmounted: move |event| body.set(Some(event.data())),
                     onscroll: move |event| {
                         if browsing_nearby { nearby_offset.set(event.scroll_top()); }
+                        if browsing_foods { food_offset.set(event.scroll_top()); }
                     },
                     if saving_recipe() {
                         super::recipe::RecipeForm {
@@ -283,6 +309,7 @@ pub fn Logger() -> Element {
                             },
                             (None, Some((food, initial_amount)), _) => rsx! {
                                 FoodDetail {
+                                    previous: if initial_amount.is_none() { previous_portion(state, &food, &portions.read()) } else { None },
                                     initial_amount,
                                     food,
                                     on_back: move |_| detail.set(None),
@@ -290,7 +317,7 @@ pub fn Logger() -> Element {
                                 }
                             },
                             (None, None, Tab::Search) => rsx! {
-                                SearchTab { query, on_select: move |food| detail.set(Some((food, None))) }
+                                SearchTab { query, shelf, on_select: move |food| detail.set(Some((food, None))) }
                             },
                             (None, None, Tab::Scan) => rsx! {
                                 super::scan::ScanTab {
@@ -504,7 +531,11 @@ fn PlateView(items: Vec<PlateItem>, meal: Option<String>, on_edit: EventHandler<
 }
 
 #[component]
-fn SearchTab(query: Signal<String>, on_select: EventHandler<Food>) -> Element {
+fn SearchTab(
+    query: Signal<String>,
+    shelf: Signal<Shelf>,
+    on_select: EventHandler<Food>,
+) -> Element {
     let state = use_context::<AppState>();
     let foods = use_context::<Resource<Option<Database>>>();
     let mut query = query;
@@ -513,21 +544,24 @@ fn SearchTab(query: Signal<String>, on_select: EventHandler<Food>) -> Element {
     let guard = foods.read();
     let db = guard.as_ref().and_then(Option::as_ref);
     let has_db = db.is_some();
-    let recent = if q.trim().is_empty() {
-        food_search::recent_foods(db, &state.custom_foods.read(), &state.log.read(), 15)
+    let mut results = food_search::Results::default();
+    let mut favorites = Vec::new();
+    let mut recent = Vec::new();
+    if q.trim().is_empty() {
+        let plate = state.plate.read();
+        recent = food_search::recent_foods(
+            db,
+            &state.custom_foods.read(),
+            &state.log.read(),
+            plate.date,
+            plate.hour,
+            15,
+        );
     } else {
-        Vec::new()
-    };
-    let results = if q.trim().is_empty() {
-        food_search::Results::default()
-    } else {
-        let mut history = food_search::history_counts(&state.log.read());
-        // Favorites rank above everything you've merely logged before.
-        for favorite in state.favorites.read().iter() {
-            *history.entry(favorite.id.clone()).or_insert(0) += 1_000;
-        }
-        food_search::search(db, &state.custom_foods.read(), &history, &q, region)
-    };
+        let history = food_search::history_counts(&state.log.read());
+        results = food_search::search(db, &state.custom_foods.read(), &history, &q, region);
+        favorites = food_search::matched_favorites(&mut results, &state.favorites.read(), &q);
+    }
     let hint = if has_db {
         format!(
             "Search {} foods from USDA, AFCD and Open Food Facts.",
@@ -549,12 +583,9 @@ fn SearchTab(query: Signal<String>, on_select: EventHandler<Food>) -> Element {
             }
         }
         if q.trim().is_empty() {
-            if recent.is_empty() {
-                p { class: "muted pad", "{hint}" }
-            } else {
-                p { class: "muted search-hint", "Tap a food to adjust the serving or add it to a plate." }
-                ResultSection { title: "Recent", foods: recent, on_select }
-            }
+            Shortcuts { recent, hint, shelf, on_select }
+        } else if !favorites.is_empty() {
+            ResultSection { key: "Favorites-{q}", title: "Favorites", foods: favorites, on_select }
         } else if results.is_empty() {
             p { class: "muted pad", "No matches. Try another spelling or Quick Add." }
         }
@@ -573,6 +604,67 @@ fn SearchTab(query: Signal<String>, on_select: EventHandler<Food>) -> Element {
     }
 }
 
+// A recipe with unweighed ingredients uses a nominal serving internally.
+// That weight is neither a measurement nor a valid unit for the keypad.
+fn serving_only(state: AppState, food: &Food) -> bool {
+    state
+        .recipes
+        .read()
+        .get(&food.id)
+        .is_some_and(|r| r.weight().is_none())
+}
+
+fn previous_portion(state: AppState, food: &Food, portions: &Portions) -> Option<Portion> {
+    if state.recipe_edit.read().is_some() {
+        return None;
+    }
+    portions
+        .previous(food)
+        .filter(|p| matches!(p.unit, keypad::Unit::Serving(_)) || !serving_only(state, food))
+}
+
+pub(super) fn display_item(mut item: PlateItem, servings_only: bool) -> PlateItem {
+    if servings_only {
+        item.grams = None;
+        if let Some((label, _)) = item.amount.rsplit_once(" (") {
+            item.amount = label.to_string();
+        }
+    }
+    item
+}
+
+pub(super) fn serving_for(
+    state: AppState,
+    food: &Food,
+    portions: &Portions,
+) -> (Option<PlateItem>, bool) {
+    let previous = previous_portion(state, food, portions);
+    let item = suggested_item(food, previous.as_ref())
+        .map(|item| display_item(item, serving_only(state, food)));
+    let changed = previous.is_some_and(|p| {
+        if food.servings.is_empty() {
+            p.qty != "100" || p.unit != keypad::Unit::Grams
+        } else {
+            p.qty != "1" || p.unit != keypad::Unit::Serving(0)
+        }
+    });
+    (item, changed)
+}
+
+/// A packet's usual amount, or the last amount used for that product.
+pub(super) fn suggested_item(food: &Food, previous: Option<&Portion>) -> Option<PlateItem> {
+    previous
+        .and_then(|p| p.item(food))
+        .or_else(|| plate_item(food, food.default_amount()))
+}
+
+pub(super) fn result_art(state: AppState, food: &Food) -> Element {
+    if let Some(recipe) = state.recipes.read().get(&food.id) {
+        return shortcuts::meal_art(recipe.ingredients.iter().map(|item| item.name.as_str()));
+    }
+    food_icon(&food.name)
+}
+
 #[component]
 pub(super) fn ResultSection(
     title: &'static str,
@@ -582,8 +674,11 @@ pub(super) fn ResultSection(
     /// Results shown before "See more".
     const SHOWN: usize = 8;
     let state = use_context::<AppState>();
+    let portions = use_context::<Memo<Portions>>();
     let mut expanded = use_signal(|| false);
-    let instant = state.plate.read().items.is_empty() && state.recipe_edit.read().is_none();
+    let instant = state.plate.read().items.is_empty()
+        && state.recipe_edit.read().is_none()
+        && !super::ai_log::pending();
     let total = foods.len();
     let hidden = if expanded() {
         0
@@ -591,22 +686,28 @@ pub(super) fn ResultSection(
         total.saturating_sub(SHOWN)
     };
     rsx! {
-        h3 { class: "section-title result-section", "{title}" }
+        if !title.is_empty() { h3 { class: "section-title result-section", "{title}" } }
         ul { class: "results",
             for (i , found) in foods.into_iter().take(total - hidden).enumerate() {
                 {
                     let food = found.food;
+                    let (serving, remembered) = serving_for(state, &food, &portions.read());
+                    let source = if remembered { "Last portion" }
+                        else if title.is_empty() || title == "Favorites" { "" }
+                        else { found.source };
                     let origin = match &food.brand {
-                        Some(brand) => format!("{brand} · {}", found.source),
-                        None => found.source.to_string(),
+                        Some(brand) if source.is_empty() => brand.clone(),
+                        Some(brand) => format!("{brand} · {source}"),
+                        None => source.to_string(),
                     };
-                    let serving = plate_item(&food, food.default_amount());
+                    let amount = serving.as_ref().map_or("", |i| i.amount.as_str()).to_string();
+                    let art = result_art(state, &food);
                     let label = if instant { "Log" } else { "Add" };
                     let name = food.name.clone();
                     rsx! {
                         li { key: "{title}{i}", class: "result food-result",
                             button { class: "result-main", onclick: move |_| on_select.call(food.clone()),
-                                {food_icon(&name)}
+                                {art}
                                 div { class: "result-info",
                                     div { class: "entry-name", "{name}" }
                                     if let Some(item) = &serving {
@@ -615,7 +716,7 @@ pub(super) fn ResultSection(
                                             {macro_tags(&item.nutrients)}
                                         }
                                     }
-                                    div { class: "entry-origin", "{origin}" }
+                                    if !origin.is_empty() { div { class: "entry-origin", "{origin}" } }
                                 }
                                 if let Some(item) = &serving {
                                     span { class: "result-energy",
@@ -627,7 +728,7 @@ pub(super) fn ResultSection(
                             button {
                                 class: "serve-action",
                                 disabled: serving.is_none(),
-                                aria_label: "{label} one serving of {name}",
+                                aria_label: "{label} {amount} of {name}",
                                 onclick: move |_| {
                                     if let Some(item) = serving.clone() {
                                         if instant { state.log_serving(item); } else { state.add_to_plate(item); }
@@ -669,6 +770,7 @@ pub(super) fn FoodDetail(
     /// A suggested portion can contain several servings, e.g. pizza slices.
     #[props(default)]
     initial_amount: Option<Amount>,
+    #[props(default)] previous: Option<Portion>,
     /// A logged entry of this food to edit: the keypad starts at its amount
     /// and `on_save` replaces Log and Add.
     #[props(default)]
@@ -689,10 +791,15 @@ pub(super) fn FoodDetail(
         Some(item) => item.without(&left_off()),
         None => food,
     });
-    let units = keypad::units(&food);
+    let servings_only = serving_only(state, &food);
+    let mut units = keypad::units(&food);
+    if servings_only {
+        units.retain(|unit| matches!(unit, keypad::Unit::Serving(_)));
+    }
     let start = editing
         .as_ref()
-        .and_then(|e| keypad::amount_from_label(&food, &e.amount))
+        .and_then(|e| Portion::from_label(&food, &e.amount))
+        .map(|p| (p.qty, p.unit))
         .or_else(|| {
             initial_amount.map(|amount| match amount {
                 Amount::Servings { index, count } => {
@@ -700,7 +807,9 @@ pub(super) fn FoodDetail(
                 }
                 Amount::Grams(g) => (crate::foods::fmt_qty(g), keypad::Unit::Grams),
             })
-        });
+        })
+        .or_else(|| previous.as_ref().map(|p| (p.qty.clone(), p.unit)))
+        .filter(|(_, u)| units.contains(u));
     // Foods without named servings start at 100 g rather than 1 g.
     let default_qty = if food.servings.is_empty() { "100" } else { "1" };
     let mut qty = use_signal(|| {
@@ -711,7 +820,10 @@ pub(super) fn FoodDetail(
     let mut fresh = use_signal(|| true);
     let mut unit = use_signal(|| start.as_ref().map_or(units[0], |(_, u)| *u));
 
-    let item = keypad::item_for(&food, &qty(), unit());
+    let item = keypad::item_for(&food, &qty(), unit()).map(|i| display_item(i, servings_only));
+    let last = previous
+        .as_ref()
+        .is_some_and(|p| p.qty == qty() && p.unit == unit());
     let date = editing
         .as_ref()
         .map_or_else(|| state.plate.read().date, |e| e.date);
@@ -819,7 +931,7 @@ pub(super) fn FoodDetail(
     let log_now = item.clone();
     let save = item.clone();
     // Logging straight away would log a recipe's ingredients being edited.
-    let can_log = (state.recipe_edit)().is_none();
+    let can_log = (state.recipe_edit)().is_none() && !super::ai_log::pending();
     let has_plate = !state.plate.read().items.is_empty();
 
     rsx! {
@@ -832,6 +944,7 @@ pub(super) fn FoodDetail(
             if !food.id.is_empty() {
                 {
                     let starred = state.is_favorite(&food.id);
+                    let star = if starred { "favorite-fill" } else { "favorite" };
                     let star_food = food.clone();
                     rsx! {
                         button {
@@ -839,7 +952,7 @@ pub(super) fn FoodDetail(
                             aria_label: if starred { "Remove from favorites" } else { "Add to favorites" },
                             aria_pressed: "{starred}",
                             onclick: move |_| state.toggle_favorite(&star_food),
-                            if starred { "★" } else { "☆" }
+                            Icon { name: star }
                         }
                     }
                 }
@@ -927,6 +1040,21 @@ pub(super) fn FoodDetail(
         div { class: "keypad-dock",
             div { class: "amount-display", "aria-live": "polite",
                 span { class: if fresh() { "qty-text fresh" } else { "qty-text" }, "{shown_qty}" }
+                if last && (qty() != default_qty || unit() != units[0]) {
+                    {
+                        let default_unit = units[0];
+                        rsx! {
+                            button { class: "portion-reset", aria_label: "Reset last portion to default",
+                                onclick: move |_| {
+                                    qty.set(default_qty.into());
+                                    unit.set(default_unit);
+                                    fresh.set(true);
+                                },
+                                "Reset"
+                            }
+                        }
+                    }
+                }
                 span { class: if item.is_some() { "amount-detail" } else { "amount-detail error" }, "{amount_detail}" }
             }
             div { class: "unit-chips", role: "radiogroup", aria_label: "Unit",

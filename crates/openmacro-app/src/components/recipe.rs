@@ -167,7 +167,8 @@ pub fn RecipeForm(
                     }
                     let food = state.add_recipe(&recipe);
                     // Swap the ingredients for one serving of the recipe, ready to log.
-                    let serving = plate_item(&food, Amount::Servings { index: 0, count: 1.0 });
+                    let serving = plate_item(&food, Amount::Servings { index: 0, count: 1.0 })
+                        .map(|item| super::logger::display_item(item, recipe.weight().is_none()));
                     state.set_plate_items(serving.into_iter().collect());
                     on_done.call(());
                 },
