@@ -113,7 +113,7 @@ pub fn UpdateCard() -> Element {
             div { class: "update-head",
                 div {
                     h2 { "Update available" }
-                    p { class: "muted small", "Version {release.version}{size} · you have {updater::CURRENT_VERSION}" }
+                    p { class: "muted small", "Version {release.version}{size} · you have {crate::VERSION}" }
                 }
                 if matches!(current, UpdateState::Available(_)) {
                     button { class: "icon-btn small", aria_label: "Not now", onclick: move |_| state.set(UpdateState::Idle),
@@ -156,7 +156,6 @@ pub fn UpdateCheck() -> Element {
         UpdateState::Idle => None,
     };
     rsx! {
-        p { "OpenMacro {updater::CURRENT_VERSION}" }
         if cfg!(target_os = "android") {
             div { class: "button-row",
                 button { onclick: move |_| check_for_update(state), "Check for updates" }

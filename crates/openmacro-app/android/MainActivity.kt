@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
+import android.view.View
 import android.webkit.WebView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -19,6 +20,8 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -47,11 +50,30 @@ import org.json.JSONObject
 
 typealias BuildConfig = dev.openmacro.app.BuildConfig
 
+// Newer targets draw under the bars on Android 15+. Reserve their actual
+// bounds for the WebView and Health Connect disclosure. Consume them once
+// here so WebView safe-area CSS won't add the same padding again.
+private fun Activity.fitSystemBars() {
+    if (Build.VERSION.SDK_INT < 35 || applicationInfo.targetSdkVersion < 35) return
+    val content = findViewById<View>(android.R.id.content)
+    content.setBackgroundColor(0xff0b1120.toInt())
+    ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+        val safe = insets.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                or WindowInsetsCompat.Type.ime()
+        )
+        view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+        WindowInsetsCompat.CONSUMED
+    }
+    ViewCompat.requestApplyInsets(content)
+}
+
 class MainActivity : WryActivity() {
     private var webView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fitSystemBars()
         HealthBridge.register(this)
     }
 
@@ -434,5 +456,6 @@ class HealthPrivacyActivity : AppCompatActivity() {
             addView(body)
         }
         setContentView(ScrollView(this).apply { addView(column) })
+        fitSystemBars()
     }
 }

@@ -371,6 +371,10 @@ pub fn Dashboard() -> Element {
     let empty = state.is_empty();
     drop((log, weigh_ins));
 
+    #[cfg(not(feature = "play-store"))]
+    let updates = rsx! { super::update::UpdateCard {} };
+    #[cfg(feature = "play-store")]
+    let updates = rsx! {};
     rsx! {
         header { class: "dashboard-header",
             h1 { Icon { name: "brand" } "OpenMacro" }
@@ -390,7 +394,7 @@ pub fn Dashboard() -> Element {
                 }
             }
         }
-        super::update::UpdateCard {}
+        {updates}
         if !empty {
             super::checkin::CheckInCard { only_when_due: true }
         }
