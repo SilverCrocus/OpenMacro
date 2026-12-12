@@ -31,9 +31,8 @@ LSSupportsOpeningDocumentsInPlace = true
 # The app only uses the encryption built into iOS (HTTPS), which is exempt
 # from export paperwork.
 ITSAppUsesNonExemptEncryption = false
-# Eat out near me reads the location through the web view, which needs this
-# for iOS to ask.
-NSLocationWhenInUseUsageDescription = "OpenMacro uses your location to find places to eat near you. It stays on this iPhone."
+# Core Location is optional. A suburb also works, without permission.
+NSLocationWhenInUseUsageDescription = "Find nearby places to eat on your iPhone. Opening the map requests tiles for the visible area from OpenFreeMap."
 
 # Apps built with the iOS 27 SDK must use the scene life cycle: one scene,
 # which tao attaches the app's window to (see vendor/README.md).
@@ -43,4 +42,4 @@ UIApplicationSupportsMultipleScenes = false
 # Barcode scanning and AI photos use the camera through the web view. Android
 # lists its permissions in its own manifest, so this text is for iOS.
 [permissions.camera]
-description = "OpenMacro uses the camera to scan food barcodes and to take photos of meals for AI logging."
+description = "Scan barcodes on this iPhone or take meal and menu photos to send to your chosen AI service."

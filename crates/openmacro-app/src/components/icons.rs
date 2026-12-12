@@ -55,9 +55,13 @@ pub fn Icon(name: &'static str) -> Element {
         "arrow-up" => rsx! {
             path { d: "M16 28V5M6 15L16 5L26 15", stroke: "currentColor", "stroke-width": "4" }
         },
-        "backup" | "cloud" => rsx! {
-            path { d: "M11 25.5H8.7A7.2 7.2 0 0 1 6.8 11.4Q8 4.2 15.6 4Q23 3.7 25.5 11A7.4 7.4 0 0 1 24 25.5H21V19.6H22.6C24.7 19.6 25.6 17.2 24.4 15.8L18.1 9.5Q16 7.2 13.9 9.5L7.6 15.8C6.4 17.2 7.2 19.6 9.4 19.6H11Z", fill: "#7CC8FF" }
-            path { d: "M13.6 17.3H9.9Q9.1 17.3 9.8 16.5L15.1 11Q16 10 16.9 11L22.2 16.5Q22.9 17.3 22 17.3H18.5V26.8Q18.5 29.3 16 29.3Q13.6 29.3 13.6 26.8Z", fill: "#4188F5" }
+        "backup" => rsx! {
+            g { transform: "rotate(-6 16 16)",
+                path { d:"M2 8Q2 4 6 4H12L16 8H26Q30 8 30 12V24Q30 28 26 28H6Q2 28 2 24Z", fill:"#4676E3" }
+                rect { x:"6", y:"8", width:"20", height:"13", rx:"2.5", fill:"#D4EDFF" }
+                path { d:"M2 15Q2 12 5 12H27Q30 12 30 15V24Q30 28 26 28H6Q2 28 2 24Z", fill:"#73C8FF" }
+                path { d:"M13 19L16 16L19 19M16 17V24", stroke:"#103465", "stroke-width":"2.5" }
+            }
         },
         "body" | "scale" => rsx! {
             rect { x: "5", y: "3", width: "22", height: "26", rx: "6", fill: "#46E6AD" }

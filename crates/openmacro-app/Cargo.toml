@@ -35,10 +35,11 @@ jni = "0.21"
 ndk-context = "0.1"
 tokio = { version = "1", features = ["time"] }
 
-# Foundation, to keep the AI key out of iCloud and computer backups, and
+# Foundation for local storage and automatic backup exclusions, and
 # Core Location, for the position Eat out near me looks from.
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
+tempfile = "3"
 dispatch2 = "0.3"
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIFeedbackGenerator", "UINotificationFeedbackGenerator", "UISelectionFeedbackGenerator"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSError", "NSString", "NSURL", "NSValue"] }

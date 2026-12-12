@@ -18,10 +18,13 @@ use crate::state::Data;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::Persistence;
-#[cfg(all(not(target_arch = "wasm32"), feature = "bundled-foods"))]
+#[cfg(all(
+    not(any(target_arch = "wasm32", target_os = "ios")),
+    feature = "bundled-foods"
+))]
 pub use native::data_dir;
 #[cfg(all(
-    not(target_arch = "wasm32"),
+    not(any(target_arch = "wasm32", target_os = "ios")),
     any(feature = "bundled-foods", feature = "bundled-places")
 ))]
 pub use native::no_backup_dir;
@@ -78,7 +81,11 @@ mod native {
             let store = std::fs::create_dir_all(&dir)
                 .map_err(|e| warn!("could not create {}: {e}", dir.display()))
                 .ok()
-                .and_then(|_| report("open the database", Store::open(&path)));
+                .and_then(|_| {
+                    #[cfg(target_os = "ios")]
+                    crate::ios_storage::prepare(&dir);
+                    report("open the database", Store::open(&path))
+                });
             Self {
                 store,
                 path: Some(path),
@@ -512,17 +519,6 @@ mod native {
         context_dir("getNoBackupFilesDir")
     }
 
-    /// On iOS, the app's Caches folder, which backups skip. iOS may empty it
-    /// when the phone runs low on space; the database is then copied again
-    /// the next time the app opens.
-    #[cfg(all(
-        target_os = "ios",
-        any(feature = "bundled-foods", feature = "bundled-places")
-    ))]
-    pub fn no_backup_dir() -> Option<PathBuf> {
-        home().map(|home| home.join("Library/Caches/openmacro"))
-    }
-
     #[cfg(all(
         not(any(target_os = "android", target_os = "ios")),
         any(feature = "bundled-foods", feature = "bundled-places")
@@ -544,32 +540,15 @@ mod native {
     fn secrets_dir() -> Option<PathBuf> {
         let dir = data_dir()?.join("secrets");
         std::fs::create_dir_all(&dir).ok()?;
-        exclude_from_backup(&dir);
+        if let Err(error) = crate::ios_storage::exclude_from_backup(&dir) {
+            warn!("AI folder: {error}");
+        }
         Some(dir)
     }
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn secrets_dir() -> Option<PathBuf> {
         data_dir()
-    }
-
-    /// Marks `path` (and, for a folder, everything in it) as not to be
-    /// backed up.
-    #[cfg(target_os = "ios")]
-    fn exclude_from_backup(path: &std::path::Path) {
-        use objc2::runtime::AnyObject;
-        use objc2_foundation::{NSNumber, NSString, NSURL, NSURLIsExcludedFromBackupKey};
-
-        let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
-        let yes = NSNumber::numberWithBool(true);
-        let value: &AnyObject = &yes;
-        // SAFETY: the backup key's value is an NSNumber holding a bool, and
-        // the key is a static the Foundation framework defines.
-        let result =
-            unsafe { url.setResourceValue_forKey_error(Some(value), NSURLIsExcludedFromBackupKey) };
-        if let Err(e) = result {
-            warn!("could not exclude {} from backups: {e:?}", path.display());
-        }
     }
 
     /// The app's own container on iOS (its sandbox).
@@ -604,7 +583,7 @@ mod native {
     }
 
     /// The app's private data folder: on iOS, Application Support in its
-    /// container, which iCloud and computer backups include.
+    /// container. Marked to skip automatic backups before opening SQLite.
     #[cfg(target_os = "ios")]
     pub fn data_dir() -> Option<PathBuf> {
         home().map(|home| home.join("Library/Application Support/openmacro"))

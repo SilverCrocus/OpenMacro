@@ -16,6 +16,8 @@ mod food_search;
 mod foods;
 #[cfg(not(target_arch = "wasm32"))]
 mod health;
+#[cfg(any(target_os = "ios", test))]
+mod ios_storage;
 mod keypad;
 mod near_filter;
 mod nearby_meals;
@@ -117,11 +119,11 @@ fn App() -> Element {
     #[cfg(not(target_arch = "wasm32"))]
     health::use_health_sync(state);
 
-    // The full food database, installed from the app bundle on first launch.
+    // The full food database, opened from the app bundle.
     let foods = use_resource(food_search::open_bundled);
     use_context_provider(|| foods);
 
-    // Places to eat near the user, installed from the app bundle on first use.
+    // Places to eat near the user, opened from the app bundle.
     let places = use_resource(places::open_bundled);
     use_context_provider(|| places);
 
