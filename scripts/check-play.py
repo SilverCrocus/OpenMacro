@@ -10,6 +10,8 @@ import sys
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
+from release_catalogues import check_catalogues
+
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
@@ -77,10 +79,7 @@ def main(bundle):
     require(native.get("alignment") == "PAGE_ALIGNMENT_16K", "16 KB alignment required")
     with ZipFile(bundle) as archive:
         files = archive.namelist()
-        for database in ("foods", "places"):
-            names = [f for f in files if f.startswith(f"base/assets/{database}-") and f.endswith(".db")]
-            require(len(names) == 1 and archive.getinfo(names[0]).file_size > 0,
-                    f"Expected one bundled {database} database")
+        check_catalogues(archive)
         require("base/lib/arm64-v8a/libmain.so" in files, "Missing arm64 library")
         for name in files:
             if name.startswith("base/lib/") and name.endswith(".so"):
