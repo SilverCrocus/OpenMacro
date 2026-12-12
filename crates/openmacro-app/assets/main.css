@@ -2166,8 +2166,6 @@ a.button:active { transform: scale(0.97); }
 }
 .near-search input { flex: 1; min-width: 0; border: none; background: transparent; padding: 10px 0; }
 .near-search input:focus { outline: none; }
-.near-chips { margin-bottom: 10px; }
-.near-left { margin: -4px 0 10px; }
 .place-hours { margin-top: -8px; }
 
 /* Ordering lighter: cuisine tips for a place without a menu. */

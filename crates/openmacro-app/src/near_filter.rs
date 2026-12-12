@@ -3,15 +3,18 @@
 
 use chrono::{Datelike, NaiveDateTime, Timelike};
 use openmacro_core::hours::{Hours, Status};
-use openmacro_core::places::{Place, without_accents};
+use openmacro_core::places::{Nearby, Place, walk_minutes, without_accents};
 
-/// A filter chip above the map. Chips combine: a place must pass them all.
+/// Chips combine. Each result must pass all the selected filters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Filter {
     /// A chain whose menu OpenMacro has.
     Nutrition,
-    /// The best pick gets at least [`HIGH_PROTEIN`] of its energy from
-    /// protein.
+    /// The suggested portion fits the remaining calories.
+    UnderBudget,
+    /// A walk of at most five minutes.
+    ShortWalk,
+    /// The selected dish gets at least [`HIGH_PROTEIN`] of its energy from protein.
     HighProtein,
     /// Opening hours are known and say it's open now.
     OpenNow,
@@ -22,21 +25,25 @@ pub enum Filter {
 }
 
 impl Filter {
-    pub const ALL: [Filter; 5] = [
-        Filter::Nutrition,
+    pub const ALL: [Filter; 7] = [
         Filter::HighProtein,
-        Filter::OpenNow,
+        Filter::ShortWalk,
+        Filter::UnderBudget,
         Filter::BowlsSalads,
+        Filter::OpenNow,
+        Filter::Nutrition,
         Filter::Vegetarian,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
             Filter::Nutrition => "Has nutrition",
+            Filter::UnderBudget => "Under budget",
+            Filter::ShortWalk => "Walk ≤ 5 min",
             Filter::HighProtein => "High protein",
             Filter::OpenNow => "Open now",
             Filter::BowlsSalads => "Bowls & salads",
-            Filter::Vegetarian => "Vegetarian",
+            Filter::Vegetarian => "Vegetarian options",
         }
     }
 }
@@ -59,27 +66,15 @@ pub const HIGH_PROTEIN: f64 = 0.25;
 /// they're near by in Overture's categories.
 const BOWL_KINDS: [&str; 4] = ["Salads", "Poke & bowls", "Healthy", "Açaí bowls"];
 
-/// What the filters need to know about a place.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Facts {
-    /// A chain branch whose menu OpenMacro has.
-    pub nutrition: bool,
-    /// The share of its best pick's energy from protein, if it has a menu.
-    pub protein_share: Option<f64>,
-    /// Its chain's menu has a bowls and salads section.
-    pub chain_bowls: bool,
-    /// Whether it's open now, if its hours are known.
-    pub open: Option<bool>,
-}
-
-/// Whether `place` passes every filter in `on`.
-pub fn passes(place: &Place, facts: &Facts, on: &[Filter]) -> bool {
+/// Venue checks run before searching a menu. For a chain with nutrition,
+/// the matching dish must also pass the meal filters in `nearby_meals`.
+pub fn passes(near: &Nearby, menu: bool, open: bool, on: &[Filter]) -> bool {
     on.iter().all(|f| match f {
-        Filter::Nutrition => facts.nutrition,
-        Filter::HighProtein => facts.protein_share.is_some_and(|s| s >= HIGH_PROTEIN),
-        Filter::OpenNow => facts.open == Some(true),
-        Filter::BowlsSalads => BOWL_KINDS.contains(&place.kind.as_str()) || facts.chain_bowls,
-        Filter::Vegetarian => place.vegetarian,
+        Filter::Nutrition | Filter::HighProtein | Filter::UnderBudget => menu,
+        Filter::ShortWalk => walk_minutes(near.metres) <= 5,
+        Filter::OpenNow => open,
+        Filter::BowlsSalads => menu || BOWL_KINDS.contains(&near.place.kind.as_str()),
+        Filter::Vegetarian => near.place.vegetarian,
     })
 }
 
@@ -98,14 +93,8 @@ pub fn words(query: &str) -> Vec<String> {
     query.split_whitespace().map(simplify).collect()
 }
 
-fn simplify(text: &str) -> String {
+pub fn simplify(text: &str) -> String {
     without_accents(&text.to_lowercase()).replace(['\'', '’', '‘', '`', '´'], "")
-}
-
-/// Whether every word is in the text.
-pub fn found_in(words: &[String], text: &str) -> bool {
-    let text = simplify(text);
-    words.iter().all(|w| text.contains(w.as_str()))
 }
 
 #[cfg(test)]
@@ -131,47 +120,24 @@ mod tests {
 
     #[test]
     fn chips_combine() {
-        let poke = place("Poke & bowls", None, false);
-        let grilld = place("Burgers", None, false);
-        let menu = Facts {
-            nutrition: true,
-            protein_share: Some(0.42),
-            chain_bowls: true,
-            open: Some(true),
+        let venue = |kind, vegetarian| Nearby {
+            place: place(kind, None, vegetarian),
+            metres: 420.0,
         };
-        assert!(passes(&poke, &Facts::default(), &[]));
-        assert!(passes(&poke, &Facts::default(), &[Filter::BowlsSalads]));
-        let acai = place("Açaí bowls", None, false);
-        assert!(passes(&acai, &Facts::default(), &[Filter::BowlsSalads]));
-        let juice = place("Juice & smoothies", None, false);
-        assert!(!passes(&juice, &Facts::default(), &[Filter::BowlsSalads]));
-        assert!(!passes(&poke, &Facts::default(), &[Filter::Nutrition]));
-        assert!(!passes(&poke, &Facts::default(), &[Filter::HighProtein]));
-        assert!(
-            !passes(&poke, &Facts::default(), &[Filter::OpenNow]),
-            "hours unknown"
-        );
-        assert!(passes(
-            &grilld,
-            &menu,
-            &[
-                Filter::Nutrition,
-                Filter::HighProtein,
-                Filter::OpenNow,
-                Filter::BowlsSalads
-            ]
-        ));
-        let light = Facts {
-            protein_share: Some(0.2),
-            ..menu.clone()
-        };
-        assert!(!passes(&grilld, &light, &[Filter::HighProtein]));
-        assert!(!passes(&grilld, &menu, &[Filter::Vegetarian]));
-        assert!(passes(
-            &place("Café", None, true),
-            &Facts::default(),
-            &[Filter::Vegetarian]
-        ));
+        let poke = venue("Poke & bowls", false);
+        let acai = venue("Açaí bowls", false);
+        let juice = venue("Juice & smoothies", false);
+        assert!(passes(&poke, false, false, &[]));
+        assert!(passes(&poke, false, false, &[Filter::BowlsSalads]));
+        assert!(passes(&acai, false, false, &[Filter::BowlsSalads]));
+        assert!(!passes(&juice, false, false, &[Filter::BowlsSalads]));
+        assert!(!passes(&poke, false, false, &[Filter::Nutrition]));
+        assert!(!passes(&poke, false, false, &[Filter::HighProtein]));
+        assert!(!passes(&poke, false, false, &[Filter::OpenNow]));
+        let filters = [Filter::Vegetarian, Filter::ShortWalk, Filter::OpenNow];
+        assert!(passes(&venue("Café", true), false, true, &filters));
+        assert!(!passes(&venue("Café", false), false, true, &filters));
+        assert!(!passes(&venue("Café", true), false, false, &filters));
     }
 
     #[test]
@@ -208,11 +174,8 @@ mod tests {
     fn search_words() {
         let w = words("  Grilld   hot ");
         assert_eq!(w, ["grilld", "hot"]);
-        assert!(found_in(&w, "Grill'd · HotBird"));
-        assert!(!found_in(&w, "Grill'd · Protein Pro"));
-        assert!(found_in(&words("mcdonalds"), "McDonald’s"));
-        assert!(found_in(&[], "anything"));
-        assert!(found_in(&words("cafe"), "Café"));
-        assert!(found_in(&words("CAFÉ"), "Cafe Vue"));
+        assert_eq!(simplify("Grill'd · HotBird"), "grilld · hotbird");
+        assert_eq!(simplify("McDonald’s"), "mcdonalds");
+        assert_eq!(simplify("CAFÉ"), "cafe");
     }
 }

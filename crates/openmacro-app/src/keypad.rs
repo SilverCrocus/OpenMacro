@@ -81,7 +81,19 @@ pub fn amount_from_label(food: &Food, label: &str) -> Option<(String, Unit)> {
     if name == "oz" {
         return Some((qty.to_string(), Unit::Ounces));
     }
-    let index = food.servings.iter().position(|s| s.label == name)?;
+    // Multi-piece orders and entries written before plural labels both
+    // round-trip to the original serving. Prefer exact names for custom foods.
+    let index = food
+        .servings
+        .iter()
+        .position(|s| s.label == name)
+        .or_else(|| {
+            let singular = match name {
+                "rolls" | "slices" | "pieces" => name.strip_suffix('s')?,
+                _ => return None,
+            };
+            food.servings.iter().position(|s| s.label == singular)
+        })?;
     Some((qty.to_string(), Unit::Serving(index)))
 }
 

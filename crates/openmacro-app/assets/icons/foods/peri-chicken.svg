@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+<defs>
+  <radialGradient id="peri-skin" cx=".32" cy=".08" r=".93">
+    <stop stop-color="#ffca68"/>
+    <stop offset=".36" stop-color="#ff8036"/>
+    <stop offset=".74" stop-color="#e13a26"/>
+    <stop offset="1" stop-color="#9c192d"/>
+  </radialGradient>
+  <radialGradient id="peri-leg" cx=".38" cy=".24" r=".78">
+    <stop stop-color="#ffc168"/>
+    <stop offset=".4" stop-color="#ff822e"/>
+    <stop offset=".76" stop-color="#ef4223"/>
+    <stop offset="1" stop-color="#ae1b23"/>
+  </radialGradient>
+  <linearGradient id="peri-bone" x1=".3" y1=".2" x2=".85" y2=".72">
+    <stop stop-color="#fffef2"/>
+    <stop offset=".66" stop-color="#ffeac5"/>
+    <stop offset="1" stop-color="#efb684"/>
+  </linearGradient>
+  <radialGradient id="peri-herbs" cx=".32" cy=".08" r="1">
+    <stop stop-color="#ccf766"/>
+    <stop offset=".5" stop-color="#62dd49"/>
+    <stop offset="1" stop-color="#079456"/>
+  </radialGradient>
+  <radialGradient id="peri-chilli" cx=".3" cy=".12" r=".96">
+    <stop stop-color="#ff995e"/>
+    <stop offset=".42" stop-color="#ff3841"/>
+    <stop offset=".76" stop-color="#f11542"/>
+    <stop offset="1" stop-color="#b80039"/>
+  </radialGradient>
+</defs>
+<path d="M5 27C7 13 19 7 31 10C45 12 51 23 50 37C49 51 39 55 26 53C12 53 1 44 5 27Z" fill="#7f1829"/>
+<path d="M4 30C5 14 17 6 30 9C42 11 51 22 49 34C48 46 36 51 23 49C10 48 3 41 4 30Z" fill="url(#peri-skin)"/>
+<path d="M11 23Q14 16 21 15M25 14H26" stroke="#ffe79b" stroke-width="3" stroke-linecap="round"/>
+<path d="M13 30Q18 27 19 22C21 19 24 22 21 26Q18 31 13 30ZM19 35Q25 30 28 20C30 16 33 19 31 23Q27 33 19 35ZM29 35Q35 28 36 21C38 18 41 21 39 25Q36 33 29 35Z" fill="#922423"/>
+<path d="M44 24L50 16C47 9 55 5 58 12C64 12 64 21 56 20L50 29Z" fill="url(#peri-bone)"/>
+<path d="M24 37C28 28 37 31 42 24C46 18 55 26 52 31C48 38 53 52 40 55C27 58 18 48 24 37Z" fill="#79122a"/>
+<path d="M25 36C30 27 37 31 42 22C45 16 56 23 53 29C49 34 52 46 44 51C33 58 19 49 25 36Z" fill="url(#peri-leg)"/>
+<path d="M30 38Q32 35 36 34M44 25L45 24" stroke="#ffdf91" stroke-width="3" stroke-linecap="round"/>
+<path d="M40 34Q43 39 47 39Q49 42 45 42Q40 40 40 34ZM34 40Q37 45 43 45Q45 48 41 48Q35 47 34 40Z" fill="#972125"/>
+<path d="M42 54Q50 42 61 45Q59 57 42 54ZM45 52Q44 38 56 34Q58 47 45 52Z" fill="url(#peri-herbs)" transform="translate(1 -2)"/>
+<path d="M46 51L56 47M47 47L54 39" stroke="#158853" stroke-width="1.9" stroke-linecap="round"/>
+<path d="M9 48C9 41 17 39 22 44C29 51 31 57 44 55C45 55 45 56 44 57C31 65 10 60 9 48Z" fill="#9a1032"/>
+<path d="M9 48C7 40 16 37 22 42C29 49 31 56 44 54C46 54 45 55 44 56C30 63 11 57 9 48Z" fill="url(#peri-chilli)"/>
+<path d="M10 49C6 46 8 42 9 41Q8 38 4 38C1 38 2 34 5 34Q10 34 12 39Q17 37 20 42Q13 41 10 49Z" fill="url(#peri-herbs)"/>
+<path d="M16 45Q18 44 22 48M25 51L26 52" stroke="#ffc292" stroke-width="2.7" stroke-linecap="round"/>
+</svg>

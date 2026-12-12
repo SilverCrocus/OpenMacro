@@ -1,4 +1,4 @@
-//! The map above Eat out near me's list: OpenFreeMap's vector tiles drawn
+//! The map in Eat out near me: OpenFreeMap's vector tiles drawn
 //! by MapLibre GL JS (bundled in `assets/maplibre`), with a pin for each
 //! place in the list.
 //!
@@ -15,9 +15,8 @@ use super::Icon;
 
 static MAPLIBRE: Asset = asset!("/assets/maplibre", AssetOptions::folder());
 
-/// One place on the map. Places with a `label` (chain branches, with their
-/// best pick's energy) show it on an accent-coloured pill when there's room;
-/// the rest are dots.
+/// The label holds the best dish's energy including its unit. Places without
+/// dish data still get a tappable dot.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pin {
     pub id: i64,
@@ -40,7 +39,12 @@ enum Problem {
 /// makes the map on the first message, updates the pins on each one, and
 /// sends back `{ pick: id }` when a pin is tapped. The pins are map layers,
 /// so MapLibre hides labels that would overlap rather than piling them up.
-const MAP_JS: &str = r#"
+const MAP_JS: &str = r##"
+let el = null;
+for (let i = 0; i < 120 && !(el = document.getElementById("near-map")); i++) {
+    await new Promise((r) => requestAnimationFrame(r));
+}
+if (!el) return;
 const base = new URL(BASE, location.href).href.replace(/\/$/, "");
 if (!document.getElementById("maplibre-css")) {
     const link = document.createElement("link");
@@ -57,71 +61,100 @@ try {
     dioxus.send({ error: "unsupported", detail: String(e) });
     return;
 }
-let el = null;
-for (let i = 0; i < 120 && !(el = document.getElementById("near-map")); i++) {
-    await new Promise((r) => requestAnimationFrame(r));
-}
-if (!el) return;
+if (!el.isConnected) return;
 
+const scheme = matchMedia("(prefers-color-scheme: dark)");
 const styleUrl = (theme) => {
-    const dark = theme === "dark"
-        || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    const dark = theme === "dark" || (theme === "system" && scheme.matches);
     return "https://tiles.openfreemap.org/styles/" + (dark ? "dark" : "positron");
 };
 // The app's colours, read again after a theme change.
 const colour = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // A rounded pill, stretched around each chain's label.
-const pill = () => {
-    // Corners of 8 px leave a stretchable middle in both directions.
-    const r = 2, w = 40, h = 24, rad = 8 * r;
+const pill = (selected) => {
+    const r = 2, w = 44, h = 28, rad = 12 * r;
     const c = document.createElement("canvas");
     c.width = w * r; c.height = h * r;
     const g = c.getContext("2d");
-    g.fillStyle = colour("--brand");
+    g.fillStyle = colour(selected ? "--brand" : "--bg");
+    g.strokeStyle = colour(selected ? "--brand" : "--muted");
+    g.lineWidth = r;
     g.beginPath();
-    g.roundRect(0, 0, w * r, h * r, rad);
+    g.roundRect(r / 2, r / 2, (w - 1) * r, (h - 1) * r, rad);
     g.fill();
+    g.stroke();
     return {
         image: g.getImageData(0, 0, w * r, h * r),
         options: {
             pixelRatio: r,
             stretchX: [[rad, w * r - rad]],
             stretchY: [[rad, h * r - rad]],
-            content: [rad, 4 * r, w * r - rad, h * r - 4 * r],
+            content: [0, 0, w * r, h * r],
         },
     };
 };
 
-let map = null, style = null, last = null, fitted = null, loaded = false, you = null;
+let map = null, style = null, last = null, fitted = null, loaded = false, you = null, foldTimer;
 
 const data = () => ({
     type: "FeatureCollection",
-    features: (last ? last.pins : []).map((p, rank) => ({
-        type: "Feature",
-        geometry: { type: "Point", coordinates: [p.lon, p.lat] },
-        properties: { id: p.id, label: p.label || "", chain: !!p.label, rank },
-    })),
+    features: last.pins.map((p, rank) => {
+        const selected = p.id === last.selected;
+        const label = p.label || "";
+        return {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+            properties: {
+                id: p.id, selected, chain: !!label,
+                image: selected ? "pin-selected" : "pin-pill",
+                label: selected ? label : label.split(" ")[0],
+                rank: selected ? -1 : rank,
+            },
+        };
+    }),
 });
 
 // The pins, added again whenever the style is replaced (a theme change).
 const addLayers = () => {
-    const p = pill();
-    if (map.hasImage("pin-pill")) map.removeImage("pin-pill");
-    map.addImage("pin-pill", p.image, p.options);
+    // Give the monochrome dark basemap the same contrast as the sheet.
+    // Only adjust known OpenFreeMap layers, leaving the data and credits intact.
+    if (styleUrl(last.theme).endsWith("/dark")) {
+        for (const { id, type } of map.getStyle().layers) {
+            if (type === "background") map.setPaintProperty(id, "background-color", "#1d2b43");
+            if (type === "fill") {
+                if (id === "building") map.setPaintProperty(id, "fill-color", "#152238");
+                if (id === "water") map.setPaintProperty(id, "fill-color", "#224d74");
+                if (id === "landuse_park") map.setPaintProperty(id, "fill-color", "#184341");
+            }
+            if (type === "line" && id.startsWith("highway_")) {
+                const road = id.includes("casing") ? "#273955" : "#425473";
+                map.setPaintProperty(id, "line-color", road);
+            }
+            if (type === "symbol" && id.startsWith("highway_name")) {
+                map.setPaintProperty(id, "text-color", "#aabbd3");
+                map.setPaintProperty(id, "text-halo-color", "#1d2b43");
+            }
+        }
+    }
+    for (const name of ["pin-pill", "pin-selected"]) {
+        const p = pill(name === "pin-selected");
+        map.addImage(name, p.image, p.options);
+    }
     map.addSource("places", { type: "geojson", data: data() });
     map.addLayer({
         id: "place-dots",
         type: "circle",
         source: "places",
+        layout: { "circle-sort-key": ["case", ["get", "selected"], 1, 0] },
         paint: {
-            "circle-radius": ["case", ["get", "chain"], 6, 5],
-            "circle-color": ["case", ["get", "chain"], colour("--accent"), colour("--muted")],
+            "circle-radius": ["case", ["get", "selected"], 7, 5],
+            "circle-color": ["case", ["get", "selected"], colour("--brand"), colour("--muted")],
             "circle-stroke-width": 2,
             "circle-stroke-color": colour("--surface"),
         },
     });
-    // Labels that would overlap are hidden, nearest kept; zooming in shows them.
+    // Keep the selection first in collision order, then follow the list's ranking.
     map.addLayer({
         id: "place-labels",
         type: "symbol",
@@ -130,16 +163,18 @@ const addLayers = () => {
         layout: {
             "text-field": ["get", "label"],
             "text-font": ["Noto Sans Bold"],
-            "text-size": 12,
+            "text-size": 13,
             "text-anchor": "bottom",
             "text-offset": [0, -0.9],
-            "icon-image": "pin-pill",
+            "icon-image": ["get", "image"],
             "icon-text-fit": "both",
-            "icon-text-fit-padding": [3, 8, 3, 8],
+            "icon-text-fit-padding": [7, 11, 7, 11],
             "icon-anchor": "bottom",
             "symbol-sort-key": ["get", "rank"],
         },
-        paint: { "text-color": colour("--accent-ink") },
+        paint: {
+            "text-color": ["case", ["get", "selected"], colour("--accent-ink"), colour("--text")],
+        },
     });
 };
 
@@ -152,56 +187,57 @@ const fit = (animate) => {
     }
     const bounds = new lib.LngLatBounds(points[0], points[0]);
     points.forEach((p) => bounds.extend(p));
-    map.fitBounds(bounds, { padding: 40, maxZoom: 16, duration: animate ? 400 : 0 });
+    map.fitBounds(bounds, { padding: 46, maxZoom: 16, duration: animate ? 400 : 0 });
 };
 
 const showYou = () => {
-    if (you) { you.remove(); you = null; }
-    if (last && last.you) {
+    if (!last.you) {
+        you?.remove();
+        you = null;
+    } else if (you) {
+        you.setLngLat([last.lon, last.lat]);
+    } else {
         const dot = document.createElement("div");
         dot.className = "map-you";
+        dot.style.pointerEvents = "none";
         you = new lib.Marker({ element: dot }).setLngLat([last.lon, last.lat]).addTo(map);
     }
 };
 
-// A tap picks the nearest label within reach of a finger, or else the
-// nearest dot. Before the style has loaded there's nothing to pick.
+// Prefer an exact hit on a visible pill or dot. For a near miss, measure
+// from the centre of the symbol, which is above the dot for energy labels.
 const pick = (e) => {
     if (!map.getLayer("place-dots")) return;
+    const layers = ["place-labels", "place-dots"];
+    const direct = map.queryRenderedFeatures(e.point, { layers });
+    if (direct.length) {
+        dioxus.send({ pick: direct[0].properties.id });
+        return;
+    }
     const reach = 16;
     const box = [[e.point.x - reach, e.point.y - reach], [e.point.x + reach, e.point.y + reach]];
-    const found = map.queryRenderedFeatures(box, { layers: ["place-labels", "place-dots"] });
+    const found = map.queryRenderedFeatures(box, { layers });
     if (!found.length) return;
-    const labels = found.filter((f) => f.layer.id === "place-labels");
-    const nearest = (fs) => fs.reduce((best, f) => {
+    const nearest = found.reduce((best, f) => {
         const q = map.project(f.geometry.coordinates);
-        const d = (q.x - e.point.x) ** 2 + (q.y - e.point.y) ** 2;
+        const offset = f.layer.id === "place-labels" ? 19 : 0;
+        const d = (q.x - e.point.x) ** 2 + (q.y - offset - e.point.y) ** 2;
         return !best || d < best.d ? { f, d } : best;
     }, null).f;
-    dioxus.send({ pick: nearest(labels.length ? labels : found).properties.id });
+    dioxus.send({ pick: nearest.properties.id });
 };
 
 // With the System theme, follow the phone's light or dark setting.
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-    if (!map || !last || last.theme !== "system") return;
+const updateStyle = () => {
+    if (!map || !last) return;
     const url = styleUrl(last.theme);
     if (url !== style) {
-        map.setStyle(url);
+        map.setStyle(url, { diff: false });
         style = url;
     }
-});
+};
 
-while (true) {
-    const msg = await dioxus.recv();
-    if (msg.close) break;
-    if (msg.fit) { fit(true); continue; }
-    // Centre on the place looked from (the user), at street level or closer.
-    if (msg.centre) {
-        if (map && last) {
-            map.easeTo({ center: [last.lon, last.lat], zoom: Math.max(map.getZoom(), 15), duration: 400 });
-        }
-        continue;
-    }
+const update = (msg) => {
     last = msg;
     const url = styleUrl(msg.theme);
     if (!map) {
@@ -212,13 +248,14 @@ while (true) {
                 center: [msg.lon, msg.lat],
                 zoom: 15,
                 attributionControl: { compact: true },
+                crossSourceCollisions: false,
                 dragRotate: false,
                 pitchWithRotate: false,
                 touchPitch: false,
             });
         } catch (e) {
             dioxus.send({ error: "unsupported", detail: String(e) });
-            break;
+            return false;
         }
         map.touchZoomRotate.disableRotation();
         map.on("style.load", addLayers);
@@ -235,26 +272,45 @@ while (true) {
         // after the first move or a few seconds, so it doesn't hide the map.
         const fold = () => el.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
         map.once("movestart", fold);
-        setTimeout(fold, 6000);
+        foldTimer = setTimeout(fold, 6000);
         style = url;
     } else if (url !== style) {
-        map.setStyle(url);
-        style = url;
+        updateStyle();
     } else if (map.getSource("places")) {
         map.getSource("places").setData(data());
     }
     showYou();
+    // Preserve pan and zoom when changing the selected dish or filtering.
     const key = msg.lat + "," + msg.lon;
     if (fitted !== key) {
         fit(false);
         fitted = key;
     }
-}
-if (you) you.remove();
-if (map) map.remove();
-"#;
+    return true;
+};
 
-/// The map, with a pin for each of `pins` and a dot where the user is when
+scheme.addEventListener("change", updateStyle);
+try {
+    while (el.isConnected) {
+        const msg = await dioxus.recv();
+        if (!msg || msg.close || !el.isConnected) break;
+        if (msg.fit) {
+            fit(true);
+        } else if (msg.centre) {
+            if (map && last) {
+                map.easeTo({ center: [last.lon, last.lat], zoom: Math.max(map.getZoom(), 15), duration: 400 });
+            }
+        } else if (!update(msg)) break;
+    }
+} finally {
+    scheme.removeEventListener("change", updateStyle);
+    clearTimeout(foldTimer);
+    you?.remove();
+    map?.remove();
+}
+"##;
+
+/// The map highlights the `selected` pin and marks the user's location when
 /// `you` is set. Tapping a pin calls `on_pick` with its id. With
 /// `on_locate`, a *Centre on me* button calls it to find the user again.
 #[component]
@@ -263,6 +319,7 @@ pub fn NearMap(
     lon: f64,
     you: bool,
     pins: Vec<Pin>,
+    #[props(default)] selected: Option<i64>,
     on_pick: EventHandler<i64>,
     #[props(default)] on_locate: Option<EventHandler<()>>,
 ) -> Element {
@@ -292,12 +349,12 @@ pub fn NearMap(
     });
 
     let theme = crate::prefs::PREFS().theme.code();
-    // Nearest first: where labels would overlap, the nearest is kept.
     let update = json!({
         "lat": lat,
         "lon": lon,
         "you": you,
         "theme": theme,
+        "selected": selected,
         "pins": pins.iter().map(|p| json!({
             "id": p.id,
             "name": p.name,
@@ -342,10 +399,10 @@ pub fn NearMap(
         }
         match problem() {
             Some(Problem::Offline) => rsx! {
-                p { class: "muted small", "The map needs the internet. The list below still works." }
+                p { class: "muted small", role: "status", "The map needs the internet. Switch to List to browse nearby places." }
             },
             Some(Problem::Unsupported) => rsx! {
-                p { class: "muted small", "The map can't show on this phone. The list below still works." }
+                p { class: "muted small", role: "status", "This device can't show the map. Switch to List to browse nearby places." }
             },
             None => rsx! {},
         }

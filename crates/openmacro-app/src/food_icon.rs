@@ -250,6 +250,14 @@ const TABLE: &[(&[&str], Picture)] = &[
     (&["milk", "cream ", "kefir"], Art("milk")),
     (&["egg"], Art("whole-eggs")),
     // Meat and seafood.
+    (
+        &["peri peri chicken", "periperi chicken"],
+        Art("peri-chicken"),
+    ),
+    (
+        &["half chicken", "whole chicken", "roast chicken"],
+        Art("roast-chicken"),
+    ),
     (&["chicken breast", "chicken fillet"], Art("chicken")),
     (
         &["ground beef", "minced beef", "beef mince", "beef ground"],
@@ -484,6 +492,8 @@ mod tests {
         assert_eq!(food_icon("Salted butter"), Art("salted-butter"));
         assert_eq!(food_icon("Butter chicken"), Emoji("🍛"));
         assert_eq!(food_icon("Chicken burger"), Art("chicken-burger"));
+        assert_eq!(food_icon("Half Chicken"), Art("roast-chicken"));
+        assert_eq!(food_icon("Half PERi-PERi Chicken"), Art("peri-chicken"));
 
         assert_eq!(food_icon("Whey protein powder"), Art("whey-protein-powder"));
         assert_eq!(food_icon("Protein shake"), Emoji("🥤"));
