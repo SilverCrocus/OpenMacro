@@ -29,6 +29,10 @@ Publish stable, public privacy and support pages identifying the publisher and p
 
 ## Build and verify
 
+Run both preflights from the same checkout and keep the two source databases in `crates/openmacro-app/assets/` until verification finishes. Use Python 3 with SQLite FTS5 support. Save the output with the build record. Each check compares packaged bytes to the local inputs and reports SHA-256 hashes, build dates, credits and row counts. It checks SQLite integrity, the food search index, serving sizes, barcode and postcode availability and links to non-empty chain menu files. The checks use one temporary copy at a time and leave the inputs and packages unchanged.
+
+Compare the counts and credits with the intended release. A matching hash still needs a trusted source, a coverage review and distribution permission. Run `python3 -m unittest discover -s scripts` to test these checks on small synthetic packages.
+
 | Target | Local check | Next gate |
 | --- | --- | --- |
 | iPhone | [Release build and preflight](APP_STORE.md) for simulator and device | Sign the distribution build, validate it, then test using TestFlight on compact and large iPhones. |

@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 import plistlib
 import re
-import sqlite3
 import subprocess
+
+from release_catalogues import check_catalogues
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,21 +28,6 @@ def command(*args):
     result = subprocess.run(args, capture_output=True, text=True)
     require(result.returncode == 0, result.stderr.strip() or f"{args[0]} failed")
     return result.stdout.strip()
-
-
-def check_databases(app):
-    for name in ("foods", "places"):
-        files = list((app / "assets").glob(f"{name}-*.db"))
-        require(len(files) == 1, f"Expected one bundled {name} database")
-        require(files[0].stat().st_size > 0, f"Empty {name} database")
-        db = sqlite3.connect(f"{files[0].resolve().as_uri()}?immutable=1", uri=True)
-        try:
-            require(db.execute("PRAGMA quick_check").fetchall() == [("ok",)],
-                    f"Check the {name} database")
-            require(db.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone(),
-                    f"No tables in {name} database")
-        finally:
-            db.close()
 
 
 def check_privacy(app):
@@ -101,7 +87,7 @@ def main(app, simulator):
                 and r.get("PixelHeight") == 1024 and r.get("Opaque") for r in catalog),
             "Expected an opaque 1024 px AppIcon")
     check_privacy(app)
-    check_databases(app)
+    check_catalogues(app)
     if simulator:
         command("codesign", "--verify", "--strict", app)
     print(f"iPhone preflight passed for {version} ({build}) · {platform} arm64 · "

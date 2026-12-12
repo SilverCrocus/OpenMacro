@@ -16,7 +16,7 @@ python3 scripts/check-ios.py target/ios/device-release/OpenMacro.app
 
 - Target iPhone, portrait, arm64, iOS 15 and later. The app uses the UIKit scene lifecycle with the [vendored Dioxus patch](../vendor/README.md). Check [Apple's current upload requirements](https://developer.apple.com/support/upcoming-requirements/) before building.
 - The script compiles the Open Spoon icon and launch colour, includes the privacy manifest and sets the platform, SDK and build metadata. The marketing version comes from Cargo. The numeric build defaults to the project version code. For another upload of this version, choose an unused higher build and set `OPENMACRO_BUILD_NUMBER` before running the script.
-- The preflight reads the final app, including the Mach-O platform, SDK and minimum OS, plist, opaque 1024 px asset, database integrity and privacy declarations. It checks the simulator signature. A passing preflight leaves the device build **unsigned for distribution**.
+- The preflight reads the final app, including the Mach-O platform, SDK and minimum OS, plist, opaque 1024 px asset, [bundled databases](RELEASE.md#build-and-verify) and privacy declarations. It checks the simulator signature. A passing preflight leaves the device build **unsigned for distribution**.
 - The simulator and device builds share the same Dioxus output directory. Build them sequentially. Look under `target/ios` for separate copies.
 
 ## Data and permissions
