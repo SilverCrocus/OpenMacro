@@ -537,6 +537,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   padding-top: env(safe-area-inset-top);
 }
 .food-logger::before { display: none; }
+/* Keep the plate mounted so Save and Cancel return to the same row. */
+.food-logger.portion-open > .plate { display: none; }
 .food-logger .sheet-header { gap: 8px; padding: 18px 20px 4px; border: 0; flex: none; }
 .food-logger .sheet-header > .icon-btn { width: 38px; height: 38px; background: var(--surface); border: 1px solid var(--border); }
 .food-logger .sheet-when { gap: 2px; font-size: 14px; font-weight: 620; letter-spacing: -.03em; white-space: nowrap; }

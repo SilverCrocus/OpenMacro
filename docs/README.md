@@ -1,6 +1,6 @@
 # OpenMacro guides
 
-**[Install or update on Android](../README.md#install)** · [What changed in 0.12.0](releases/0.12.0.md) · [Download from GitHub](https://github.com/SilverCrocus/OpenMacro/releases/latest)
+**[Install or update on Android](../README.md#install)** · [What changed in 0.12.1](releases/0.12.1.md) · [Download from GitHub](https://github.com/SilverCrocus/OpenMacro/releases/latest)
 
 ## Using the app
 

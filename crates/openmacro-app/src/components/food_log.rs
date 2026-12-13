@@ -1,16 +1,19 @@
 //! The day's food as a timeline of clock hours.
 
 use chrono::{Datelike, Duration, NaiveDate};
+use dioxus::core::Task;
+use dioxus::html::{geometry::ClientPoint, input_data::MouseButton};
 use dioxus::prelude::*;
 use openmacro_core::expenditure::DayStatus;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 use openmacro_core::targets::MacroTargets;
 
+use super::copy::{PasteBar, row_name};
 use super::dashboard::{MacroDial, energy, energy_left, macros, remaining_text};
 use super::{Icon, fmt0, food_icon, hour_label, macro_tags};
 use crate::prefs;
 use crate::state::{
-    AppState, CoachSnapshot, Copying, LogEntry, current_hour, day_totals, today, week_start,
+    AppState, CoachSnapshot, LogAction, LogEntry, current_hour, day_totals, today, week_start,
 };
 
 #[component]
@@ -52,6 +55,7 @@ pub fn FoodLog() -> Element {
         .map_or(prefs.log_last_hour, |e| e.hour.max(prefs.log_last_hour))
         .max(first_hour);
     let title = day_title(selected);
+    let copied = state.clipboard.read();
 
     rsx! {
         div { class: "diary",
@@ -91,6 +95,14 @@ pub fn FoodLog() -> Element {
                     }
                 }
                 DaySummary { totals, target }
+                if let Some(first) = copied.first() {
+                    PasteBar {
+                        key: "{first.id}-{first.hour}",
+                        date: selected,
+                        name: row_name(&copied).to_string(),
+                        source_hour: first.hour,
+                    }
+                }
             }
             div { class: "day-status",
                 // One control: how fully the day was logged, which decides how
@@ -121,16 +133,7 @@ pub fn FoodLog() -> Element {
                             button {
                                 class: "icon-btn copy-day",
                                 aria_label: "Copy day",
-                                onclick: move |_| {
-                                    state
-                                        .copying
-                                        .set(
-                                            Some(Copying {
-                                                entries: day.clone(),
-                                                whole_day: true,
-                                            }),
-                                        )
-                                },
+                                onclick: move |_| state.log_action.set(Some(LogAction::CopyDay(day.clone()))),
                                 Icon { name: "copy" }
                             }
                         }
@@ -309,16 +312,7 @@ fn HourRow(date: NaiveDate, hour: u32, entries: Vec<LogEntry>) -> Element {
                     button {
                         class: "hour-add hour-copy",
                         aria_label: "Copy food at {label}",
-                        onclick: move |_| {
-                            state
-                                .copying
-                                .set(
-                                    Some(Copying {
-                                        entries: meal.clone(),
-                                        whole_day: false,
-                                    }),
-                                )
-                        },
+                        onclick: move |_| state.log_action.set(Some(LogAction::CopyHour(meal.clone()))),
                         Icon { name: "copy" }
                     }
                 }
@@ -389,24 +383,16 @@ fn MealRow(name: String, entries: Vec<LogEntry>) -> Element {
     let state = use_context::<AppState>();
     let mut open = use_signal(|| false);
     let mut confirm_delete = use_signal(|| false);
-    let totals: NutrientProfile = entries.iter().map(|e| &e.nutrients).sum();
-    let kcal = crate::prefs::energy(totals.get_or_zero(Nutrient::Energy));
     let count = entries.len();
     let ids: Vec<i64> = entries.iter().map(|e| e.id).collect();
     rsx! {
         div { class: if open() { "meal open" } else { "meal" },
             div { class: "entry meal-head",
-                {food_icon(&name)}
-                button {
-                    class: "entry-main entry-open",
-                    aria_expanded: open(),
-                    aria_label: if open() { "Hide the foods in {name}" } else { "Show the foods in {name}" },
-                    onclick: move |_| open.set(!open()),
-                    div { class: "entry-name", "{name}" }
-                    div { class: "entry-sub", "{count} items · " {macro_tags(&totals)} }
+                EntryTarget {
+                    entries: entries.clone(),
+                    expanded: open(),
+                    on_tap: move |_| open.set(!open()),
                 }
-                div { class: "entry-kcal", "{kcal}" }
-                span { class: "meal-chevron", Icon { name: "right" } }
                 button {
                     class: "icon-btn small",
                     aria_label: "Delete {name}",
@@ -465,23 +451,125 @@ fn EntryRow(entry: LogEntry) -> Element {
     let mut state = use_context::<AppState>();
     let id = entry.id;
     let open = entry.clone();
-    let kcal = crate::prefs::energy(entry.nutrients.get_or_zero(Nutrient::Energy));
     rsx! {
         div { class: "entry",
-            {food_icon(&entry.name)}
-            button {
-                class: "entry-main entry-open",
-                aria_label: "Edit {entry.name}",
-                onclick: move |_| state.editing.set(Some(open.clone())),
-                div { class: "entry-name", "{entry.name}" }
-                div { class: "entry-sub", "{entry.amount} · " {macro_tags(&entry.nutrients)} }
+            EntryTarget {
+                entries: vec![entry.clone()],
+                on_tap: move |_| state.editing.set(Some(open.clone())),
             }
-            div { class: "entry-kcal", "{kcal}" }
             button {
                 class: "icon-btn small",
                 aria_label: "Delete {entry.name}",
                 onclick: move |_| state.delete_entry(id),
                 Icon { name: "close" }
+            }
+        }
+    }
+}
+
+/// The press target deliberately excludes Delete. The picture is also a
+/// normal button so the same actions are available without a timed gesture.
+#[component]
+fn EntryTarget(
+    entries: Vec<LogEntry>,
+    expanded: Option<bool>,
+    on_tap: EventHandler<()>,
+) -> Element {
+    let mut state = use_context::<AppState>();
+    let mut press = use_signal(|| None::<(i32, ClientPoint, Task)>);
+    let mut cancel = move || {
+        if let Some((_, _, timer)) = press.write().take() {
+            timer.cancel();
+        }
+    };
+    let name = row_name(&entries).to_string();
+    let amount = if entries.len() == 1 {
+        entries[0].amount.clone()
+    } else {
+        format!("{} items", entries.len())
+    };
+    let totals: NutrientProfile = entries.iter().map(|e| &e.nutrients).sum();
+    let kcal = crate::prefs::energy(totals.get_or_zero(Nutrient::Energy));
+    let label = match expanded {
+        Some(true) => format!("Hide the foods in {name}"),
+        Some(false) => format!("Show the foods in {name}"),
+        None => format!("Edit {name}"),
+    };
+    let show_actions = use_callback(move |()| {
+        if state.log_action.peek().is_none() {
+            crate::feedback::Feedback::Selection.play();
+            state
+                .log_action
+                .set(Some(LogAction::Selected(entries.clone())));
+        }
+    });
+
+    rsx! {
+        div {
+            class: "entry-target",
+            onpointerdown: move |e| {
+                cancel();
+                if !e.is_primary() || e.trigger_button() != Some(MouseButton::Primary) {
+                    return;
+                }
+                let timer = spawn(async move {
+                    let wait = document::eval("await new Promise(r => setTimeout(r, 475)); return true;");
+                    if wait.await.is_ok() {
+                        press.set(None);
+                        show_actions.call(());
+                    }
+                });
+                press.set(Some((e.pointer_id(), e.client_coordinates(), timer)));
+            },
+            onpointermove: move |e| {
+                let pending = *press.peek();
+                if let Some((id, start, _)) = pending {
+                    if e.pointer_id() == id && (e.client_coordinates() - start).length() > 10.0 {
+                        cancel();
+                    }
+                }
+            },
+            onpointerup: move |_| cancel(),
+            onpointerleave: move |_| cancel(),
+            onpointercancel: move |_| cancel(),
+            // A touch release can synthesize a click on the new sheet directly
+            // under the finger. Only suppress it when the hold opened the sheet.
+            ontouchend: move |e| {
+                if state.log_action.peek().is_some() {
+                    e.prevent_default();
+                }
+            },
+            oncontextmenu: move |e| {
+                e.prevent_default();
+                cancel();
+                show_actions.call(());
+            },
+            button {
+                class: "entry-actions",
+                aria_label: "Move or copy {name}",
+                title: "Move or copy",
+                onclick: move |_| show_actions.call(()),
+                {food_icon(&name)}
+            }
+            button {
+                class: "entry-main entry-open",
+                aria_expanded: expanded,
+                aria_label: label,
+                title: "Hold to move or copy",
+                onclick: move |_| {
+                    // Some WebViews send a click on release after the hold fired.
+                    if state.log_action.peek().is_none() {
+                        on_tap.call(());
+                    }
+                },
+                span { class: "entry-main",
+                    span { class: "entry-name", "{name}" }
+                    span { class: "entry-sub", "{amount} · " {macro_tags(&totals)} }
+                }
+                span { class: "entry-kcal", "{kcal}" }
+                if expanded.is_some() {
+                    span { class: "meal-chevron", Icon { name: "right" } }
+                }
             }
         }
     }
