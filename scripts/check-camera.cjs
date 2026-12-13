@@ -10,6 +10,8 @@ async function checkCamera() {
   });
   try {
     const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
     page.setDefaultTimeout(10000);
     const base = "http://127.0.0.1:8133/";
     const size = (width, height) => page.setViewport({ width, height, hasTouch: true, isMobile: true });
@@ -65,10 +67,66 @@ async function checkCamera() {
     const content = JSON.stringify({ meal: "Snack", items: [item] });
     await photo.respond({ body: JSON.stringify({ choices: [{ message: { content } }] }) });
     await page.waitForSelector(".cam .cam-ring-svg", { visible: true });
+    await page.waitForSelector(".cam ::-p-aria(Log meal)", { visible: true });
     await tap('.cam [aria-label="Retake"]');
     await page.waitForSelector(".cam-shutter:enabled");
     await checkFrame("video");
     console.log("Meal capture and retake filled the screen. Barcode mode kept its guide.");
+
+    // Cancelling a retake returns to the original estimate.
+    const plate = () => page.$eval(".plate", el => el.innerText);
+    await tap('.cam [aria-label="Close camera"]');
+    assert.match(await plate(), /Banana/);
+    await tap(".sheet-tabs ::-p-aria(Quick Add)");
+    const name = '[placeholder="Quick add"]';
+    await page.waitForSelector(name);
+    await page.type(name, "Pear crumble");
+    await page.type('.quick-form input[aria-label^="Energy"]', "113");
+    await tap(".sheet-tabs ::-p-aria(AI)");
+    const retake = '.cam [aria-label="Retake"]';
+    const capture = async (button, items, result) => {
+      const next = page.waitForRequest(base + "chat/completions");
+      await tap(button);
+      const body = JSON.stringify({ meal: "Snack", items });
+      const sent = await next;
+      await sent.respond({ body: JSON.stringify({ choices: [{ message: { content: body } }] }) });
+      const camera = items.length ? ".cam .cam-ring-svg" : ".cam .cam-card[role=alert]";
+      await page.waitForSelector(result || camera, { visible: true });
+      return sent.postData();
+    };
+    const shutter = ".cam-shutter:enabled";
+    await tap(retake);
+    await capture(shutter, []);
+    assert.match(await plate(), /Banana/);
+    await capture(".cam .cam-card .primary", [{ ...item, name: "Apple" }]);
+    assert.doesNotMatch(await plate(), /Banana/);
+    assert.match(await plate(), /Apple/);
+    // Another food appends. A retake only replaces that last answer, even
+    // with the same food name on both photos and an unfinished Quick Add.
+    await tap('.cam [aria-label="Add another food"]');
+    await capture(shutter, [{ ...item, name: "Apple" }]);
+    await page.waitForSelector(".cam ::-p-aria(Review 2 items)");
+    await tap(retake);
+    await capture(shutter, [{ ...item, name: "Mango" }]);
+    assert.match(await plate(), /Apple/);
+    assert.match(await plate(), /Mango/);
+    assert.equal(await page.$(".cam ::-p-aria(Log meal)"), null);
+    await tap(".cam ::-p-aria(Review 2 items)");
+    await page.waitForSelector(".ai-note textarea");
+    await page.type(".ai-note textarea", "Use papaya instead of mango");
+    await capture(".plate-buttons ::-p-aria(Update)", [], ".food-logger .error[role=alert]");
+    assert.match(await plate(), /Mango/);
+    const retry = await capture(".food-logger ::-p-aria(Try again)", [{ ...item, name: "Papaya" }], ".ai-found");
+    assert.match(retry, /Use papaya instead of mango/);
+    assert.match(await plate(), /Apple/);
+    assert.match(await plate(), /Papaya/);
+    assert.doesNotMatch(await plate(), /Mango/);
+    await tap(".review-quick");
+    await page.waitForSelector(name);
+    assert.equal(await page.$eval(name, el => el.value), "Pear crumble");
+    assert.equal(await page.$eval(".plate-actions .primary", el => el.innerText), "Log all 3 items");
+    assert.deepEqual(errors, []);
+    console.log("Camera results and Quick Add stayed together until review.");
   } finally {
     await browser.close();
   }

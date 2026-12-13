@@ -43,6 +43,7 @@ impl CameraOpen {
     }
 
     pub fn close(self) {
+        ROUND.write().cancel_retake();
         let mut open = self.0;
         open.set(None);
     }
@@ -474,6 +475,7 @@ pub fn CameraScreen(
     let mut set_mode = move |to: Mode| {
         describing.set(false);
         if to == Mode::Barcode {
+            ROUND.write().cancel_retake();
             scan.set(Scan::Scanning);
         }
         open.show(to);
@@ -533,7 +535,7 @@ pub fn CameraScreen(
                     button {
                         class: "cam-round",
                         aria_label: "Retake",
-                        onclick: move |_| ai_log::start_over(),
+                        onclick: move |_| ROUND.write().retake(),
                         Icon { name: "retake" }
                     }
                 } else if live_needed && (live.torch_ok)() {
@@ -745,7 +747,7 @@ pub fn CameraScreen(
                             },
                             Phase::Review => rsx! {
                                 div { class: "cam-buttons wide",
-                                    button { onclick: move |_| ai_log::start_over(), "Retake" }
+                                    button { onclick: move |_| ROUND.write().retake(), "Retake" }
                                     button { class: "primary", onclick: move |_| ai_log::ask(state, None), "Analyse photo" }
                                 }
                             },
@@ -835,8 +837,8 @@ pub fn CameraScreen(
                                 div { class: "cam-card", role: "alert",
                                     p { "{message}" }
                                     div { class: "cam-buttons",
-                                        button { onclick: move |_| ai_log::start_over(), "Retake" }
-                                        button { class: "primary", onclick: move |_| ai_log::ask(state, ROUND.peek().correction.clone()), "Try again" }
+                                        button { onclick: move |_| ROUND.write().retake(), "Retake" }
+                                        button { class: "primary", onclick: move |_| ai_log::retry(state), "Try again" }
                                     }
                                 }
                             },
