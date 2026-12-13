@@ -893,6 +893,10 @@ impl AppState {
     }
 
     fn commit_plate(mut self) -> Vec<LogEntry> {
+        // A delayed camera or shortcut action must never log recipe ingredients.
+        if self.recipe_edit.peek().is_some() {
+            return Vec::new();
+        }
         let (number, date, hour, items, meal) = {
             let mut plate = self.plate.write();
             if !plate.open || plate.items.is_empty() {

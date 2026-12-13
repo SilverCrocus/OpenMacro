@@ -5,8 +5,8 @@ use openmacro_core::food::Food;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 
 use super::{
-    AppState, FoundFood, Icon, ResultSection, food_icon, hour_label, macro_tags, prefs,
-    use_back_handler,
+    AppState, FoundFood, Icon, ResultSection, can_log_now, food_icon, hour_label, macro_tags,
+    prefs, use_back_handler,
 };
 use crate::repeat_meals::{self, Meal};
 
@@ -22,12 +22,6 @@ pub(super) enum Shelf {
 pub(super) struct MealDialogs {
     list: bool,
     review: Option<Meal>,
-}
-
-fn can_log_now(state: AppState) -> bool {
-    state.plate.read().items.is_empty()
-        && state.recipe_edit.read().is_none()
-        && !crate::components::ai_log::pending()
 }
 
 fn repeat_meal(state: AppState, meal: Meal, instant: bool) {

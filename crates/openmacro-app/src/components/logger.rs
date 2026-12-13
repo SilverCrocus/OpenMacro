@@ -26,6 +26,18 @@ use crate::state::{AppState, CoachSnapshot, LogEntry, PlateDraft, PlateItem, day
 #[derive(Clone, Copy)]
 struct Pause(Callback);
 
+/// A shortcut that closes the sheet must not throw away another tab's
+/// unfinished work. The diary's standalone portion editor has no Quick Add.
+pub(super) fn can_log_plate(state: AppState) -> bool {
+    state.recipe_edit.read().is_none()
+        && !try_consume_context::<QuickFields>().is_some_and(QuickFields::started)
+        && !super::ai_log::pending()
+}
+
+pub(super) fn can_log_now(state: AppState) -> bool {
+    state.plate.read().items.is_empty() && can_log_plate(state)
+}
+
 /// Settings can be opened from the AI tab, meal camera or menu reader.
 pub(super) fn set_up_ai() {
     consume_context::<Pause>().0.call(());
@@ -64,7 +76,7 @@ pub fn Logger() -> Element {
     let mut new_barcode = use_signal(|| None::<String>);
     let mut query = use_signal(|| paused.as_ref().map(|d| d.query.clone()).unwrap_or_default());
     let mut creating_food = use_signal(|| None::<String>);
-    let quick = use_hook(|| QuickFields::new(paused.unwrap_or_default().quick));
+    let quick = use_context_provider(|| QuickFields::new(paused.unwrap_or_default().quick));
     let started = use_memo(move || quick.started());
     let pause = use_callback(move |_| {
         let keep =
@@ -404,7 +416,20 @@ pub fn Logger() -> Element {
                         }
                     }
                 }
-                if browsing && !quick_add_open && (count > 0 || recipe_edit.is_some() || ai_pending) {
+                if browsing && !quick_add_open && started() {
+                    footer { class: "sheet-footer plate-actions",
+                        div { class: "plate-buttons",
+                            button {
+                                class: "review-quick", class: if !ai_pending { "primary" },
+                                onclick: move |_| tab.set(Tab::QuickAdd),
+                                "Review Quick Add"
+                            }
+                            if ai_pending {
+                                super::ai_log::PendingAction {}
+                            }
+                        }
+                    }
+                } else if browsing && !quick_add_open && (count > 0 || recipe_edit.is_some() || ai_pending) {
                     PlateActions { count, editing_recipe: recipe_edit.is_some(), on_recipe: move |_| saving_recipe.set(true), ai_pending,
                         if count > 1 && recipe_edit.is_none() && !ai_pending {
                             button { onclick: move |_| saving_recipe.set(true), "Save as recipe" }
@@ -842,9 +867,7 @@ pub(super) fn ResultSection(
     let state = use_context::<AppState>();
     let portions = use_context::<Memo<Portions>>();
     let mut expanded = use_signal(|| false);
-    let instant = state.plate.read().items.is_empty()
-        && state.recipe_edit.read().is_none()
-        && !super::ai_log::pending();
+    let instant = can_log_now(state);
     let total = foods.len();
     let hidden = if expanded() {
         0
@@ -1096,8 +1119,7 @@ pub(super) fn FoodDetail(
     let add = item.clone();
     let log_now = item.clone();
     let save = item.clone();
-    // Logging straight away would log a recipe's ingredients being edited.
-    let can_log = (state.recipe_edit)().is_none() && !super::ai_log::pending();
+    let can_log = can_log_plate(state);
     let has_plate = !state.plate.read().items.is_empty();
 
     rsx! {

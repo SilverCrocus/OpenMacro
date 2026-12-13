@@ -480,6 +480,7 @@ pub fn CameraScreen(
     };
 
     let showing_answer = mode == Mode::Meal && round.phase == Phase::Added;
+    let can_log = super::logger::can_log_plate(state);
     let camera_class = match (mode, &round.phase) {
         (Mode::Barcode, _) => "cam cam-barcode",
         (Mode::Meal, Phase::Asking) => "cam cam-meal asking",
@@ -608,7 +609,7 @@ pub fn CameraScreen(
                             match scan() {
                                 Scan::Found { code, food, item } => {
                                     let skip_code = code.clone();
-                                    let instant = plate.items.is_empty() && state.recipe_edit.read().is_none() && !ai_log::pending();
+                                    let instant = plate.items.is_empty() && can_log;
                                     let serving = (*item).clone();
                                     let kcal = item.nutrients.get_or_zero(Nutrient::Energy);
                                     let name = food.name.clone();
@@ -814,16 +815,18 @@ pub fn CameraScreen(
                                         button { class: "cam-round big solid", aria_label: "Add another food", onclick: move |_| ai_log::start_over(),
                                             Icon { name: "plus" }
                                         }
-                                        button { onclick: close,
+                                        button { class: if !can_log { "primary" }, onclick: close,
                                             if count == 1 { "Review 1 item" } else { "Review {count} items" }
                                         }
-                                        button {
-                                            class: "primary",
-                                            onclick: move |_| {
-                                                open.close();
-                                                state.log_plate();
-                                            },
-                                            "Log meal"
+                                        if can_log {
+                                            button {
+                                                class: "primary",
+                                                onclick: move |_| {
+                                                    open.close();
+                                                    state.log_plate();
+                                                },
+                                                "Log meal"
+                                            }
                                         }
                                     }
                                 }
