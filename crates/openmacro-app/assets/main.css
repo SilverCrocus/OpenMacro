@@ -542,7 +542,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .food-logger .sheet-header { gap: 8px; padding: 18px 20px 4px; border: 0; flex: none; }
 .food-logger .sheet-header > .icon-btn { width: 38px; height: 38px; background: var(--surface); border: 1px solid var(--border); }
 .food-logger .sheet-when { gap: 2px; font-size: 14px; font-weight: 620; letter-spacing: -.03em; white-space: nowrap; }
-.food-logger .sheet-when .muted { color: var(--text); }
+.recipe-heading { flex: 1; min-width: 0; line-height: 1.25; }
+.recipe-heading .muted { display: block; font-size: 12px; }
+.recipe-heading strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; letter-spacing: -.02em; }
 .food-logger .sheet-when select { background: transparent; padding: 7px 2px; font-weight: 620; font-size: inherit; border: 0; }
 .food-logger .sheet-total { display: flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: -.025em; white-space: nowrap; }
 .food-logger .sheet-total .ring-fill { stroke: var(--plot-kcal); }

@@ -91,7 +91,35 @@ async function checkLibrary() {
     await tap(".form-actions .primary");
     await gone(".form-actions");
     await tap(library);
+    const editRecipe = '.library-items [aria-label="Edit Breakfast bowl"]';
+    await page.waitForSelector(editRecipe + ":disabled");
+    await tap(".food-logger .sheet-header .icon-btn");
+    await tap(".draft-discard");
+    await gone(".food-logger");
+
+    // A recipe update must never suggest its ingredients will be eaten.
+    await tap(".tab-add");
+    await tap(library);
+    await tap(editRecipe);
+    await page.waitForSelector(".recipe-heading");
+    assert.equal(await text(".recipe-heading strong"), "Breakfast bowl");
+    assert.match(await text(".plate"), /Ingredients/);
+    assert.equal(await page.$(".food-logger .sheet-when, .food-logger .sheet-total"), null);
+    assert.equal(await text(".plate-actions .primary"), "Update recipe");
+    await tap(".plate-actions .primary");
+    await tap(".form-actions .primary");
+    await gone(".food-logger");
+    assert.equal(await text(".day-summary"), logged);
+
+    await tap(".tab-add");
+    await tap(library);
+    await tap(".library-items .result-main");
+    await tap(".key-add");
+    await page.waitForSelector(".plate");
+    await page.waitForSelector(".food-logger .sheet-when select");
+    await page.waitForSelector(".food-logger .sheet-total");
     const plate = await text(".plate");
+    assert.match(plate, /Breakfast bowl/);
     const recipe = '.library-items [aria-label="Delete Breakfast bowl"]';
     await tap(recipe);
     await page.waitForSelector(dialog);

@@ -194,11 +194,15 @@ pub fn Logger() -> Element {
     rsx! {
         div { class: "sheet-backdrop", inert: picker().is_some().then_some(""),
             div { class: "sheet food-logger", class: if portion_open { "portion-open" },
-                role: "dialog", aria_label: "Log food", "inert": choosing.then_some(""),
+                role: "dialog", aria_label: if recipe_edit.is_some() { "Edit recipe" } else { "Log food" },
+                "inert": choosing.then_some(""),
                 header { class: "sheet-header", class: if nearby { "near-header" },
                     button {
                         class: "icon-btn",
-                        aria_label: if editing_item { "Cancel portion edit" } else if can_pause { "Close or keep draft" } else { "Close food logger" },
+                        aria_label: if editing_item { "Cancel portion edit" }
+                            else if recipe_edit.is_some() { "Cancel recipe edit" }
+                            else if can_pause { "Close or keep draft" }
+                            else { "Close food logger" },
                         onclick: move |_| {
                             if editing_item {
                                 item_edit.set(None);
@@ -210,24 +214,31 @@ pub fn Logger() -> Element {
                         },
                         Icon { name: "close" }
                     }
-                    div { class: "sheet-when",
-                        if nearby && plate.date == now {
-                            h1 { "Near me" }
-                        } else if recipe_edit.is_some() {
-                            span { class: "muted", "{date_text}" }
-                        } else {
-                            DateButton { target: Target::Plate, date: plate.date, label: date_text }
+                    if let Some(id) = &recipe_edit {
+                        div { class: "recipe-heading",
+                            span { class: "muted", "Edit recipe" }
+                            if let Some(recipe) = state.recipes.read().get(id) {
+                                strong { "{recipe.name}" }
+                            }
                         }
-                        select {
-                            class: "chip",
-                            aria_label: "Time",
-                            onchange: move |e| {
-                                if let Ok(hour) = e.value().parse() {
-                                    state.plate.write().hour = hour;
+                    } else {
+                        div { class: "sheet-when",
+                            if nearby && plate.date == now {
+                                h1 { "Near me" }
+                            } else {
+                                DateButton { target: Target::Plate, date: plate.date, label: date_text }
+                            }
+                            select {
+                                class: "chip",
+                                aria_label: "Time",
+                                onchange: move |e| {
+                                    if let Ok(hour) = e.value().parse() {
+                                        state.plate.write().hour = hour;
+                                    }
+                                },
+                                for h in 0..24u32 {
+                                    option { key: "{h}", value: "{h}", selected: h == plate.hour, {hour_label(h)} }
                                 }
-                            },
-                            for h in 0..24u32 {
-                                option { key: "{h}", value: "{h}", selected: h == plate.hour, {hour_label(h)} }
                             }
                         }
                     }
@@ -237,7 +248,7 @@ pub fn Logger() -> Element {
                         } else {
                             button { class: "link-btn near-tools", onclick: move |_| state.plate.write().start_tab = None, "All tools" }
                         }
-                    } else {
+                    } else if recipe_edit.is_none() {
                         // Keyed by the total, so it flashes when food is added.
                         for text in std::iter::once(total_text.clone()) {
                             div { key: "{text}", class: "sheet-total",
