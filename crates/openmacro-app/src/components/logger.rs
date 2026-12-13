@@ -56,7 +56,10 @@ pub fn Logger() -> Element {
     let near_session = super::eat_out::use_nearby_session();
     // Set when a scanned barcode isn't found, to prefill a new custom food.
     let mut new_barcode = use_signal(|| None::<String>);
-    let query = use_signal(String::new);
+    let mut query = use_signal(String::new);
+    let mut creating_food = use_signal(|| None::<String>);
+    let quick = use_hook(QuickFields::new);
+    let mut from_search = use_signal(|| false);
     let shelf = use_signal(Shelf::default);
     let meal_dialogs = use_signal(shortcuts::MealDialogs::default);
     // Only rebuild the diary index when the destination or log changes.
@@ -105,7 +108,8 @@ pub fn Logger() -> Element {
     // Both adding a food and changing a staged portion use the same keypad.
     // Its Save / Add actions take the place of the plate controls.
     let editing_item = item_edit.read().is_some();
-    let form_open = saving_recipe() || copying_food.read().is_some();
+    let form_open =
+        saving_recipe() || copying_food.read().is_some() || creating_food.read().is_some();
     let portion_open = !form_open && (editing_item || detail.read().is_some());
     let browsing = !form_open && !portion_open;
     // The dashboard opens a dedicated nearby browser. The same meals
@@ -253,7 +257,7 @@ pub fn Logger() -> Element {
                         },
                     }
                 }
-                if !portion_open && !saving_recipe() && !nearby {
+                if browsing && !nearby {
                     nav { class: "sheet-tabs",
                         for value in Tab::ALL {
                             button {
@@ -262,6 +266,7 @@ pub fn Logger() -> Element {
                                 onclick: move |_| {
                                     detail.set(None);
                                     if value != tab() { food_offset.set(0.0); }
+                                    from_search.set(false);
                                     tab.set(value);
                                     // The AI and Scan tabs go straight to the camera.
                                     match value {
@@ -288,6 +293,13 @@ pub fn Logger() -> Element {
                             items: plate.items.clone(),
                             existing: recipe_edit.clone(),
                             on_done: move |_| saving_recipe.set(false),
+                        }
+                    } else if let Some(name) = creating_food() {
+                        super::library::CustomFoodForm {
+                            barcode: String::new(),
+                            search_name: Some(name),
+                            on_created: move |name| query.set(name),
+                            on_done: move |_| creating_food.set(None),
                         }
                     } else {
                         if let Some(food) = copying_food() {
@@ -324,7 +336,15 @@ pub fn Logger() -> Element {
                                 }
                             },
                             (None, None, Tab::Search) => rsx! {
-                                SearchTab { query, shelf, meal_dialogs, on_select: move |food| detail.set(Some((food, None))) }
+                                SearchTab {
+                                    query, shelf, meal_dialogs, quick,
+                                    on_select: move |food| detail.set(Some((food, None))),
+                                    on_create: move |name| creating_food.set(Some(name)),
+                                    on_quick: move |_| {
+                                        from_search.set(true);
+                                        tab.set(Tab::QuickAdd);
+                                    }
+                                }
                             },
                             (None, None, Tab::Scan) => rsx! {
                                 super::scan::ScanTab {
@@ -356,7 +376,15 @@ pub fn Logger() -> Element {
                                 super::ai_log::AiTab {}
                             },
                             (None, None, Tab::QuickAdd) => rsx! {
-                                QuickAdd { count, editing_recipe: recipe_edit.is_some(), on_recipe: move |_| saving_recipe.set(true) }
+                                QuickAdd {
+                                    count, fields: quick, editing_recipe: recipe_edit.is_some(),
+                                    on_recipe: move |_| saving_recipe.set(true),
+                                    from_search: from_search(),
+                                    on_search: move |_| {
+                                        from_search.set(false);
+                                        tab.set(Tab::Search);
+                                    }
+                                }
                             },
                         }
                         }
@@ -403,6 +431,8 @@ fn PlateActions(
     // The AI tab has a photo or a correction to send. Its button comes
     // last as the main one, and Log steps back.
     #[props(default)] ai_pending: bool,
+    #[props(default)] quick_item: Option<PlateItem>,
+    #[props(default)] unfinished: bool,
     children: Element,
 ) -> Element {
     let state = use_context::<AppState>();
@@ -413,23 +443,45 @@ fn PlateActions(
         let plate = state.plate.read();
         (
             day_totals(&state.log.read(), plate.date),
-            plate.totals(),
+            match &quick_item {
+                Some(item) => plate.totals() + &item.nutrients,
+                None => plate.totals(),
+            },
             coach.read().target_for(plate.date),
         )
     });
     rsx! {
         footer { class: "sheet-footer plate-actions",
-            if let Some((day, adds, target)) = impact {
+            if unfinished {
+                p { class: "quick-incomplete", role: "status",
+                    "Finish Quick Add or clear the form to continue."
+                }
+            } else if let Some((day, adds, target)) = impact {
                 PlateImpact { day, adds, target }
             }
             div { class: "plate-buttons",
             {children}
             if editing_recipe {
                 button { onclick: move |_| state.close_plate(), "Cancel" }
-                button { class: if !ai_pending { "primary" }, disabled: count == 0, onclick: move |_| on_recipe.call(()), "Update recipe" }
+                button {
+                    class: if !ai_pending { "primary" },
+                    disabled: count == 0 || unfinished || quick_item.is_some(),
+                    onclick: move |_| on_recipe.call(()),
+                    "Update recipe"
+                }
             } else if count > 0 || !ai_pending {
-                button { class: if !ai_pending { "primary" }, disabled: count == 0, onclick: move |_| state.log_plate(),
-                    if count == 1 { "Log 1 item" } else { "Log {count} items" }
+                button {
+                    class: if !ai_pending { "primary" },
+                    disabled: count == 0 || unfinished,
+                    onclick: move |_| {
+                        if !state.plate.peek().open { return; }
+                        if let Some(item) = quick_item.clone() {
+                            state.add_to_plate(item);
+                        }
+                        state.log_plate();
+                    },
+                    if quick_item.is_some() { "Log all {count + 1} items" }
+                    else if count == 1 { "Log 1 item" } else { "Log {count} items" }
                 }
             }
             if ai_pending {
@@ -547,6 +599,9 @@ fn SearchTab(
     shelf: Signal<Shelf>,
     meal_dialogs: Signal<shortcuts::MealDialogs>,
     on_select: EventHandler<Food>,
+    quick: QuickFields,
+    on_create: EventHandler<String>,
+    on_quick: EventHandler<()>,
 ) -> Element {
     let state = use_context::<AppState>();
     let foods = use_context::<Resource<Option<Database>>>();
@@ -589,9 +644,15 @@ fn SearchTab(
             Icon { name: "search" }
             input {
                 r#type: "search",
+                aria_label: "Search foods",
                 placeholder: "Search foods",
                 value: "{q}",
                 oninput: move |e| query.set(e.value()),
+                onkeydown: move |event| {
+                    if event.key() == dioxus::prelude::Key::Enter {
+                        document::eval("document.querySelector('.food-search input[type=search]')?.blur()");
+                    }
+                },
             }
         }
         if q.trim().is_empty() {
@@ -599,7 +660,35 @@ fn SearchTab(
         } else if !favorites.is_empty() {
             ResultSection { key: "Favorites-{q}", title: "Favorites", foods: favorites, on_select }
         } else if results.is_empty() {
-            p { class: "muted pad", "No matches. Try another spelling or Quick Add." }
+            section { class: "search-miss",
+                h3 { "No matches" }
+                p { "Try a different spelling or enter the food yourself." }
+                button {
+                    class: "miss-quick",
+                    onclick: move |_| {
+                        quick.suggest_name(query.peek().trim());
+                        on_quick.call(());
+                    },
+                    Icon { name: "bolt" }
+                    span {
+                        if quick.started() {
+                            "Resume Quick Add"
+                            small { "Keep the details you already entered" }
+                        } else {
+                            "Quick Add"
+                            small { "Enter energy or macros just this once" }
+                        }
+                    }
+                    Icon { name: "right" }
+                }
+                button {
+                    class: "miss-create",
+                    onclick: move |_| on_create.call(query.peek().trim().to_string()),
+                    Icon { name: "book" }
+                    span { "Create food" small { "Save it in Library to use again" } }
+                    Icon { name: "right" }
+                }
+            }
         }
         if !results.yours.is_empty() {
             ResultSection { key: "Your foods-{q}", title: "Your foods", foods: results.yours, on_select }
@@ -1156,15 +1245,86 @@ fn parse_number(s: &str) -> Option<f64> {
         .filter(|v| v.is_finite() && *v >= 0.0)
 }
 
+/// Keep unfinished fields in this logger session when switching tools.
+#[derive(Clone, Copy, PartialEq)]
+struct QuickFields {
+    name: Signal<String>,
+    kcal: Signal<String>,
+    protein: Signal<String>,
+    fat: Signal<String>,
+    carbs: Signal<String>,
+    alcohol: Signal<String>,
+}
+
+impl QuickFields {
+    fn new() -> Self {
+        Self {
+            name: Signal::new(String::new()),
+            kcal: Signal::new(String::new()),
+            protein: Signal::new(String::new()),
+            fat: Signal::new(String::new()),
+            carbs: Signal::new(String::new()),
+            alcohol: Signal::new(String::new()),
+        }
+    }
+
+    fn all(self) -> [Signal<String>; 6] {
+        [
+            self.name,
+            self.kcal,
+            self.protein,
+            self.fat,
+            self.carbs,
+            self.alcohol,
+        ]
+    }
+
+    fn started(self) -> bool {
+        self.all().iter().any(|s| !s.read().trim().is_empty())
+    }
+
+    fn suggest_name(mut self, name: &str) {
+        if !self.started() {
+            self.name.set(name.to_string());
+        }
+    }
+
+    fn clear(self) {
+        for mut field in self.all() {
+            field.set(String::new());
+        }
+    }
+}
+
 #[component]
-fn QuickAdd(count: usize, editing_recipe: bool, on_recipe: EventHandler<()>) -> Element {
+fn BackToSearch(on_back: EventHandler<()>) -> Element {
+    use_back_handler(move |_| on_back.call(()));
+    rsx! {
+        button { class: "link-btn", onclick: move |_| on_back.call(()),
+            Icon { name: "left" } "Search"
+        }
+    }
+}
+
+#[component]
+fn QuickAdd(
+    fields: QuickFields,
+    count: usize,
+    editing_recipe: bool,
+    on_recipe: EventHandler<()>,
+    from_search: bool,
+    on_search: EventHandler<()>,
+) -> Element {
     let state = use_context::<AppState>();
-    let mut name = use_signal(String::new);
-    let kcal = use_signal(String::new);
-    let protein = use_signal(String::new);
-    let fat = use_signal(String::new);
-    let carbs = use_signal(String::new);
-    let alcohol = use_signal(String::new);
+    let QuickFields {
+        mut name,
+        kcal,
+        protein,
+        fat,
+        carbs,
+        alcohol,
+    } = fields;
+    let started = fields.started();
 
     let parsed = [protein(), fat(), carbs(), alcohol()].map(|value| {
         if value.trim().is_empty() {
@@ -1212,9 +1372,7 @@ fn QuickAdd(count: usize, editing_recipe: bool, on_recipe: EventHandler<()>) -> 
             onclick: move |_| {
                 if let Some(item) = to_add.clone() {
                     state.add_to_plate(item);
-                    for mut field in [name, kcal, protein, fat, carbs, alcohol] {
-                        field.set(String::new());
-                    }
+                    fields.clear();
                 }
             },
             "Add to plate"
@@ -1223,6 +1381,14 @@ fn QuickAdd(count: usize, editing_recipe: bool, on_recipe: EventHandler<()>) -> 
 
     rsx! {
         div { class: "sheet-body quick-form",
+            div { class: "quick-tools",
+                if from_search {
+                    BackToSearch { on_back: on_search }
+                } else {
+                    strong { "Quick Add" }
+                }
+                button { class: "link-btn", disabled: !started, onclick: move |_| fields.clear(), "Clear form" }
+            }
             label { class: "field",
                 span { "Name " span { class: "muted", "(optional)" } }
                 input {
@@ -1258,7 +1424,7 @@ fn QuickAdd(count: usize, editing_recipe: bool, on_recipe: EventHandler<()>) -> 
                     }
                 }
             }
-            if count > 1 && !editing_recipe {
+            if count > 1 && !editing_recipe && !started {
                 button { onclick: move |_| on_recipe.call(()), "Save as recipe" }
             }
         }
@@ -1279,7 +1445,12 @@ fn QuickAdd(count: usize, editing_recipe: bool, on_recipe: EventHandler<()>) -> 
                 }
             }
         } else {
-            PlateActions { count, editing_recipe, on_recipe, {add_button} }
+            PlateActions {
+                count, editing_recipe, on_recipe,
+                unfinished: started && draft.is_none(),
+                quick_item: draft,
+                {add_button}
+            }
         }
     }
 }

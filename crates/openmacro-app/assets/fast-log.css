@@ -137,3 +137,39 @@
 @media (max-width: 374px) {
   .food-logger .keypad-dock { margin-inline: -14px; padding-inline: 14px; }
 }
+
+/* From an unsuccessful search, keep the name and offer both local options. */
+.search-miss { margin-top: 23px; }
+.search-miss h3 { color: var(--text); font-size: 20px; letter-spacing: -.035em; margin: 0; }
+.search-miss p { color: var(--muted); font-size: 14px; margin: 5px 0 16px; }
+.search-miss button {
+  display: flex;
+  width: 100%;
+  padding: 15px;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  font-weight: 650;
+  border-radius: 18px;
+  background: var(--surface);
+}
+.search-miss button + button { margin-top: 9px; }
+.search-miss span { flex: 1; }
+.search-miss small { display: block; font-size: 13px; color: var(--muted); font-weight: 450; margin-top: 2px; }
+.search-miss .icon { color: var(--accent); width: 22px; height: 22px; }
+.search-miss .icon-book { color: var(--carbs); }
+.search-miss .icon-right { color: var(--muted); width: 16px; height: 16px; }
+.quick-tools { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.quick-tools strong { font-size: 18px; letter-spacing: -.03em; }
+.quick-tools .link-btn { min-height: 44px; }
+.quick-incomplete { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+@media (max-width: 360px) {
+  .search-miss button { padding: 12px; gap: 9px; }
+  .food-logger .plate-buttons button { padding-inline: 7px; }
+  .plate-impact { grid-template-columns: 1.2fr repeat(3, 1fr); gap: 6px; }
+  .impact-text { font-size: 12px; gap: 2px; }
+}
+@media (max-height: 500px) {
+  .search-miss { margin-top: 10px; }
+  .search-miss p { margin: 2px 0 10px; }
+}
