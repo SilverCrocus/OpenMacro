@@ -250,12 +250,6 @@ fn slots(entries: &[LogEntry], first: u32, last: u32) -> Vec<Slot> {
 #[component]
 fn GapRow(date: NaiveDate, start: u32, end: u32) -> Element {
     let state = use_context::<AppState>();
-    let now = current_hour();
-    let hour = if date == today() && (start..=end).contains(&now) {
-        now
-    } else {
-        start
-    };
     let text = if start == end {
         hour_label(start)
     } else {
@@ -266,7 +260,11 @@ fn GapRow(date: NaiveDate, start: u32, end: u32) -> Element {
             button {
                 class: "gap-add",
                 aria_label: "Add food, {text}",
-                onclick: move |_| state.open_plate(date, hour),
+                onclick: move |_| {
+                    let now = current_hour();
+                    let hour = if date == today() && (start..=end).contains(&now) { now } else { start };
+                    state.open_plate(date, hour);
+                },
                 Icon { name: "plus" }
                 span { "{text}" }
             }

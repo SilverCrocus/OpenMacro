@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const puppeteer = require("puppeteer-core");
 
-module.exports = async function webDemo(layouts, run) {
+module.exports = async function webDemo(layouts, run, prepare) {
   assert(process.env.CHROME, "Set CHROME to the local Chrome executable.");
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME });
   try {
@@ -28,6 +28,7 @@ module.exports = async function webDemo(layouts, run) {
         });
         await control.tap();
       };
+      if (prepare) await prepare(page);
       await page.goto("http://127.0.0.1:8133/");
       await tap(".setup .demo");
       await visible(".tabbar");

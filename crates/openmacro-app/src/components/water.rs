@@ -50,21 +50,22 @@ pub(super) fn sizes(log: &[LogEntry]) -> Vec<u16> {
 
 #[component]
 pub(super) fn WaterButton(date: NaiveDate, #[props(default)] compact: bool) -> Element {
-    let mut open = use_signal(|| false);
+    // An entry already in progress stays on its original day at midnight.
+    let mut open = use_signal(|| None::<NaiveDate>);
     rsx! {
         button {
             class: if compact { "icon-btn diary-water" } else { "custom-water" },
             aria_label: if compact { "Log water" } else { "Log a custom amount of water" },
             aria_haspopup: "dialog",
-            onclick: move |_| open.set(true),
+            onclick: move |_| open.set(Some(date)),
             if compact { Icon { name: "drop" } } else { "Custom" }
         }
-        if open() {
+        if let Some(date) = open() {
             WaterDialog {
                 date,
                 on_close: move |_| {
                     document::eval("document.querySelector('dialog.water-dialog')?.close()");
-                    open.set(false);
+                    open.set(None);
                 }
             }
         }

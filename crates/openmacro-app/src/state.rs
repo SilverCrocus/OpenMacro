@@ -24,8 +24,65 @@ use crate::feedback::Feedback;
 use crate::food_search::FoodRegion;
 use crate::persist::Persistence;
 
-pub fn today() -> NaiveDate {
+fn local_day() -> NaiveDate {
     Local::now().date_naive()
+}
+
+static DISPLAY_DAY: GlobalSignal<NaiveDate> = Signal::global(local_day);
+
+/// Date-dependent views and memos (including the coach) need a notification
+/// even when no diary data changes. Actions outside a render read the clock
+/// directly, including during startup before the first notification.
+pub fn today() -> NaiveDate {
+    if dioxus::core::ReactiveContext::current().is_some() {
+        DISPLAY_DAY()
+    } else {
+        local_day()
+    }
+}
+
+/// One timer for the app, stopped while hidden. Compute the next local
+/// midnight afresh instead of assuming every day is 24 hours long.
+pub fn use_day_change(mut state: AppState) {
+    use_hook(move || {
+        spawn(async move {
+            let mut events = document::eval(
+                r#"
+                let timer;
+                const refresh = () => {
+                    clearTimeout(timer);
+                    if (document.hidden) return;
+                    dioxus.send(true);
+                    const now = new Date();
+                    const midnight = new Date(now);
+                    midnight.setHours(24, 0, 0, 100);
+                    timer = setTimeout(refresh, midnight - now);
+                };
+                document.addEventListener('visibilitychange', refresh);
+                window.addEventListener('openmacro-resume', refresh);
+                window.addEventListener('pageshow', refresh);
+                window.addEventListener('focus', refresh);
+                refresh();
+                await new Promise(() => {});
+                "#,
+            );
+            while events.recv::<bool>().await.is_ok() {
+                let now = local_day();
+                let previous = *DISPLAY_DAY.peek();
+                if previous != now {
+                    // Follow Today unless a diary edit or copy is underway.
+                    // Plates keep their own date and hour.
+                    if *state.selected_date.peek() == previous
+                        && state.editing.peek().is_none()
+                        && state.log_action.peek().is_none()
+                    {
+                        state.selected_date.set(now);
+                    }
+                    *DISPLAY_DAY.write() = now;
+                }
+            }
+        });
+    });
 }
 
 pub fn current_hour() -> u32 {
@@ -512,6 +569,9 @@ impl AppState {
             recipes,
             measurements,
         } = Saved::read(&persist);
+        // Initial values only. Subscribing the app root here would also
+        // re-render static document metadata at every date change.
+        let date = local_day();
         Self {
             new_install,
             region: Signal::new(region),
@@ -535,8 +595,8 @@ impl AppState {
             profile: Signal::new(data.profile),
             goal: Signal::new(data.goal),
             program: Signal::new(data.program),
-            plate: Signal::new(Plate::closed(today())),
-            selected_date: Signal::new(today()),
+            plate: Signal::new(Plate::closed(date)),
+            selected_date: Signal::new(date),
             persist: Signal::new(persist),
         }
     }
