@@ -1,6 +1,6 @@
 # Using OpenMacro
 
-This guide covers [0.12.0](releases/0.12.0.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
+This guide covers [0.12.1](releases/0.12.1.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
 
 ## Getting started
 
@@ -107,6 +107,10 @@ With Search as the default tab and an empty plate, tap **+** and then **Log** on
 Search for an Australian suburb or postcode or use the device's location. Search for a place or dish, filter the list and compare two meals or select a map pin. **Best fit** uses the selected day's remaining energy and protein, including the draft plate, plus estimated walking time. The leading meal and each comparison show what would be left after eating that portion.
 
 Tap a dish to adjust its serving, tap the venue to browse its menu, or use **Log** or **Add** for the portion shown. Places without a published menu offer optional AI menu estimates for review. See [Near me](EAT_OUT_NEAR_ME.md#current-experience) for coverage and limitations.
+
+### Adjust a portion before logging
+
+Tap a food on your plate. The keypad and food details take the place of the list and logging controls. Tap **Save** to update the amount or **Cancel** to leave it unchanged. Both return you to the same spot on the plate.
 
 ### Change, move or copy an entry
 

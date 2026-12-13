@@ -1,6 +1,6 @@
 # OpenMacro roadmap
 
-[0.12.0](releases/0.12.0.md) is the free Android update distributed through GitHub. The [user guide](FEATURES.md) covers the current features. Plans below can change.
+[0.12.1](releases/0.12.1.md) is the free Android update distributed through GitHub. The [user guide](FEATURES.md) covers the current features. Plans below can change.
 
 **Legend:** ✅ done · 🚧 in progress · ⏭ next · 🕓 later
 
