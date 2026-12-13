@@ -49,7 +49,16 @@ for check in scripts/check-*.cjs; do
 done
 ```
 
-Run individual checks with `node scripts/check-logging-flow.cjs`, for example. That check follows a daily chart reading through Log, a paused plate, the calendar and Undo. The overnight check changes the clock inside its own browser page. The camera check uses a simulated camera and local requests. If a branch switch leaves the web preview showing old styles, stop the preview, move the generated `target/dx/open-macro/debug/web/public` directory aside and start it again.
+Run individual checks with `node scripts/check-logging-flow.cjs`, for example. That check follows a daily chart reading through Log, a paused plate, the calendar and Undo. The overnight check changes the clock inside its own browser page. The camera check uses a simulated camera and local requests.
+
+The compact layout check enlarges labels to 150% and reduces the viewport height to simulate a keyboard. On Android, also try Quick Add with a staged meal and the system keyboard. Move between the name, energy and macro fields. The focused field should stay visible and the plate should return when the keyboard closes.
+
+<p>
+  <img width="225" alt="All three diary statuses and the navigation bar at 150% text size on Android" src="screenshots/compact-log.png">
+  <img width="225" alt="Quick Add name field above the Android keyboard with 150% text size" src="screenshots/compact-keyboard.png">
+</p>
+
+If a branch switch leaves the web preview showing old styles, stop the preview, move the generated `target/dx/open-macro/debug/web/public` directory aside and start it again.
 
 ## Android
 

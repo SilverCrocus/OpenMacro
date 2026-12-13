@@ -4,9 +4,9 @@
   padding: calc(21px + env(safe-area-inset-top)) 20px 2px;
   border-bottom: 0;
 }
-.diary .page-header { gap: 6px; margin: 0 0 16px; }
+.diary .page-header { flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
 .diary h1, .plan-view h1 { font-size: 29px; font-weight: 710; letter-spacing: -.045em; }
-.diary .header-actions { gap: 5px; }
+.diary .header-actions { margin-left: auto; gap: 5px; }
 .diary .header-actions button, .diary .copy-day {
   padding: 0;
   background: var(--surface);
@@ -57,8 +57,15 @@
 .day-meter span { display: block; height: 100%; background: var(--tone); }
 .day-meter .over { background: var(--danger); }
 .diary .day-status { gap: 6px; margin-bottom: 8px; }
-.diary .day-status-options { background: var(--surface); }
-.diary .day-status-options button { flex: 1 1 auto; padding: 8px 3px; font-size: 12px; font-weight: 550; }
+.diary .day-status-options { background: var(--surface); min-width: min-content; }
+.diary .day-status-options button {
+  flex: 1 1 auto;
+  padding: 8px 3px;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: normal;
+  line-height: 1.2;
+}
 .diary .copy-day { color: var(--muted); }
 .diary .diary-water { background: var(--surface); color: var(--water); width: 40px; height: 40px; }
 .diary .diary-water .icon { width: 20px; height: 20px; }
@@ -127,7 +134,12 @@
 .entry-actions .food-icon { pointer-events: none; }
 .diary .entry .icon-btn.small { height: 44px; width: 36px; margin-left: -8px; }
 @media (max-height: 620px) {
-  .diary .sticky-head { position: static; }
+  .diary .sticky-head {
+    position: static;
+    background: var(--bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 /* Moving and copying food */
@@ -387,7 +399,7 @@
   white-space: nowrap;
 }
 .date-trigger .icon { color: var(--accent); width: 16px; height: 16px; }
-.diary h1 .date-trigger { min-height: 40px; gap: 6px; font-size: clamp(20px, 6.8vw, 29px); }
+.diary h1 .date-trigger { min-height: 40px; gap: 6px; font-size: clamp(20px, 6.8vw, 29px); line-height: 1.25; }
 .food-logger .date-trigger { min-height: 38px; }
 .food-logger .date-trigger .icon { width: 12px; height: 12px; }
 .date-overlay { z-index: 60; }
@@ -431,8 +443,8 @@
   font-size: 12px;
   color: var(--muted);
 }
-.date-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.date-shortcuts button { font-size: 13px; font-weight: 620; min-height: 44px; padding: 4px; background: var(--surface); }
+.date-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.date-shortcuts button { flex: 1; min-width: min-content; font-size: 13px; font-weight: 620; min-height: 44px; padding: 4px; background: var(--surface); }
 .date-shortcuts button:nth-child(2) { background: var(--accent-soft); color: var(--accent); }
 @media (max-width: 374px) {
   .date-picker .sheet-body { padding-inline: 9px; }

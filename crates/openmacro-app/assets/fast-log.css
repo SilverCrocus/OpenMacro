@@ -58,8 +58,11 @@
 .meal-art { position: relative; display: block; flex: none; width: 56px; height: 60px; font-size: 40px; }
 .app .meal-art .food-icon {
   position: absolute;
-  width: 1em;
-  height: 1em;
+  /* Keep enlarged emoji centred in the stack, clear of the meal name. */
+  display: flex;
+  justify-content: center;
+  width: min(1em, 78%);
+  height: min(1em, 78%);
   font-size: inherit;
   filter: drop-shadow(0 2px 2px rgba(5, 10, 24, .26));
 }
@@ -128,7 +131,7 @@
   .repeat-info strong { font-size: 15px; }
   .repeat-time { font-size: 11px; }
   .repeat-info .meal-summary { font-size: 12px; column-gap: 7px; }
-  .meal-art { width: 43px; height: 49px; font-size: 33px; }
+  .meal-art { width: 43px; height: 49px; font-size: 29px; }
   .food-result .meal-art { width: 36px; height: 38px; font-size: 27px; }
   .meal-overlay .sheet-header, .meal-review .sheet-footer { padding-inline: 14px; }
 }
