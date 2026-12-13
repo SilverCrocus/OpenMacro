@@ -245,6 +245,10 @@ pub(super) fn Field(
 pub(super) fn CustomFoodForm(
     barcode: String,
     on_done: EventHandler<()>,
+    /// A search miss can start a new food and show the saved result in Search.
+    #[props(default)]
+    search_name: Option<String>,
+    #[props(default)] on_created: Option<EventHandler<String>>,
     /// A saved food to edit instead of creating a new one.
     #[props(default)]
     existing: Option<Food>,
@@ -260,6 +264,7 @@ pub(super) fn CustomFoodForm(
     let mut form = use_signal(|| match existing.as_ref().or(template.as_ref()) {
         Some(food) => Input::from_food(food),
         None => Input {
+            name: search_name.clone().unwrap_or_default(),
             barcode: barcode.clone(),
             serving_label: "serving".into(),
             label: if region == FoodRegion::Australia {
@@ -288,6 +293,9 @@ pub(super) fn CustomFoodForm(
                         state.add_to_plate(item);
                     }
                 }
+                if let Some(on_created) = on_created {
+                    on_created.call(saved.name);
+                }
             }
             on_done.call(());
         }
@@ -307,7 +315,7 @@ pub(super) fn CustomFoodForm(
     rsx! {
         button { class: "link-btn", onclick: move |_| on_done.call(()),
             Icon { name: "left" }
-            "Library"
+            if search_name.is_some() { "Search" } else { "Library" }
         }
         h2 { class: "detail-title",
             if existing.is_some() { "Edit food" } else { "New food" }

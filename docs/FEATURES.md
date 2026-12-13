@@ -76,6 +76,17 @@ With an empty plate, **Log** records the displayed portion directly. Tap the foo
 | **Quick Add** | Enter energy in kcal or kJ and optional protein, fat, carbs and alcohol in grams. Check the energy implied by the macros. |
 | **Library** | Create, find and edit your foods and recipes. |
 
+### When search finds no matches
+
+Choose **Quick Add** for a one-off entry or **Create food** to keep it in Library. Both start with the name you searched for. Tap **Search** to return to the results. If you save a food with a different name, Search shows the new name.
+
+Quick Add keeps your inputs while you switch tabs in the logger. **Clear form** starts over and leaves the plate alone. With food already on the plate, **Log all** includes the values you just entered in the preview and in the diary. **Undo** removes that whole log together.
+
+<p>
+  <img width="225" alt="Search offers Quick Add or Create food for pear crumble" src="screenshots/search-miss.png">
+  <img width="225" alt="Log all includes the banana on the plate and the pear crumble in Quick Add" src="screenshots/search-plate.png">
+</p>
+
 ### Photograph a meal
 
 After setting up AI logging, tap **+ → AI**. Use the whole screen to frame your meal. Tap **Describe** to add details such as the amount of cooking oil, or **Photos** to choose an existing picture.
