@@ -17,7 +17,6 @@ use serde_json::Value;
 use super::ai_log::{self, Phase, ROUND, Second};
 use super::dashboard::{energy, energy_left};
 use super::{Icon, fmt0, hour_label};
-use crate::Route;
 use crate::back::use_back_handler;
 use crate::food_search::Database;
 use crate::state::{AppState, CoachSnapshot, PlateItem, day_totals};
@@ -706,8 +705,7 @@ pub fn CameraScreen(
                                         class: "primary",
                                         onclick: move |_| {
                                             open.close();
-                                            state.hide_plate();
-                                            navigator().push(Route::MoreSection { section: "ai".into() });
+                                            super::logger::set_up_ai();
                                         },
                                         "Set up AI logging"
                                     }

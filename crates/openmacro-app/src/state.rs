@@ -23,6 +23,7 @@ use crate::components::{ai_log, toast};
 use crate::feedback::Feedback;
 use crate::food_search::FoodRegion;
 use crate::persist::Persistence;
+use crate::prefs::FoodEntryTab;
 
 pub fn today() -> NaiveDate {
     Local::now().date_naive()
@@ -127,12 +128,24 @@ fn move_in_log(
     Some(moved)
 }
 
+/// The editable inputs that travel with a paused plate for this app session.
+/// Preserve decimal text exactly, including a partially typed amount.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PlateDraft {
+    pub tab: FoodEntryTab,
+    pub query: String,
+    pub quick: [String; 6],
+}
+
 /// Foods staged for logging together at one date and hour.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plate {
     pub open: bool,
     /// One opening of the logger can go straight to a particular tool.
-    pub start_tab: Option<crate::prefs::FoodEntryTab>,
+    pub start_tab: Option<FoodEntryTab>,
+    pub paused: Option<PlateDraft>,
+    /// An explicit hour tapped in Log while a different plate is waiting.
+    pub requested: Option<(NaiveDate, u32)>,
     pub date: NaiveDate,
     pub hour: u32,
     pub items: Vec<PlateItem>,
@@ -149,12 +162,37 @@ impl Plate {
         Self {
             open: false,
             start_tab: None,
+            paused: None,
+            requested: None,
             date,
             hour: 8,
             items: Vec::new(),
             meal: None,
             number: 0,
         }
+    }
+
+    pub fn has_draft(&self) -> bool {
+        !self.items.is_empty() || self.paused.is_some()
+    }
+
+    fn open_for(&mut self, date: NaiveDate, hour: u32, specific_hour: bool) {
+        self.open = true;
+        self.start_tab = None;
+        self.requested = None;
+        if !self.has_draft() {
+            self.date = date;
+            self.hour = hour;
+        } else if specific_hour && (date, hour) != (self.date, self.hour) {
+            self.requested = Some((date, hour));
+        }
+    }
+
+    fn finish(&mut self) {
+        self.open = false;
+        self.paused = None;
+        self.requested = None;
+        self.number = self.number.wrapping_add(1);
     }
 
     pub fn totals(&self) -> NutrientProfile {
@@ -642,39 +680,37 @@ impl AppState {
     }
 
     pub fn open_plate(mut self, date: NaiveDate, hour: u32) {
-        let mut plate = self.plate.write();
-        plate.open = true;
-        plate.start_tab = None;
-        plate.date = date;
-        plate.hour = hour;
+        self.plate.write().open_for(date, hour, false);
+    }
+
+    pub fn open_hour(mut self, date: NaiveDate, hour: u32) {
+        self.plate.write().open_for(date, hour, true);
     }
 
     /// The dashboard shortcut reuses the saved area and filters. Keep the
     /// original date and time if the sheet already holds an unfinished meal.
     pub fn open_nearby(mut self, date: NaiveDate, hour: u32) {
         let mut plate = self.plate.write();
-        if plate.items.is_empty() {
-            plate.date = date;
-            plate.hour = hour;
-        }
-        plate.start_tab = Some(crate::prefs::FoodEntryTab::EatOut);
-        plate.open = true;
+        plate.open_for(date, hour, false);
+        plate.start_tab = Some(FoodEntryTab::EatOut);
         let mut near = crate::places::NEAR_ME.write();
         near.open = true;
         near.place = None;
     }
 
     /// Hides the logging sheet but keeps what's on the plate for later.
-    pub fn hide_plate(mut self) {
-        self.plate.write().open = false;
+    pub fn hide_plate(mut self, draft: Option<PlateDraft>) {
+        let mut plate = self.plate.write();
+        plate.open = false;
+        plate.requested = None;
+        plate.paused = draft;
     }
 
     pub fn close_plate(mut self) {
         let mut plate = self.plate.write();
-        plate.open = false;
+        plate.finish();
         plate.items.clear();
         plate.meal = None;
-        plate.number = plate.number.wrapping_add(1);
         self.recipe_edit.set(None);
     }
 
@@ -803,8 +839,7 @@ impl AppState {
                 return Vec::new();
             }
             let number = plate.number;
-            plate.open = false;
-            plate.number = plate.number.wrapping_add(1);
+            plate.finish();
             let meal = plate.meal.take();
             (
                 number,
@@ -1030,6 +1065,9 @@ impl AppState {
 
     /// Puts a recipe's ingredients on the plate to change them.
     pub fn edit_recipe(mut self, id: &str) {
+        if !self.plate.peek().items.is_empty() || self.recipe_edit.peek().is_some() {
+            return;
+        }
         let Some(recipe) = self.recipes.read().get(id).cloned() else {
             return;
         };
@@ -1262,6 +1300,48 @@ mod tests {
             ..rice.clone()
         };
         vec![rice, sauce]
+    }
+
+    #[test]
+    fn opening_a_different_hour_requires_a_choice_without_moving_the_food() {
+        let mut plate = Plate::closed(date());
+        plate.open_for(date(), 13, true);
+        plate.append_meal(&meal_entries(), &[]);
+        plate.open = false;
+        let snapshot = plate.clone();
+        let next = date() + Duration::days(1);
+        plate.open_for(next, 17, true);
+        assert_eq!(plate.requested, Some((next, 17)));
+        assert_eq!((plate.date, plate.hour), (date(), 13));
+        assert_eq!(plate.items, snapshot.items);
+        assert_eq!(plate.meal, snapshot.meal);
+        plate.open_for(next, 17, false);
+        assert_eq!(plate.requested, None);
+        assert_eq!((plate.date, plate.hour), (date(), 13));
+        plate.open_for(date(), 13, true);
+        assert_eq!(plate.requested, None);
+    }
+
+    #[test]
+    fn a_paused_form_counts_as_a_draft_until_logged_or_discarded() {
+        let mut plate = Plate::closed(date());
+        let mut draft = PlateDraft {
+            tab: FoodEntryTab::QuickAdd,
+            ..PlateDraft::default()
+        };
+        draft.quick[1] = "12.".into();
+        plate.paused = Some(draft.clone());
+        let next = date() + Duration::days(1);
+        plate.open_for(next, 18, true);
+        assert_eq!(plate.requested, Some((next, 18)));
+        assert_eq!(plate.paused, Some(draft));
+        let before = plate.number;
+        plate.finish();
+        assert!(!plate.open && !plate.has_draft() && plate.requested.is_none());
+        assert_ne!(plate.number, before);
+        plate.open_for(next, 18, true);
+        assert_eq!((plate.date, plate.hour), (next, 18));
+        assert_eq!(plate.requested, None);
     }
 
     #[test]

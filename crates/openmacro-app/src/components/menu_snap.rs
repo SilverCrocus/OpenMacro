@@ -17,7 +17,6 @@ use openmacro_core::places::Place;
 
 use super::ai_log::jpeg_bytes;
 use super::eat_out::amount_status;
-use crate::Route;
 use crate::ai;
 use crate::prefs;
 use crate::state::AppState;
@@ -259,7 +258,6 @@ fn put_on_plate(state: AppState, place: Place, index: usize, dish: Dish) {
 /// The Snap the menu panel on a place's page.
 #[component]
 pub(super) fn SnapTheMenu(place: Place, budget: super::eat_out::MealBudget) -> Element {
-    let state = use_context::<AppState>();
     let id = place.id;
     let pick_photo = move |_| {
         spawn(async move {
@@ -292,8 +290,7 @@ pub(super) fn SnapTheMenu(place: Place, budget: super::eat_out::MealBudget) -> E
                 button {
                     class: "primary",
                     onclick: move |_| {
-                        state.hide_plate();
-                        navigator().push(Route::MoreSection { section: "ai".into() });
+                        super::logger::set_up_ai();
                     },
                     "Set up AI to read menus"
                 }

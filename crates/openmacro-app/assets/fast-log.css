@@ -173,3 +173,20 @@
   .search-miss { margin-top: 10px; }
   .search-miss p { margin: 2px 0 10px; }
 }
+
+/* Show the count for staged food and a dot for a form without items. */
+.tab-add-badge.paused-dot { width: 14px; min-width: 14px; height: 14px; padding: 0; top: 0; right: 0; }
+.draft-shade { z-index: 27; }
+.draft-choice { outline: none; }
+.draft-choice .sheet-header { justify-content: space-between; border: 0; padding: 13px 20px 8px; }
+.draft-choice .sheet-header h2 { margin: 0; font-size: 22px; letter-spacing: -.035em; }
+.draft-choice .sheet-body { flex: 0 1 auto; padding: 4px 20px calc(18px + env(safe-area-inset-bottom)); }
+.draft-summary { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.draft-summary strong { color: var(--text); margin-right: auto; }
+.draft-summary .icon { color: var(--accent); width: 19px; height: 19px; }
+.draft-choice p { margin: 8px 0 16px; font-size: 15px; line-height: 1.45; color: var(--muted); }
+.draft-choice .sheet-body button { display: block; width: 100%; min-height: 48px; font-size: 15px; font-weight: 620; padding: 10px; }
+.draft-choice .sheet-body button + button { margin-top: 8px; }
+.draft-choice .draft-discard { color: var(--danger); background: var(--danger-soft); }
+.draft-choice .draft-edit { color: var(--muted); background: none; }
+.recipe-busy { color: var(--muted); font-size: 14px; margin: 8px 0 12px; }

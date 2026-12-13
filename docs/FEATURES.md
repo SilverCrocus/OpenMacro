@@ -84,7 +84,7 @@ In the food logger, tap the date beside the time to change when the whole plate 
 
 ### Build a plate
 
-With an empty plate, **Log** records the displayed portion directly. Tap the food name first to change its amount or unit. Use **Add to plate** to build a meal. With a draft or while editing a recipe, **Add** keeps items on the plate. Check the date, hour and total before logging. Back keeps your draft. Discard asks for confirmation.
+With an empty plate, **Log** records the displayed portion directly. Tap the food name first to change its amount or unit. Use **Add to plate** to build a meal. With a draft or while editing a recipe, **Add** keeps items on the plate. Check the date, hour and total before logging.
 
 | Tab | What you can do |
 | --- | --- |
@@ -94,6 +94,17 @@ With an empty plate, **Log** records the displayed portion directly. Tap the foo
 | **Eat out** | Browse Australian chain menus, check published nutrition and adjust supported items. Find places from the dashboard too. |
 | **Quick Add** | Enter energy in kcal or kJ and optional protein, fat, carbs and alcohol in grams. Check the energy implied by the macros. |
 | **Library** | Create, find and edit your foods and recipes. |
+
+### Put a plate aside
+
+Close the logger and choose **Keep for later**, or use Android Back. Tap **+** to resume the same plate, search and Quick Add fields. The badge counts staged items. A dot means there is an unfinished entry with no staged items. Drafts last for the current app session only. Log your food before quitting the app.
+
+If you tap a different hour in Log, choose **Keep original time** or **Move to** the new time. Neither action logs the food. To start over, close the logger and choose **Discard draft**. Finish or discard the current draft before editing a saved recipe, since the recipe editor uses the plate for its ingredients.
+
+<p>
+  <img width="225" alt="Keep a plate and Quick Add for later or discard the draft" src="screenshots/keep-plate.png">
+  <img width="185" alt="Keep the original time or move a draft to another hour" src="screenshots/move-plate.png">
+</p>
 
 ### When search finds no matches
 

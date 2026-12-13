@@ -137,6 +137,7 @@ pub fn Shell() -> Element {
 fn NavBar(inert: bool) -> Element {
     let state = use_context::<AppState>();
     let waiting = state.plate.read().items.len();
+    let paused = state.plate.read().paused.is_some();
     // A tab stays marked on the pages it leads to, such as Plan's goal page.
     let route = use_route::<Route>();
     let tab = move |on: bool| if on { "tab active" } else { "tab" };
@@ -163,24 +164,19 @@ fn NavBar(inert: bool) -> Element {
             }
             button {
                 class: "tab-add",
-                aria_label: if waiting > 0 { "Log food ({waiting} on the plate)" } else { "Log food" },
+                aria_label: if waiting > 0 { "Resume plate ({waiting} items)" }
+                    else if paused { "Resume food entry" } else { "Log food" },
                 onclick: move |_| {
-                    // Returning to a draft must not move its food to another day or meal.
-                    let (date, hour) = {
-                        let plate = state.plate.peek();
-                        if plate.items.is_empty() {
-                            let date = if on_log { (state.selected_date)() } else { crate::state::today() };
-                            (date, current_hour())
-                        } else {
-                            (plate.date, plate.hour)
-                        }
-                    };
-                    state.open_plate(date, hour);
+                    let date = if on_log { (state.selected_date)() } else { crate::state::today() };
+                    state.open_plate(date, current_hour());
                 },
                 Icon { name: "plus" }
                 // Keyed by the count, so the badge pops each time it changes.
                 for count in (waiting > 0).then_some(waiting) {
                     span { key: "{count}", class: "tab-add-badge", "{count}" }
+                }
+                if waiting == 0 && paused {
+                    span { class: "tab-add-badge paused-dot", aria_hidden: "true" }
                 }
             }
             Link { to: Route::Plan {}, onclick: if matches!(route, Route::Plan {}) { to_top }, class: tab(on_plan),

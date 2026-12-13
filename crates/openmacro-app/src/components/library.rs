@@ -12,7 +12,11 @@ use crate::foods::plate_item;
 use crate::state::AppState;
 
 #[component]
-pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<String>>) -> Element {
+pub fn LibraryTab(
+    on_select: EventHandler<Food>,
+    new_barcode: Signal<Option<String>>,
+    plate_busy: bool,
+) -> Element {
     let state = use_context::<AppState>();
     let portions = use_context::<Memo<crate::portions::Portions>>();
     let mut creating = use_signal(|| false);
@@ -119,6 +123,15 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                 "Foods you create appear here and in search. To save a recipe, add at least two ingredients to your plate and tap Save as recipe."
             }
         }
+        if plate_busy && foods.iter().any(|food| food.source == FoodSource::Recipe) {
+            p { class: "recipe-busy", role: "status",
+                if state.recipe_edit.read().is_some() {
+                    "Add or remove ingredients above, then tap Update recipe."
+                } else {
+                    "Finish or discard your draft before editing a recipe."
+                }
+            }
+        }
         ul { class: "results",
             for food in foods {
                 {
@@ -154,6 +167,7 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                             button {
                                 class: "icon-btn small",
                                 aria_label: "Edit {food.name}",
+                                disabled: plate_busy && food.source == FoodSource::Recipe,
                                 onclick: move |_| {
                                     if change.source == FoodSource::Recipe {
                                         state.edit_recipe(&change.id);
@@ -166,6 +180,7 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                             button {
                                 class: "icon-btn small",
                                 aria_label: "Delete {food.name}",
+                                disabled: state.recipe_edit.read().as_ref() == Some(&food.id),
                                 onclick: move |_| state.delete_custom_food(&id),
                                 Icon { name: "close" }
                             }

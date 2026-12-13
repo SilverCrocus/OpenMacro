@@ -272,7 +272,7 @@ fn GapRow(date: NaiveDate, start: u32, end: u32) -> Element {
             button {
                 class: "gap-add",
                 aria_label: "Add food, {text}",
-                onclick: move |_| state.open_plate(date, hour),
+                onclick: move |_| state.open_hour(date, hour),
                 Icon { name: "plus" }
                 span { "{text}" }
             }
@@ -326,7 +326,7 @@ fn HourRow(date: NaiveDate, hour: u32, entries: Vec<LogEntry>) -> Element {
                 button {
                     class: "hour-add",
                     aria_label: "Add food at {label}",
-                    onclick: move |_| state.open_plate(date, hour),
+                    onclick: move |_| state.open_hour(date, hour),
                     Icon { name: "plus" }
                 }
             }
