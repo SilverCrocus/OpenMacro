@@ -384,7 +384,7 @@ fn MealRow(name: String, entries: Vec<LogEntry>) -> Element {
     let mut open = use_signal(|| false);
     let mut confirm_delete = use_signal(|| false);
     let count = entries.len();
-    let ids: Vec<i64> = entries.iter().map(|e| e.id).collect();
+    let meal = entries.clone();
     rsx! {
         div { class: if open() { "meal open" } else { "meal" },
             div { class: "entry meal-head",
@@ -410,9 +410,7 @@ fn MealRow(name: String, entries: Vec<LogEntry>) -> Element {
                         class: "danger",
                         onclick: move |_| {
                             confirm_delete.set(false);
-                            for id in &ids {
-                                state.delete_entry(*id);
-                            }
+                            state.delete_entries(&meal);
                         },
                         "Delete"
                     }
@@ -449,7 +447,6 @@ fn day_tone(date: NaiveDate, today: NaiveDate, fraction: f64) -> &'static str {
 #[component]
 fn EntryRow(entry: LogEntry) -> Element {
     let mut state = use_context::<AppState>();
-    let id = entry.id;
     let open = entry.clone();
     rsx! {
         div { class: "entry",
@@ -460,7 +457,7 @@ fn EntryRow(entry: LogEntry) -> Element {
             button {
                 class: "icon-btn small",
                 aria_label: "Delete {entry.name}",
-                onclick: move |_| state.delete_entry(id),
+                onclick: move |_| state.delete_entries(std::slice::from_ref(&entry)),
                 Icon { name: "close" }
             }
         }

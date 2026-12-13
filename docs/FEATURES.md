@@ -133,7 +133,13 @@ Press and hold a food or tap its picture. For a grouped meal, hold the meal to a
 
 Use the copy icon beside an hour or the day status to copy that hour or the whole day. The × beside a food or grouped meal removes it.
 
-After logging, moving or copying food, the confirmation offers **Undo** for eight seconds. Undo returns moved foods to their original day and hour, or removes newly logged or pasted foods. An intervening edit protects the whole group. Opening another sheet hides the confirmation.
+### Undo a change
+
+Tap **Undo** within eight seconds of the latest change. Deleting a whole meal still asks first. Undo restores every ingredient together, in its original order. After an edit, Undo brings back the previous portion, nutrients and hour, including for quick adds and water.
+
+Undo also returns moved foods to their original day and hour or removes newly logged or pasted foods. A later change replaces the previous confirmation. Opening a sheet hides it without pausing the timer.
+
+<img width="240" alt="Food log after deleting oats, with Undo above the navigation bar" src="screenshots/diary-undo.png">
 
 ### Custom foods and recipes
 
