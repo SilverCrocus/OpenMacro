@@ -98,6 +98,10 @@ pub fn Icon(name: &'static str) -> Element {
         "close" => rsx! {
             path { d: "M7 7L25 25M7 25L25 7", stroke: "currentColor", "stroke-width": "3.7", fill: "none" }
         },
+        "trash" => rsx! {
+            path { d: "M4 8H28M12 8V5Q12 3 14 3H18Q20 3 20 5V8M7 8L8.5 26Q8.7 29 12 29H20Q23.3 29 23.5 26L25 8M13 14V23M19 14V23",
+                stroke: "currentColor", "stroke-width": "2.7", fill: "none" }
+        },
         "copy" => rsx! {
             rect { x: "2", y: "10", width: "19", height: "20", rx: "4", fill: "currentColor", opacity: "0.55" }
             rect { x: "10", y: "2", width: "20", height: "21", rx: "4.8", fill: "currentColor" }

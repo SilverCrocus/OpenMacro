@@ -139,6 +139,11 @@ After logging, moving or copying food, the confirmation offers **Undo** for eigh
 
 - In **Library**, create a food with a name, optional brand and barcode. Enter the label values per serving, 100 g or 100 ml. Use Australian or US formats, kJ or kcal, salt or sodium. Save the food or add it straight to the plate. Copy an existing food to make an editable version.
 - Put at least two ingredients on a plate, choose **Save as recipe**, enter a name and the number of servings and add an optional cooked weight. Log by serving, by recipe or by weight when available. Editing a recipe from Library puts the ingredients back on the plate. **Update recipe** keeps previous log entries intact.
+- Tap the bin beside a saved food or recipe to review its name before deleting it. **Cancel** or Android Back keeps the item. Deleting it also removes it from Favorites. Previous diary entries and food already on the plate stay in place.
+
+<p align="center">
+  <img width="225" alt="Confirm deleting a saved oat slice from Library and Favorites while keeping past entries" src="screenshots/library-delete.png">
+</p>
 
 ## Food and nutrient data
 

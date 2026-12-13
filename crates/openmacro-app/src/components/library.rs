@@ -17,6 +17,7 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
     let portions = use_context::<Memo<crate::portions::Portions>>();
     let mut creating = use_signal(|| false);
     let mut editing = use_signal(|| None::<Food>);
+    let mut deleting = use_signal(|| None::<Food>);
     let mut new_barcode = new_barcode;
     let mut filter = use_signal(String::new);
     // Every word of the filter must appear in the name or brand.
@@ -119,7 +120,7 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                 "Foods you create appear here and in search. To save a recipe, add at least two ingredients to your plate and tap Save as recipe."
             }
         }
-        ul { class: "results",
+        ul { class: "results library-items",
             for food in foods {
                 {
                     let summary = {
@@ -136,7 +137,6 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                             _ => rsx! {},
                         }
                     };
-                    let id = food.id.clone();
                     let open = food.clone();
                     let change = food.clone();
                     rsx! {
@@ -166,11 +166,67 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                             button {
                                 class: "icon-btn small",
                                 aria_label: "Delete {food.name}",
-                                onclick: move |_| state.delete_custom_food(&id),
-                                Icon { name: "close" }
+                                aria_haspopup: "dialog",
+                                onclick: move |_| deleting.set(Some(food.clone())),
+                                Icon { name: "trash" }
                             }
                         }
                     }
+                }
+            }
+        }
+        if let Some(food) = deleting() {
+            ConfirmDelete {
+                food,
+                on_close: move |_| {
+                    // Close before unmounting so the browser can restore focus.
+                    document::eval("document.querySelector('dialog.library-delete')?.close()");
+                    deleting.set(None);
+                }
+            }
+        }
+    }
+}
+
+/// Keep the filtered list mounted underneath the native modal. Cancelling
+/// should return to the same food without losing the search or scroll.
+#[component]
+fn ConfirmDelete(food: Food, on_close: EventHandler<()>) -> Element {
+    let state = use_context::<AppState>();
+    let kind = if food.source == FoodSource::Recipe {
+        "recipe"
+    } else {
+        "food"
+    };
+    let favorite = state.is_favorite(&food.id);
+    use_back_handler(move |_| on_close.call(()));
+    rsx! {
+        dialog {
+            class: "library-delete",
+            aria_labelledby: "library-delete-title",
+            aria_describedby: "library-delete-info",
+            onmounted: move |_| {
+                document::eval("document.querySelector('dialog.library-delete')?.showModal()");
+            },
+            oncancel: move |_| on_close.call(()),
+            h2 { id: "library-delete-title", "Delete “{food.name}”?" }
+            p { class: "muted", id: "library-delete-info",
+                if favorite {
+                    "This removes the {kind} from Library and Favorites. "
+                } else {
+                    "This removes the {kind} from Library. "
+                }
+                "Your diary entries will stay."
+            }
+            div { class: "button-row",
+                button { onclick: move |_| on_close.call(()), "Cancel" }
+                button {
+                    class: "delete-confirm",
+                    onclick: move |_| {
+                        state.delete_custom_food(&food.id);
+                        on_close.call(());
+                    },
+                    "Delete {kind}"
                 }
             }
         }
