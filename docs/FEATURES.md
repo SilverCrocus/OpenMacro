@@ -1,6 +1,6 @@
 # Using OpenMacro
 
-This guide covers [0.12.1](releases/0.12.1.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
+This guide covers [0.12.2](releases/0.12.2.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
 
 ## Getting started
 
@@ -75,6 +75,16 @@ With an empty plate, **Log** records the displayed portion directly. Tap the foo
 | **Eat out** | Browse Australian chain menus, check published nutrition and adjust supported items. Find places from the dashboard too. |
 | **Quick Add** | Enter energy in kcal or kJ and optional protein, fat, carbs and alcohol in grams. Check the energy implied by the macros. |
 | **Library** | Create, find and edit your foods and recipes. |
+
+### Photograph a meal
+
+After setting up AI logging, tap **+ → AI**. Use the whole screen to frame your meal. Tap **Describe** to add details such as the amount of cooking oil, or **Photos** to choose an existing picture.
+
+Tapping the shutter or choosing a picture in the camera sends the photo and any note to your selected service. The preview fills the screen, so the full photo sent for analysis can include more at the edges. The calorie ring appears with the estimate. Review the foods and portions before logging.
+
+<img width="480" alt="The same meal in the previous circular viewfinder and the new full-screen camera" src="screenshots/meal-camera-comparison.png">
+
+Sample meal photo by [Sumit Bhatia on Unsplash](https://unsplash.com/photos/a-bowl-of-rice-chickpeas-and-salad-with-meat-g7WrssBb1Ak).
 
 ### Barcode lookup
 

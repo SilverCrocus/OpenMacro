@@ -1,6 +1,6 @@
 # OpenMacro guides
 
-**[Install or update on Android](../README.md#install)** · [What changed in 0.12.1](releases/0.12.1.md) · [Download from GitHub](https://github.com/SilverCrocus/OpenMacro/releases/latest)
+**[Install or update on Android](../README.md#install)** · [What changed in 0.12.2](releases/0.12.2.md) · [Download from GitHub](https://github.com/SilverCrocus/OpenMacro/releases/latest)
 
 ## Using the app
 
@@ -8,6 +8,7 @@
 | --- | --- |
 | Start a plan, skip setup or restore a diary | [First launch](FEATURES.md#first-launch) |
 | Log a favourite, repeat breakfast or change the serving | [Repeat a meal or portion](FEATURES.md#repeat-a-meal-or-portion) |
+| Take a meal photo or add a description | [Full-screen camera](FEATURES.md#photograph-a-meal) |
 | Scan a product or create a missing food | [Barcode lookup](FEATURES.md#barcode-lookup) |
 | Compare meals from Australian restaurants | [Near me](EAT_OUT_NEAR_ME.md#current-experience) and [the 12-second demo](media/nearby-demo.mp4) |
 | Understand the weekly average or a chart | [Reviewing progress](FEATURES.md#reviewing-progress) and [which days count](ALGORITHMS.md#weekly-review-and-chart-readings) |

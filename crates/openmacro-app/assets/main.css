@@ -1527,14 +1527,9 @@ a.action-chip:active { transform: scale(0.97); }
 .gap-add .icon { width: 15px; height: 15px; }
 .gap-add:active { background: var(--surface); color: var(--text); }
 
-/* The camera: full screen over the logging sheet (see camera.rs). It's dark
-   whatever the theme, so the photo and the ring read. In meal mode the
-   viewfinder is the day's calorie ring. */
-
+/* The camera fills the screen over the logging sheet in either theme. */
 .cam {
-  --glass: rgba(22, 31, 51, .65);
-  /* The ring's size and where its centre sits, the same in every step, so
-     it stays over the food in the photo. */
+  --glass: rgba(10, 15, 24, .62);
   --ring: min(78vw, 44vh, 400px);
   --ring-y: 43%;
   color-scheme: dark;
@@ -1547,12 +1542,19 @@ a.action-chip:active { transform: scale(0.97); }
   animation: fade-in 0.2s ease-out;
 }
 .cam-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.cam-scrim {
+/* Shade the controls at the edges without masking the meal. */
+.cam-meal::after {
+  content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 20%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.85));
+  background: linear-gradient(to bottom, #0006, transparent 16%),
+              linear-gradient(to top, #000c, transparent 35%);
 }
+.cam-meal.asking::after {
+  background: linear-gradient(to top, #090e19fa, #090e19dc 165px, transparent 340px);
+}
+.cam-meal.answered::after { background: rgba(9, 14, 25, .68); }
 .cam .icon { width: 20px; height: 20px; }
 
 .cam-top {
@@ -1621,8 +1623,7 @@ a.action-chip:active { transform: scale(0.97); }
 .cam-when select:focus { outline: none; }
 .cam-when:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 
-/* The viewfinder: the ring (or the barcode frame), with the photo dimmed
-   around it. */
+/* Only the barcode guide and the nutrition result need a centre overlay. */
 .cam-stage {
   position: absolute;
   left: 50%;
@@ -1632,16 +1633,6 @@ a.action-chip:active { transform: scale(0.97); }
   height: var(--ring);
   transform: translate(-50%, -50%);
 }
-.cam-hole {
-  position: absolute;
-  inset: 4%;
-  border-radius: 50%;
-  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.42);
-  pointer-events: none;
-  transition: box-shadow 0.45s var(--ease-out);
-}
-.cam-stage.asking .cam-hole { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.62); }
-.cam-stage.answered .cam-hole { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.72); }
 .cam-ring-veil {
   position: absolute;
   inset: 4%;
@@ -1661,42 +1652,17 @@ a.action-chip:active { transform: scale(0.97); }
   filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.55));
 }
 .cam-ring-svg circle { fill: none; }
-.cam-ring-track { stroke: rgba(255, 255, 255, 0.4); stroke-width: 2.2; }
-.cam-ring-svg.dim .cam-ring-track { stroke: rgba(255, 255, 255, 0.14); }
+.cam-ring-track { stroke: rgba(255, 255, 255, 0.14); stroke-width: 4; }
 .cam-arc {
   stroke: var(--accent);
-  stroke-width: 2.2;
-  stroke-linecap: round;
+  stroke-width: 4;
   animation: cam-arc 0.9s var(--ease-out) both;
   animation-delay: calc(var(--i, 0) * 0.22s + 0.1s);
 }
-.answer .cam-ring-track { stroke: rgba(255, 255, 255, 0.14); stroke-width: 4; }
-.answer .cam-arc { stroke-width: 4; stroke-linecap: butt; }
 .cam-arc.earlier { stroke: rgba(255, 255, 255, 0.4); }
 .cam-arc.protein { stroke: var(--protein); }
 .cam-arc.fat { stroke: var(--fat); }
 .cam-arc.carbs { stroke: var(--carbs); }
-.cam-left {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  transform: translate(-50%, -50%);
-  height: 30px;
-  padding: 0 12px;
-  gap: 4px;
-  background: rgba(10, 11, 14, 0.8);
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.82);
-}
-.cam-left .num { color: var(--accent); font-weight: 700; }
-.cam-left.over .num { color: var(--danger); }
-
-/* While the AI looks, a light runs round the ring. */
-.cam-comet { animation: cam-spin 1.5s linear infinite; filter: drop-shadow(0 0 3px rgba(66, 223, 168, 0.9)); }
-.cam-comet circle { stroke: var(--accent); stroke-width: 2.4; }
-.cam-comet-head { stroke: #acffdd !important; stroke-dasharray: 10 300; stroke-dashoffset: -40; stroke-linecap: round; }
-.cam-comet-tail { stroke-dasharray: 24 300; stroke-dashoffset: -16; opacity: 0.55; }
-.cam-comet-tail.far { stroke-dasharray: 16 300; stroke-dashoffset: 0; opacity: 0.2; }
 
 /* The answer: the meal's energy in the middle, its biggest foods around. */
 .cam-centre {
@@ -1853,7 +1819,8 @@ a.action-chip:active { transform: scale(0.97); }
   padding: 0;
   border: 4px solid #fff;
   border-radius: 50%;
-  background: transparent;
+  background: rgba(0, 0, 0, .32);
+  box-shadow: 0 2px 12px #0003;
 }
 .cam-shutter::after {
   content: "";
@@ -2042,7 +2009,6 @@ a.action-chip:active { transform: scale(0.97); }
   100% { opacity: 0; transform: rotate(var(--angle)) translateY(calc(-1 * var(--distance))) rotate(var(--spin)) scale(1); }
 }
 @keyframes cam-arc { from { stroke-dasharray: 0 300; } }
-@keyframes cam-spin { to { transform: rotate(360deg); } }
 @keyframes cam-chip-in { from { opacity: 0; transform: scale(0.6); } }
 @keyframes cam-laser { from { transform: translateY(-28px); } to { transform: translateY(28px); } }
 @keyframes cam-step-on { to { background: var(--accent-soft); color: #b6ffe3; } }
