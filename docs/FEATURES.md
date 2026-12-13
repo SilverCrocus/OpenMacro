@@ -1,6 +1,6 @@
 # Using OpenMacro
 
-This guide covers [0.12.2](releases/0.12.2.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
+This guide covers [0.13.0](releases/0.13.0.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
 
 ## Getting started
 
@@ -138,10 +138,11 @@ Type a name in **Search** or **Library**. Tap the keyboard’s search key to see
 
 Choose **Quick Add** for a one-off entry or **Create food** to keep it in Library. Both start with the name you searched for. Tap **Search** to return to the results. If you save a food with a different name, Search shows the new name.
 
-Quick Add keeps your inputs while you switch tabs in the logger. **Clear form** starts over and leaves the plate alone. With food already on the plate, **Log all** includes the values you just entered in the preview and in the diary. **Undo** removes that whole log together.
+Quick Add keeps your inputs while you switch tabs. If you start an entry and then find another food, tap **Add** to put it on the plate. **Review Quick Add** takes you back to the unfinished entry. **Clear form** starts over and leaves the plate alone. **Log all** includes the Quick Add entry and the plate in the preview and the diary. **Undo** removes that whole log together.
 
 <p>
   <img width="225" alt="Search offers Quick Add or Create food for pear crumble" src="screenshots/search-miss.png">
+  <img width="225" alt="Review Quick Add after adding a banana from Search" src="screenshots/quick-review.png">
   <img width="225" alt="Log all includes the banana on the plate and the pear crumble in Quick Add" src="screenshots/search-plate.png">
 </p>
 
@@ -150,6 +151,8 @@ Quick Add keeps your inputs while you switch tabs in the logger. **Clear form** 
 After setting up AI logging, tap **+ → AI**. Use the whole screen to frame your meal. Tap **Describe** to add details such as the amount of cooking oil, or **Photos** to choose an existing picture.
 
 Tapping the shutter or choosing a picture in the camera sends the photo and any note to your selected service. The preview fills the screen, so the full photo sent for analysis can include more at the edges. The calorie ring appears with the estimate. Review the foods and portions before logging.
+
+Choose **Retake** to replace the last photo’s estimate. The existing foods stay on the plate until the new estimate succeeds. Use **Add another food** to include both photos. If a request fails, **Try again** resends the same details, including any correction.
 
 <img width="480" alt="The same meal in the previous circular viewfinder and the new full-screen camera" src="screenshots/meal-camera-comparison.png">
 
@@ -213,10 +216,11 @@ Undo also returns moved foods to their original day and hour or removes newly lo
 ### Custom foods and recipes
 
 - In **Library**, create a food with a name, optional brand and barcode. Enter the label values per serving, 100 g or 100 ml. Use Australian or US formats, kJ or kcal, salt or sodium. Save the food or add it straight to the plate. Copy an existing food to make an editable version.
-- Put at least two ingredients on a plate, choose **Save as recipe**, enter a name and the number of servings and add an optional cooked weight. Log by serving, by recipe or by weight when available. Editing a recipe from Library puts the ingredients back on the plate. **Update recipe** keeps previous log entries intact.
+- Put at least two ingredients on a plate, choose **Save as recipe**, enter a name and the number of servings and add an optional cooked weight. Log by serving, by recipe or by weight when available. When you edit a recipe in Library, the header shows its name and the plate shows the ingredient totals. **Update recipe** leaves your diary unchanged.
 - Tap the bin beside a saved food or recipe to review its name before deleting it. **Cancel** or Android Back keeps the item. Deleting it also removes it from Favorites. Previous diary entries and food already on the plate stay in place.
 
 <p align="center">
+  <img width="225" alt="Editing the ingredients in a banana oat bowl" src="screenshots/recipe-edit.png">
   <img width="225" alt="Confirm deleting a saved oat slice from Library and Favorites while keeping past entries" src="screenshots/library-delete.png">
 </p>
 

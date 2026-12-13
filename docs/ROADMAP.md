@@ -1,6 +1,6 @@
 # OpenMacro roadmap
 
-[0.12.2](releases/0.12.2.md) is the free Android update distributed through GitHub. The [user guide](FEATURES.md) covers the current features. Plans below can change.
+[0.13.0](releases/0.13.0.md) is the free Android update distributed through GitHub. The [user guide](FEATURES.md) covers the current features. Plans below can change.
 
 **Legend:** ✅ done · 🚧 in progress · ⏭ next · 🕓 later
 
@@ -12,9 +12,9 @@
 | ✅ App shell | Open Spoon, Midnight Mint, custom illustrations, the daily dial, weekly grid and weigh-in ruler |
 | ✅ First launch | Skip, restore a backup on mobile or preview a plan before committing to it |
 | ✅ [Weekly review](FEATURES.md#reviewing-progress) | Compare matched weekdays and open daily logs. Explore values and dates on the trend charts. |
-| ✅ Interaction feedback | Undo for common log actions, optional haptics and reduced motion |
-| ✅ Food log | Intake by hour, remaining and over-target amounts, and day status (normal, partial or fasted) |
-| ✅ Logging sheet | Search, food detail with number pad (fractions, unit chips), quick add, plate |
+| ✅ Interaction feedback | [Undo](FEATURES.md#undo-a-change) for logging, edits, deletions, moves and pastes, optional haptics and reduced motion |
+| ✅ Food log | [Calendar](FEATURES.md#choose-a-day), intake by hour, remaining and over-target amounts, day status and refresh at midnight |
+| ✅ Logging sheet | Search, portion keypad, [Quick Add and Create food from search](FEATURES.md#when-search-finds-no-matches), and a date picker for the plate |
 | ✅ On-device storage | SQLite: food log, weigh-ins, day status, profile, goal, program |
 | ✅ Food database | Search USDA, AFCD (Australia) and Open Food Facts by region. Coverage depends on the [packaged catalogue](FOOD_DATA.md). |
 | ✅ Android updates | Signed release APKs for arm64 and x86_64. The workflow checks both catalogues, architecture, release flags, updater and signing certificate. |
@@ -37,14 +37,14 @@
 | ✅ Maintain and goal history | Lose, Maintain or Gain. Maintaining holds steady within ±1.5% of the goal weight and corrects by 0.25%/week outside it. Check-ins record the goal, and the Goal page lists past goals to reuse |
 | ✅ Units and theme | kcal or kJ, kg or lb, 12- or 24-hour clock; dark, light or system theme. Data stays in kcal and kg; only display and input convert |
 | ✅ Manual program | Program style *Coached* or *Manual*. Manual uses calories and macros you enter, every day; check-ins still update expenditure but leave them alone |
-| ✅ Plate improvements | Back keeps the plate (the + button shows how many items wait), discarding asks first, plate items can be re-measured, and any food can be copied to your own foods |
+| ✅ [Plate drafts](FEATURES.md#put-a-plate-aside) | Pause a plate during the current session. Keep the search, date, time and Quick Add fields. Confirm before moving a draft to another hour. |
 | ✅ Macros and goal insights | *Calories and macros*: daily intake against target for calories, protein, fat or carbs, with averages and days on target. *Goal progress*: trend weight against the goal with a projection at the goal rate and an estimated date. Both have dashboard tiles |
 | ✅ Copy meals | Copy an hour's food or a whole day to another date, from the food log |
 | ✅ Edit foods and recipes | The Library's edit button reopens a custom food's form, or puts a recipe's ingredients back on the plate to change, then *Update recipe*. Log entries keep the values they were logged with |
 | ✅ Edit log entries | Tap a logged food to change its amount (with its servings and the number pad) or time; quick adds edit their calories and macros |
-| ✅ Android Back | Closes the open detail, form or sheet, then returns to the Dashboard, then leaves the app |
+| ✅ [Navigation](FEATURES.md#navigation) | Close overlays and return to the previous screen and scroll position. Revisit the same week, nutrient or daily reading after checking Log. |
 | ✅ Body measurements | Body fat and 13 circumferences, a chart per measurement, waist-to-height and waist-to-hip ratios |
-| ✅ Water | Dashboard tile with +250/+500 ml and a daily goal |
+| ✅ [Water](FEATURES.md#log-water) | Daily goal, custom amounts, one-tap repeats and a shortcut on any diary day |
 | ✅ AI logging | [Choose a provider](../README.md#ai-logging), approve the destination and review estimated portions from a description or photo. Correct items or request another estimate from the same service. Keys stay out of backups. |
 | ✅ Health Connect | More > Health Connect. Reads weight and body fat other apps saved (a smart scale's, say) as weigh-ins and measurements; writes the food log (calories and nutrients), water, weigh-ins and body fat. Syncs the last 30 days when the app opens, comes back on screen or its data changes, rewriting only days that changed |
 

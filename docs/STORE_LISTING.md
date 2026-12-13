@@ -1,6 +1,6 @@
 # OpenMacro store listing
 
-**Unpublished draft for English (Australia).** The [GitHub update](releases/0.12.2.md) is independent of store submission. The owner should approve the wording, publisher identity, data rights and disclosures against the final signed build. The suggested name still needs a store availability check.
+**Unpublished draft for English (Australia).** The [GitHub update](releases/0.13.0.md) is independent of store submission. The owner should approve the wording, publisher identity, data rights and disclosures against the final signed build. The suggested name still needs a store availability check.
 
 ## Listing fields
 
