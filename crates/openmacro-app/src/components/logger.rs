@@ -95,14 +95,17 @@ pub fn Logger() -> Element {
     let count = plate.items.len();
     // Set while a recipe's ingredients are on the plate for editing.
     let recipe_edit = (state.recipe_edit)();
+    // Both adding a food and changing a staged portion use the same keypad.
+    // Its Save / Add actions take the place of the plate controls.
+    let editing_item = item_edit.read().is_some();
+    let form_open = saving_recipe() || copying_food.read().is_some();
+    let portion_open = !form_open && (editing_item || detail.read().is_some());
+    let browsing = !form_open && !portion_open;
     // The dashboard opens a dedicated nearby browser. The same meals
     // inside the regular logger keep its tabs and plate controls.
-    let nearby_browser = tab() == Tab::EatOut
+    let nearby_browser = browsing
+        && tab() == Tab::EatOut
         && eat_out_chain.read().is_none()
-        && detail.read().is_none()
-        && item_edit.read().is_none()
-        && copying_food.read().is_none()
-        && !saving_recipe()
         && crate::places::NEAR_ME.read().open
         && crate::places::NEAR_ME.read().place.is_none();
     let nearby = nearby_browser && plate.start_tab == Some(Tab::EatOut);
@@ -111,52 +114,46 @@ pub fn Logger() -> Element {
     let browsing_nearby = nearby_browser
         && crate::places::NEAR_ME.read().origin.is_some()
         && !(near_session.changing_area)();
-    let browsing_foods = matches!(tab(), Tab::Search | Tab::Library)
-        && detail.read().is_none()
-        && item_edit.read().is_none()
-        && copying_food.read().is_none()
-        && !saving_recipe();
+    let browsing_foods = browsing && matches!(tab(), Tab::Search | Tab::Library);
     let searching = browsing_foods && tab() == Tab::Search;
     let mut food_offset = use_signal(|| 0.0);
     let mut nearby_offset = use_signal(|| 0.0);
     let mut body = use_signal(|| None::<Rc<MountedData>>);
-    use_effect(use_reactive!(|(browsing_nearby, browsing_foods)| {
-        if let Some(element) = body.peek().clone() {
-            let offset = if browsing_nearby {
-                *nearby_offset.peek()
-            } else if browsing_foods {
-                *food_offset.peek()
-            } else {
-                0.0
-            };
-            spawn(async move {
-                let _ = element
-                    .scroll([0.0, offset].into(), ScrollBehavior::Instant)
-                    .await;
-            });
-        }
-    }));
-    let quick_add_open = tab() == Tab::QuickAdd
-        && !saving_recipe()
-        && detail().is_none()
-        && item_edit().is_none()
-        && copying_food().is_none();
-    let ai_pending = tab() == Tab::Ai
-        && !saving_recipe()
-        && detail().is_none()
-        && item_edit().is_none()
-        && copying_food().is_none()
-        && ai_has_pending();
+    // AI and Scan have no saved list offset, but their editor must also start at the top.
+    use_effect(use_reactive(
+        (&browsing_nearby, &browsing_foods, &portion_open),
+        move |_| {
+            if let Some(element) = body.peek().clone() {
+                let offset = if browsing_nearby {
+                    *nearby_offset.peek()
+                } else if browsing_foods {
+                    *food_offset.peek()
+                } else {
+                    0.0
+                };
+                spawn(async move {
+                    let _ = element
+                        .scroll([0.0, offset].into(), ScrollBehavior::Instant)
+                        .await;
+                });
+            }
+        },
+    ));
+    let quick_add_open = browsing && tab() == Tab::QuickAdd;
+    let ai_pending = browsing && tab() == Tab::Ai && ai_has_pending();
 
     rsx! {
         div { class: "sheet-backdrop",
-            div { class: "sheet food-logger", role: "dialog", aria_label: "Log food",
+            div { class: "sheet food-logger", class: if portion_open { "portion-open" },
+                role: "dialog", aria_label: "Log food",
                 header { class: "sheet-header", class: if nearby { "near-header" },
                     button {
                         class: "icon-btn",
-                        aria_label: "Close and discard plate",
+                        aria_label: if editing_item { "Cancel portion edit" } else { "Close and discard plate" },
                         onclick: move |_| {
-                            if count > 0 && recipe_edit.is_none() {
+                            if editing_item {
+                                item_edit.set(None);
+                            } else if count > 0 && recipe_edit.is_none() {
                                 confirm_discard.set(true);
                             } else {
                                 state.close_plate();
@@ -241,12 +238,13 @@ pub fn Logger() -> Element {
                                     food_id: item.food_id.clone(),
                                     meal: None,
                                 };
+                                confirm_discard.set(false);
                                 item_edit.set(Some((index, found.food, entry)));
                             }
                         },
                     }
                 }
-                if !saving_recipe() && !nearby {
+                if !portion_open && !saving_recipe() && !nearby {
                     nav { class: "sheet-tabs",
                         for value in Tab::ALL {
                             button {
@@ -355,7 +353,7 @@ pub fn Logger() -> Element {
                         }
                     }
                 }
-                if !quick_add_open && (count > 0 || recipe_edit.is_some() || ai_pending) && detail().is_none() && !saving_recipe() {
+                if browsing && !quick_add_open && (count > 0 || recipe_edit.is_some() || ai_pending) {
                     PlateActions { count, editing_recipe: recipe_edit.is_some(), on_recipe: move |_| saving_recipe.set(true), ai_pending,
                         if count > 1 && recipe_edit.is_none() && !ai_pending {
                             button { onclick: move |_| saving_recipe.set(true), "Save as recipe" }
