@@ -65,6 +65,16 @@ Record body fat and 13 circumferences including neck, shoulders, chest, waist, h
 
 **Log** groups entries by hour. Use the week strip to change dates, switch between eaten and remaining amounts, or tap **+** beside an hour to start there. You can mark a day partial or fasted.
 
+### Choose a day
+
+Tap the **Food log** heading or the date that replaces it. A dot marks a day with a diary entry or a day marked partial or fasted. Use the month arrows, tap a date or jump straight to **Yesterday**, **Today** or **Tomorrow**. The keyboard arrows move by one day or one week. Press Enter to choose or Escape to cancel.
+
+In the food logger, tap the date beside the time to change when the whole plate will be logged. You keep the hour, search and portions. The totals update for that day. Nothing goes into the diary until you log it.
+
+<img width="240" alt="Calendar with a dot under each recorded day and shortcuts for yesterday, today and tomorrow" src="screenshots/diary-calendar.png">
+
+### Build a plate
+
 With an empty plate, **Log** records the displayed portion directly. Tap the food name first to change its amount or unit. Use **Add to plate** to build a meal. With a draft or while editing a recipe, **Add** keeps items on the plate. Check the date, hour and total before logging. Back keeps your draft. Discard asks for confirmation.
 
 | Tab | What you can do |

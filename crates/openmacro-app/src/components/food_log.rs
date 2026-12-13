@@ -8,6 +8,7 @@ use openmacro_core::expenditure::DayStatus;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 use openmacro_core::targets::MacroTargets;
 
+use super::calendar::{DateButton, Target};
 use super::copy::{PasteBar, row_name};
 use super::dashboard::{MacroDial, energy, energy_left, macros, remaining_text};
 use super::{Icon, fmt0, food_icon, hour_label, macro_tags};
@@ -61,7 +62,7 @@ pub fn FoodLog() -> Element {
         div { class: "diary",
             div { class: "sticky-head",
                 header { class: "page-header",
-                    h1 { "{title}" }
+                    h1 { DateButton { target: Target::Diary, date: selected, label: title } }
                     div { class: "header-actions",
                         button {
                             class: "icon-btn",
@@ -282,7 +283,7 @@ fn day_title(date: NaiveDate) -> String {
     } else if date == today + Duration::days(1) {
         "Tomorrow".into()
     } else {
-        date.format("%a %-d %b").to_string()
+        super::calendar::short_date(date, today)
     }
 }
 
