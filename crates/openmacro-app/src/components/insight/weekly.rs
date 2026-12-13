@@ -132,14 +132,16 @@ fn week_label(start: NaiveDate) -> String {
 #[component]
 pub(super) fn WeeklyReview() -> Element {
     let mut state = use_context::<AppState>();
-    let nav = navigator();
+    let open = super::super::navigation::use_open_page();
     let snapshot = use_context::<Memo<CoachSnapshot>>();
     let coach = snapshot.read();
     let now = today();
     let this_week = week_start(now);
-    let mut selected = use_signal(|| this_week);
-    let mut metric = use_signal(|| Macro::Calories);
-    let picked = metric();
+    let mut position = use_context::<Signal<super::Positions>>();
+    let (selected, picked) = position
+        .read()
+        .review
+        .unwrap_or((this_week, Macro::Calories));
     let log = state.log.read();
     let weigh_ins = state.weigh_ins.read();
     let statuses = state.day_status.read();
@@ -153,7 +155,7 @@ pub(super) fn WeeklyReview() -> Element {
         .map(week_start)
         .unwrap_or(this_week)
         .min(this_week);
-    let start = selected().clamp(first, this_week);
+    let start = selected.clamp(first, this_week);
     let prior = start - Duration::days(7);
     let elapsed = (now - start).num_days().clamp(0, 7) as usize;
     let mut totals = super::totals_by_date(&log, prior, start + Duration::days(6));
@@ -197,11 +199,11 @@ pub(super) fn WeeklyReview() -> Element {
     rsx! {
         div { class: "review-nav",
             button { class: "icon-btn", disabled: start == first, aria_label: "Previous week",
-                onclick: move |_| selected.set(prior), Icon { name: "left" }
+                onclick: move |_| position.write().review = Some((prior, picked)), Icon { name: "left" }
             }
             strong { aria_live: "polite", {week_label(start)} }
             button { class: "icon-btn", disabled: start == this_week, aria_label: "Next week",
-                onclick: move |_| selected.set(start + Duration::days(7)), Icon { name: "right" }
+                onclick: move |_| position.write().review = Some((start + Duration::days(7), picked)), Icon { name: "right" }
             }
         }
         section { class: "card week-story plot-{tone}",
@@ -243,7 +245,7 @@ pub(super) fn WeeklyReview() -> Element {
                                 aria_label: "Open food log for {when}. {label}. {amount} {unit} of {target:.0} {unit}.",
                                 onclick: move |_| {
                                     state.selected_date.set(date);
-                                    nav.push(Route::FoodLog {});
+                                    open.call(Route::FoodLog {});
                                 },
                                 span { class: "review-rail",
                                     span { class: "review-fill", style: "height: {100.0 * value / scale:.2}%" }
@@ -272,7 +274,7 @@ pub(super) fn WeeklyReview() -> Element {
                     rsx! {
                         button {
                             key: "{name}", class: "review-metric plot-{color}", aria_pressed: "{m == picked}",
-                            onclick: move |_| metric.set(m),
+                            onclick: move |_| position.write().review = Some((start, m)),
                             span { "{name}" }
                             if let Some((average, goal)) = amounts {
                                 strong { {super::number(average,0)} }
@@ -294,7 +296,7 @@ pub(super) fn WeeklyReview() -> Element {
                 "Averages through {end} exclude partial, fasted and unlogged days. Comparisons use weekdays logged in both weeks."
             }
         }
-        Link { class: "week-trend", to: super::route("weight"),
+        super::super::PageLink { class: "week-trend", to: super::route("weight"),
             span {
                 strong { "Weight trend" }
                 small { if weight_days == 1 { "Weighed in on 1 day" } else if weight_days == 0 { "No weigh-ins this week" } else { "Weighed in on {weight_days} days" } }

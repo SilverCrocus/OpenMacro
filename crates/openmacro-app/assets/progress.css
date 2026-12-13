@@ -162,3 +162,24 @@
   .review-rail { height: 76px; }
   .week-story .reading-value { font-size: 33px; }
 }
+
+/* A single date can be inspected in Log, then reviewed again in context. */
+.chart-log, .diary-return {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 630;
+  color: var(--accent);
+}
+.chart-log {
+  margin: 10px 0 0;
+  padding: 8px 14px;
+  background: var(--accent-soft);
+}
+.chart-log .icon, .diary-return .icon { width: 17px; height: 17px; }
+.chart-log .icon-right { width: 14px; height: 14px; }
+.diary-return { margin: -10px 0 6px; text-decoration: none; }
+.graph-card:has(.chart-log) { display: flex; flex-direction: column; }
+.graph-card .chart-log { align-self: flex-start; order: 1; }

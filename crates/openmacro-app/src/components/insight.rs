@@ -118,6 +118,27 @@ impl Metric {
     }
 }
 
+/// Preserve a review or chart while inspecting a day or the weight trend.
+/// Starting a new trip from a main tab always opens the current week.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Positions {
+    review: Option<(NaiveDate, Macro)>,
+    pub day: Option<NaiveDate>,
+}
+
+pub(super) fn use_positions(route: &Route) {
+    let mut positions = use_context_provider(|| Signal::new(Positions::default()));
+    use_effect(use_reactive((route,), move |(route,)| {
+        if !matches!(route, Route::Insight { .. } | Route::FoodLog {}) {
+            positions.set(Positions::default());
+        }
+    }));
+}
+
+pub(super) fn title(slug: &str) -> Option<&'static str> {
+    Metric::from_slug(slug).map(|metric| metric.title())
+}
+
 /// The dashboard link for each page.
 pub fn route(slug: &str) -> Route {
     Route::Insight {
@@ -138,9 +159,7 @@ pub fn Insight(metric: String) -> Element {
     rsx! {
         div { class: "insights",
             header { class: "page-header insight-header",
-                Link { to: Route::Dashboard {}, class: "icon-btn", aria_label: "Back to dashboard",
-                    Icon { name: "left" }
-                }
+                super::BackLink {}
                 h1 { "{metric.title()}" }
                 if has_chart {
                     label { class: "bucket-menu",

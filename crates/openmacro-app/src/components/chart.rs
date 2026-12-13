@@ -206,8 +206,17 @@ impl ChartData {
 
 #[component]
 pub fn Chart(data: ChartData, class: &'static str, unit: &'static str) -> Element {
-    // A different window, unit or grouping starts at the latest observation.
-    let mut selected = use_signal(|| None::<(NaiveDate, NaiveDate, Grouping, NaiveDate)>);
+    let mut state = use_context::<crate::state::AppState>();
+    let mut position = use_context::<Signal<super::insight::Positions>>();
+    let open = super::navigation::use_open_page();
+    // A daily chart can open a diary date. A weekly or monthly average
+    // would be misleading as a link to just one day.
+    let daily = matches!(class, "macros" | "balance") && data.grouping == Grouping::Day;
+    let mut selected = use_signal(|| {
+        let day = position.peek().day?;
+        let (first, end) = (data.start?, data.end?);
+        (daily && (first..=end).contains(&day)).then_some((first, end, data.grouping, day))
+    });
     let (Some(first), Some(end)) = (data.start, data.end) else {
         return rsx! { div { class: "chart-empty muted", "Not enough data yet." } };
     };
@@ -492,6 +501,18 @@ pub fn Chart(data: ChartData, class: &'static str, unit: &'static str) -> Elemen
                     min: "0", max: "{last_bucket}", step: "1", value: "{index}",
                     oninput: move |e| if let Ok(n) = e.value().parse() { slide(n); },
                 }
+            }
+        }
+        if daily {
+            button { class: "chart-log",
+                onclick: move |_| {
+                    position.write().day = Some(when);
+                    state.selected_date.set(when);
+                    open.call(crate::Route::FoodLog {});
+                },
+                super::Icon { name: "log" }
+                "Open food log for " {when.format("%-d %b").to_string()}
+                super::Icon { name: "right" }
             }
         }
     }
