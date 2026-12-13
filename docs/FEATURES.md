@@ -41,6 +41,8 @@ Version 0.12.0 opts out of Android cloud backup. Keep your own JSON copy before 
 
 The **+** button opens a new plate for the day shown in Log or for today on other tabs. Returning to a plate with food on it keeps its date and hour.
 
+Use the back arrow or Android Back to return to the screen and scroll position you came from. For example, opening Weight trend from Plan takes you back to Plan. Tap the current tab again to jump to the top of a long list.
+
 ## Dashboard
 
 The Midnight Mint dashboard shows today's energy left or over, eaten and targeted. The pink, yellow and blue arcs show protein, fat and carbs. The numbers below the dial give exact amounts. Open **Near me** to find a meal or tap a day in the weekly grid to open its log.
@@ -52,6 +54,13 @@ Scroll down for weigh-in, habits, water, nutrient and body measurements, energy 
 Tap **This week** on Dashboard to compare energy, protein, fat or carbs with the previous week. The chart shows intake against each day's target. A striped bar indicates an incomplete day. The four buttons below switch the chart and show daily averages. Tap a day in the dashboard grid or a bar in the review to open that date in Log.
 
 In Weight trend, Expenditure, Energy balance, Calories and macros and Goal progress, choose a date range and a grouping. Tap or drag across the plot, press an arrow or use the keyboard slider to read the value on a specific date. A separate figure shows scale weight, the likely range, a target or a projection where relevant. A weekly or monthly reading is the average of the data in that part of the selected range. The summary below always covers the whole range.
+
+In **Calories and macros** or **Energy balance**, select **Daily**, choose a date and tap **Open food log**. Make a correction and use the link above the date to check the same point on the updated chart. A trip from the weekly review also keeps your week and nutrient selected.
+
+<p>
+  <img width="225" alt="Open the food log for 11 December from a daily protein reading" src="screenshots/chart-day.png">
+  <img width="225" alt="The matching Friday in Log with a link back to Calories and macros" src="screenshots/chart-return.png">
+</p>
 
 The weekly averages use past days with a normal status and positive energy logged. Today, partial days, fasts and missing days stay out of those averages. A change from last week uses only weekdays completed in both weeks. [How the weekly figures are calculated](ALGORITHMS.md#weekly-review-and-chart-readings).
 

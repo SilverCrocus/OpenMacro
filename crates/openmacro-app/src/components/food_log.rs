@@ -20,6 +20,7 @@ use crate::state::{
 #[component]
 pub fn FoodLog() -> Element {
     let mut state = use_context::<AppState>();
+    let parent = super::navigation::use_parent();
     let coach = use_context::<Memo<CoachSnapshot>>();
     let coach = coach.read();
     let selected = (state.selected_date)();
@@ -61,6 +62,11 @@ pub fn FoodLog() -> Element {
     rsx! {
         div { class: "diary",
             div { class: "sticky-head",
+                if let Some(crate::Route::Insight { metric }) = parent {
+                    if let Some(label) = super::insight::title(&metric) {
+                        super::BackLink { caption: label.to_string() }
+                    }
+                }
                 header { class: "page-header",
                     h1 { DateButton { target: Target::Diary, date: selected, label: title } }
                     div { class: "header-actions",

@@ -62,7 +62,7 @@ pub(super) fn WeighInCard(on_next: Option<EventHandler<()>>) -> Element {
                     if on_next.is_some() { "Today’s weight" } else { "Weigh in" }
                 }
                 if on_next.is_none() && last.is_some() {
-                    Link { class: "weigh-history", to: super::insight::route("weight"),
+                    super::PageLink { class: "weigh-history", to: super::insight::route("weight"),
                         "History" Icon { name: "right" }
                     }
                 } else {

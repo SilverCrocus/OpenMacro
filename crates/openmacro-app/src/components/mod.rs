@@ -19,6 +19,7 @@ mod library;
 mod logger;
 mod menu_snap;
 mod more;
+mod navigation;
 mod near_map;
 mod plan;
 mod recipe;
@@ -47,10 +48,10 @@ use dioxus::prelude::*;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 
 use crate::Route;
-use crate::back::use_back_handler;
 use crate::state::{AppState, current_hour};
 use checkin::CheckInSheet;
 use logger::Logger;
+use navigation::{BackLink, PageLink};
 
 #[component]
 pub fn Shell() -> Element {
@@ -82,10 +83,8 @@ pub fn Shell() -> Element {
         && !check_in_open;
     // WebKit can move the underlying page when a keyboard opens inside a
     // fixed sheet. Remember the caller's position until the last sheet closes.
-    // Navigation (including to settings from the logger) starts a new page.
-    use_effect(use_reactive((&route, &setup), |_| {
-        document::eval("delete document.documentElement.dataset.returnTop; window.scrollTo(0, 0)");
-    }));
+    navigation::use_navigation(&route, setup);
+    insight::use_positions(&route);
     use_effect(use_reactive((&covered,), |(open,)| {
         if open {
             document::eval("document.documentElement.dataset.returnTop = window.scrollY");
@@ -98,8 +97,6 @@ pub fn Shell() -> Element {
             );
         }
     }));
-    #[cfg(target_os = "android")]
-    crate::back::use_system_back(route != Route::Dashboard {});
 
     rsx! {
         div { class: "app", class: if setup { "first-run" },
@@ -143,17 +140,24 @@ fn NavBar(inert: bool) -> Element {
     // A tab stays marked on the pages it leads to, such as Plan's goal page.
     let route = use_route::<Route>();
     let tab = move |on: bool| if on { "tab active" } else { "tab" };
-    let on_dashboard = matches!(route, Route::Dashboard {} | Route::Insight { .. });
+    let parent = navigation::use_parent();
+    let from_plan =
+        matches!(route, Route::Insight { .. }) && matches!(parent, Some(Route::Plan {}));
+    let on_dashboard = !from_plan && matches!(route, Route::Dashboard {} | Route::Insight { .. });
     let on_log = matches!(route, Route::FoodLog {});
-    let on_plan = matches!(route, Route::Plan {} | Route::PlanSection { .. });
+    let on_plan = from_plan || matches!(route, Route::Plan {} | Route::PlanSection { .. });
     let on_more = matches!(route, Route::More {} | Route::MoreSection { .. });
+    // Re-selecting the visible tab is also a one-tap way out of a long list.
+    let to_top = use_callback(move |_: MouseEvent| {
+        document::eval("window.scrollTo(0, 0)");
+    });
     rsx! {
         nav { class: "tabbar", inert: inert.then_some(""),
-            Link { to: Route::Dashboard {}, class: tab(on_dashboard),
+            Link { to: Route::Dashboard {}, onclick: if matches!(route, Route::Dashboard {}) { to_top }, class: tab(on_dashboard),
                 Icon { name: "dashboard" }
                 span { "Dashboard" }
             }
-            Link { to: Route::FoodLog {}, class: tab(on_log),
+            Link { to: Route::FoodLog {}, onclick: if matches!(route, Route::FoodLog {}) { to_top }, class: tab(on_log),
                 Icon { name: "log" }
                 span { "Log" }
             }
@@ -179,11 +183,11 @@ fn NavBar(inert: bool) -> Element {
                     span { key: "{count}", class: "tab-add-badge", "{count}" }
                 }
             }
-            Link { to: Route::Plan {}, class: tab(on_plan),
+            Link { to: Route::Plan {}, onclick: if matches!(route, Route::Plan {}) { to_top }, class: tab(on_plan),
                 Icon { name: "plan" }
                 span { "Plan" }
             }
-            Link { to: Route::More {}, class: tab(on_more),
+            Link { to: Route::More {}, onclick: if matches!(route, Route::More {}) { to_top }, class: tab(on_more),
                 Icon { name: "more" }
                 span { "More" }
             }
@@ -194,17 +198,10 @@ fn NavBar(inert: bool) -> Element {
 /// The title of a page that opens from another, with a way back to it. The
 /// system Back button returns there too.
 #[component]
-pub fn SubPageHeader(title: String, back: Route) -> Element {
-    let nav = navigator();
-    let parent = back.clone();
-    use_back_handler(move |_| {
-        nav.push(parent.clone());
-    });
+pub fn SubPageHeader(title: String) -> Element {
     rsx! {
         header { class: "page-header insight-header",
-            Link { to: back, class: "icon-btn", aria_label: "Back",
-                Icon { name: "left" }
-            }
+            BackLink {}
             h1 { "{title}" }
         }
     }
@@ -221,7 +218,7 @@ pub fn ListRow(
     #[props(default)] value: String,
 ) -> Element {
     rsx! {
-        Link { to, class: "list-row tone-{tone}",
+        PageLink { to, class: "list-row tone-{tone}",
             span { class: "tile-icon", Icon { name: icon } }
             span { class: "list-label", "{label}" }
             span { class: "list-value", "{value}" }
