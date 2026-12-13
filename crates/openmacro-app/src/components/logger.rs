@@ -316,6 +316,7 @@ pub fn Logger() -> Element {
                 }
                 div { class: if quick_add_open { "quick-add-panel" } else { "sheet-body" },
                     class: if searching { "food-search" },
+                    class: if portion_open { "with-keypad" },
                     onmounted: move |event| body.set(Some(event.data())),
                     onscroll: move |event| {
                         if browsing_nearby { nearby_offset.set(event.scroll_top()); }
@@ -1068,7 +1069,7 @@ pub(super) fn FoodDetail(
         ),
     ];
     let impact = [
-        ("Calories", kcal / target.kcal.max(1.0)),
+        ("Energy", kcal / target.kcal.max(1.0)),
         (
             "Protein",
             per.get_or_zero(Nutrient::Protein) / target.protein_g.max(1.0),
@@ -1215,13 +1216,15 @@ pub(super) fn FoodDetail(
                 }
             }
         }
-        h3 { class: "section-title", "Impact on today's targets" }
-        div { class: "impact",
-            for (label , fraction) in impact {
-                div { key: "{label}", class: "impact-item",
-                    super::Ring { fraction, size: 48, tone: impact_tone(label) }
-                    span { class: "impact-pct", "{fraction * 100.0:.0}%" }
-                    span { class: "muted", "{label}" }
+        if state.recipe_edit.read().is_none() {
+            h3 { class: "section-title", "Share of daily targets" }
+            div { class: "impact",
+                for (label , fraction) in impact {
+                    div { key: "{label}", class: "impact-item",
+                        super::Ring { fraction, size: 48, tone: impact_tone(label) }
+                        span { class: "impact-pct", "{fraction * 100.0:.0}%" }
+                        span { class: "muted", "{label}" }
+                    }
                 }
             }
         }

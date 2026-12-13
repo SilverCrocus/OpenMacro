@@ -43,6 +43,8 @@ The **+** button opens a new plate for the day shown in Log or for today on othe
 
 Use the back arrow or Android Back to return to the screen and scroll position you came from. For example, opening Weight trend from Plan takes you back to Plan. Tap the current tab again to jump to the top of a long list.
 
+On Android and in the web preview, use **Tab** and **Shift + Tab** on a keyboard to move through the open sheet. **Escape** goes back one step. Closing a meal review returns you to the meal you selected. Closing the logger returns you to the button you used to open it.
+
 ## Dashboard
 
 The Midnight Mint dashboard shows today's energy left or over, eaten and targeted. The pink, yellow and blue arcs show protein, fat and carbs. The numbers below the dial give exact amounts. Open **Near me** to find a meal or tap a day in the weekly grid to open its log.
@@ -130,8 +132,11 @@ If you tap a different hour in Log, choose **Keep original time** or **Move to**
 
 Type a name in **Search** or **Library**. Tap the keyboard’s search key to see more results, or the **×** in the search box to start a new search with the keyboard open.
 
+Tap a result to choose the amount and unit. **Share of daily targets** shows how much of the selected day’s energy, protein, fat and carbohydrate targets that portion would supply. You can enter fractions on the keypad, such as **1 / 2** for half a banana.
+
 <p align="center">
   <img width="225" alt="Searching for chocolate chip cookies with the Android keyboard open" src="screenshots/typing.png">
+  <img width="225" alt="An iPhone showing a banana portion and the selected day’s targets above the keypad" src="screenshots/portion-targets.png">
 </p>
 
 ### When search finds no matches

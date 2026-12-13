@@ -27,6 +27,8 @@ pub fn EditEntrySheet(entry: LogEntry) -> Element {
         food_search::resolve_entry(db, &state.custom_foods.read(), &entry).map(|found| found.food)
     };
     let id = entry.id;
+    let water = entry.food_id.as_deref() == Some(WATER_ID);
+    let has_keypad = !water && food.is_some();
     let date_text = entry.date.format("%a %-d %b").to_string();
 
     rsx! {
@@ -56,8 +58,8 @@ pub fn EditEntrySheet(entry: LogEntry) -> Element {
                     }
                     div { class: "sheet-total", "Editing" }
                 }
-                div { class: "sheet-body",
-                    if entry.food_id.as_deref() == Some(WATER_ID) {
+                div { class: "sheet-body", class: if has_keypad { "with-keypad" },
+                    if water {
                         WaterForm { entry: entry.clone(), on_save: move |item| state.update_entry(id, hour(), item) }
                     } else if let Some(food) = food {
                         FoodDetail {

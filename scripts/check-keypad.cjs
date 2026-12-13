@@ -19,6 +19,21 @@ async function checkKeypad() {
     await tap(".sheet-tabs ::-p-aria(Search)");
     await page.type("input[type=search]", "banana");
     await tap(".food-result .result-main");
+    await page.waitForSelector(".keypad .key-add");
+    // An incomplete fraction temporarily has no nutrient rows. Tap where
+    // the 2 was before entering the slash, just as a person would.
+    const two = await page.$eval('.keypad [aria-label="2"]', key => {
+      const r = key.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    });
+    await tap('.keypad [aria-label="1"]');
+    await tap('.keypad [aria-label="Fraction"]');
+    await page.waitForSelector(".keypad .key-add:disabled");
+    assert.equal(await page.evaluate(([x, y]) =>
+      document.elementFromPoint(x, y).getAttribute("aria-label"), two), "2");
+    await page.touchscreen.tap(...two);
+    await page.waitForSelector(".keypad .key-add:enabled");
+    assert.equal(await page.$eval(".qty-text", e => e.textContent), "1/2");
     await tap(".keypad .key-add");
     for (let i = 1; i < 10; i++) await tap(".food-result .serve-action");
     await tap(".sheet-tabs ::-p-aria(AI)");
@@ -30,6 +45,10 @@ async function checkKeypad() {
     // tapping anything, since automation may scroll an obscured key into view.
     for (const [width, height] of [[412, 834], [320, 568]]) {
       await page.setViewport({ width, height, hasTouch: true, isMobile: true });
+      const gap = await page.$eval(".keypad-dock", dock =>
+        dock.parentElement.getBoundingClientRect().bottom - dock.getBoundingClientRect().bottom
+      );
+      assert(Math.abs(gap) < 1, `Unexpected gap under keypad at ${width} × ${height}`);
       const covered = await page.$$eval(".detail-title, .keypad button", (elements) =>
         elements.filter((element) => {
           const r = element.getBoundingClientRect();

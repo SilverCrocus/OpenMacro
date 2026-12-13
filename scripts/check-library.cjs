@@ -105,6 +105,11 @@ async function checkLibrary() {
     assert.equal(await text(".recipe-heading strong"), "Breakfast bowl");
     assert.match(await text(".plate"), /Ingredients/);
     assert.equal(await page.$(".food-logger .sheet-when, .food-logger .sheet-total"), null);
+    await tap(".plate-item .entry-open");
+    await page.waitForSelector(".keypad .key-save");
+    assert.equal(await page.$(".food-logger .impact"), null);
+    await tap(".keypad .key-save");
+    await gone(".keypad");
     assert.equal(await text(".plate-actions .primary"), "Update recipe");
     await tap(".plate-actions .primary");
     await tap(".form-actions .primary");

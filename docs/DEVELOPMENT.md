@@ -51,6 +51,12 @@ done
 
 Run individual checks with `node scripts/check-logging-flow.cjs`, for example. That check follows a daily chart reading through Log, a paused plate, the calendar and Undo. The overnight check changes the clock inside its own browser page. The camera check uses a simulated camera and local requests.
 
+Run `node scripts/check-sheet-focus.cjs` to check Tab, Shift + Tab and Escape with a calendar, a meal review and a paused draft. When testing Android Back, check that closing a nested sheet leaves its parent open.
+
+On Android, open Search with enough recent foods to scroll. Check the search field after opening the logger, scrolling back to the top and returning from **Repeat a meal → View all**. No food row should overlap the field.
+
+In the portion editor, enter **1 / 2** at the original key positions. The number keys should stay still while the amount is incomplete. Check the same sequence when editing an entry. On iPhone, the nutrient list should scroll behind the keypad without showing below it.
+
 The compact layout check enlarges labels to 150% and reduces the viewport height to simulate a keyboard. On Android, also try Quick Add with a staged meal and the system keyboard. Move between the name, energy and macro fields. The focused field should stay visible and the plate should return when the keyboard closes.
 
 <p>

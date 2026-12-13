@@ -1016,10 +1016,16 @@ html:has(.sheet-open) { overflow-y: hidden; overscroll-behavior-y: none; }
 
 /* Number pad */
 
+/* Keep the keys under the same fingertips when an unfinished fraction
+   briefly empties the nutrition table. Only the keypad needs the safe area. */
+.sheet-body.with-keypad { display: flex; flex-direction: column; padding-bottom: 0; }
+.with-keypad > * { flex: none; }
+.with-keypad > .link-btn { align-self: flex-start; }
+.with-keypad > .nutrients { margin-bottom: 16px; }
 .keypad-dock {
   position: sticky;
   bottom: 0;
-  margin: 16px -16px -16px;
+  margin: auto -16px 0;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid var(--hairline);

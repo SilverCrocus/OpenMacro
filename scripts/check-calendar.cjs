@@ -65,6 +65,10 @@ async function checkCalendar() {
       await page.waitForSelector(".search-box input");
       await page.type(".search-box input", "banana");
       await tap(".food-result .result-main");
+      await page.waitForSelector(".impact");
+      const dateLabel = selector => page.$eval(selector, el => el.ariaLabel.split(", ")[1]);
+      assert.equal(await dateLabel(logger), await dateLabel(diary));
+      assert.equal(await text(".food-logger .section-title"), "Share of daily targets");
       await tap(".keypad .key-add");
       await tap(logger);
       await focus(cursor);
