@@ -9,7 +9,6 @@ use openmacro_core::nutrients::Nutrient;
 use serde_json::Value;
 
 use super::Icon;
-use crate::Route;
 use crate::ai::{self, SETTINGS};
 use crate::state::{AppState, PlateItem};
 
@@ -547,8 +546,7 @@ pub fn AiTab() -> Element {
                 button {
                     class: "primary",
                     onclick: move |_| {
-                        state.hide_plate();
-                        navigator().push(Route::MoreSection { section: "ai".into() });
+                        super::logger::set_up_ai();
                     },
                     "Set up AI logging"
                 }

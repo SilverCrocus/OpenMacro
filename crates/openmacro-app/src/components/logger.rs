@@ -1,5 +1,6 @@
 //! The logging sheet: stage foods on a plate, then log them together.
 
+mod draft;
 mod shortcuts;
 
 use crate::portions::{Portion, Portions};
@@ -19,26 +20,30 @@ use crate::food_search::{self, Database, FoundFood};
 use crate::foods::plate_item;
 use crate::keypad::{self, Key};
 use crate::prefs::{self, FoodEntryTab as Tab};
-use crate::state::{AppState, CoachSnapshot, LogEntry, PlateItem, day_totals};
+use crate::state::{AppState, CoachSnapshot, LogEntry, PlateDraft, PlateItem, day_totals};
+
+#[derive(Clone, Copy)]
+struct Pause(Callback);
+
+/// Settings can be opened from the AI tab, meal camera or menu reader.
+pub(super) fn set_up_ai() {
+    consume_context::<Pause>().0.call(());
+    navigator().push(crate::Route::MoreSection {
+        section: "ai".into(),
+    });
+}
 
 #[component]
 pub fn Logger() -> Element {
     let mut state = use_context::<AppState>();
     let coach = use_context::<Memo<CoachSnapshot>>();
-    // Back keeps the plate for later; editing a recipe is simply cancelled.
-    use_back_handler(move |_| {
-        if (state.recipe_edit)().is_some() {
-            state.close_plate();
-        } else {
-            state.hide_plate();
-        }
-    });
     let mut confirm_discard = use_signal(|| false);
     // A plate item being re-measured: its index, food and current amount.
     let mut item_edit = use_signal(|| None::<(usize, Food, LogEntry)>);
     let foods_db = use_context::<Resource<Option<Database>>>();
     // A food being copied into a new custom food.
     let mut copying_food = use_signal(|| None::<Food>);
+    let paused = use_hook(|| state.plate.peek().paused.clone());
     let mut tab = use_signal(|| {
         if state.recipe_edit.peek().is_some() {
             Tab::Search
@@ -47,6 +52,7 @@ pub fn Logger() -> Element {
                 .plate
                 .peek()
                 .start_tab
+                .or_else(|| paused.as_ref().map(|draft| draft.tab))
                 .unwrap_or(prefs::PREFS.peek().default_food_tab)
         }
     });
@@ -54,9 +60,27 @@ pub fn Logger() -> Element {
     let near_session = super::eat_out::use_nearby_session();
     // Set when a scanned barcode isn't found, to prefill a new custom food.
     let mut new_barcode = use_signal(|| None::<String>);
-    let mut query = use_signal(String::new);
+    let mut query = use_signal(|| paused.as_ref().map(|d| d.query.clone()).unwrap_or_default());
     let mut creating_food = use_signal(|| None::<String>);
-    let quick = use_hook(QuickFields::new);
+    let quick = use_hook(|| QuickFields::new(paused.unwrap_or_default().quick));
+    let started = use_memo(move || quick.started());
+    let pause = use_callback(move |_| {
+        let keep =
+            !state.plate.peek().items.is_empty() || quick.started() || super::ai_log::pending();
+        state.hide_plate(keep.then(|| PlateDraft {
+            tab: tab(),
+            query: query(),
+            quick: quick.all().map(|field| field()),
+        }));
+    });
+    use_context_provider(|| Pause(pause));
+    use_back_handler(move |_| {
+        if state.recipe_edit.peek().is_some() {
+            state.close_plate();
+        } else {
+            pause.call(());
+        }
+    });
     let mut from_search = use_signal(|| false);
     let shelf = use_signal(Shelf::default);
     let meal_dialogs = use_signal(shortcuts::MealDialogs::default);
@@ -145,19 +169,21 @@ pub fn Logger() -> Element {
     ));
     let quick_add_open = browsing && tab() == Tab::QuickAdd;
     let ai_pending = browsing && tab() == Tab::Ai && ai_has_pending();
+    let can_pause = recipe_edit.is_none() && (count > 0 || started() || ai_has_pending());
+    let choosing = confirm_discard() || plate.requested.is_some();
 
     rsx! {
         div { class: "sheet-backdrop",
             div { class: "sheet food-logger", class: if portion_open { "portion-open" },
-                role: "dialog", aria_label: "Log food",
+                role: "dialog", aria_label: "Log food", "inert": choosing.then_some(""),
                 header { class: "sheet-header", class: if nearby { "near-header" },
                     button {
                         class: "icon-btn",
-                        aria_label: if editing_item { "Cancel portion edit" } else { "Close and discard plate" },
+                        aria_label: if editing_item { "Cancel portion edit" } else if can_pause { "Close or keep draft" } else { "Close food logger" },
                         onclick: move |_| {
                             if editing_item {
                                 item_edit.set(None);
-                            } else if count > 0 && recipe_edit.is_none() {
+                            } else if can_pause {
                                 confirm_discard.set(true);
                             } else {
                                 state.close_plate();
@@ -197,22 +223,6 @@ pub fn Logger() -> Element {
                                 super::Ring { fraction: day_fraction, size: 22 }
                                 span { "{text}" }
                             }
-                        }
-                    }
-                }
-                if confirm_discard() {
-                    div { class: "discard-confirm", role: "alert",
-                        span {
-                            if count == 1 { "Discard the item on your plate?" } else { "Discard the {count} items on your plate?" }
-                        }
-                        button { onclick: move |_| confirm_discard.set(false), "Keep" }
-                        button {
-                            class: "danger",
-                            onclick: move |_| {
-                                confirm_discard.set(false);
-                                state.close_plate();
-                            },
-                            "Discard"
                         }
                     }
                 }
@@ -347,7 +357,11 @@ pub fn Logger() -> Element {
                                 }
                             },
                             (None, None, Tab::Library) => rsx! {
-                                super::library::LibraryTab { on_select: move |food| detail.set(Some((food, None))), new_barcode }
+                                super::library::LibraryTab {
+                                    on_select: move |food| detail.set(Some((food, None))),
+                                    new_barcode,
+                                    plate_busy: can_pause || recipe_edit.is_some(),
+                                }
                             },
                             (None, None, Tab::EatOut) => rsx! {
                                 super::eat_out::EatOutTab {
@@ -390,6 +404,19 @@ pub fn Logger() -> Element {
                 }
                 if searching {
                     shortcuts::MealOverlays { dialogs: meal_dialogs, shelf }
+                }
+            }
+        }
+        if choosing {
+            draft::DraftChoice {
+                on_keep: move |_| pause.call(()),
+                on_cancel: move |_| {
+                    if state.plate.peek().requested.is_some() {
+                        pause.call(());
+                    } else {
+                        confirm_discard.set(false);
+                        document::eval("requestAnimationFrame(() => document.querySelector('.food-logger .sheet-header button')?.focus({preventScroll:true}))");
+                    }
                 }
             }
         }
@@ -1248,14 +1275,15 @@ struct QuickFields {
 }
 
 impl QuickFields {
-    fn new() -> Self {
+    fn new(inputs: [String; 6]) -> Self {
+        let [name, kcal, protein, fat, carbs, alcohol] = inputs.map(Signal::new);
         Self {
-            name: Signal::new(String::new()),
-            kcal: Signal::new(String::new()),
-            protein: Signal::new(String::new()),
-            fat: Signal::new(String::new()),
-            carbs: Signal::new(String::new()),
-            alcohol: Signal::new(String::new()),
+            name,
+            kcal,
+            protein,
+            fat,
+            carbs,
+            alcohol,
         }
     }
 
