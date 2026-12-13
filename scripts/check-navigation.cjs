@@ -50,6 +50,25 @@ async function checkNavigation() {
       await tap(".setup .demo");
       await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
 
+      for (const selector of [".daily-summary", "button.weekly-column:nth-child(4)"]) {
+        const grid = await visit(selector, "/log");
+        assert.equal(await text(".diary-return"), "Dashboard");
+        await grid(".diary-return");
+      }
+
+      // Keyboard activation has no pointer location, but still carries the
+      // page offset. Return from a shorter diary without losing the grid.
+      const day = await centre("button.weekly-column:last-child");
+      await day.focus();
+      const offset = await top();
+      assert(offset > 0);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(".diary-return");
+      await tap(".diary-return");
+      await page.waitForSelector(".weekly-grid");
+      await ready();
+      assert.equal(await top(), offset, "Return from a keyboard-opened day");
+
       const dashboard = await visit(".review-link", "/insight/week");
       const current = await text(".review-nav strong");
       await tap(".review-nav button:first-child");
@@ -59,8 +78,8 @@ async function checkNavigation() {
       const wed = ".review-weekday:nth-child(3)";
       const date = await page.$eval(wed, el => el.ariaLabel.split(".")[0]);
       const review = await visit(wed, "/log");
-      const day = await page.$eval(".day-pill.selected", el => el.ariaLabel.split(",")[0]);
-      assert(date.endsWith(day));
+      const selectedDay = await page.$eval(".day-pill.selected", el => el.ariaLabel.split(",")[0]);
+      assert(date.endsWith(selectedDay));
       await review(".diary-return");
       assert.equal(await text(".review-nav strong"), week);
       assert.match(await text(".reading-caption"), /Protein/);

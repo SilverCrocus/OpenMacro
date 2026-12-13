@@ -21,7 +21,42 @@ webDemo([[320, 512, "dark"], [360, 640, "light"]], async ({ page, visible, tap, 
     }));
     assert.deepEqual(issues, [], selector);
   };
-  await tap('.tabbar [href="/log"]');
+  // Change text size on a mounted dashboard, without rotating or reloading.
+  const dial = ".daily-summary";
+  const scaleType = (selector, scale) => page.$$eval(selector, (labels, scale) => {
+    for (const label of labels) {
+      label.style.removeProperty("font-size");
+      if (scale !== 1) label.style.fontSize = parseFloat(getComputedStyle(label).fontSize) * scale + "px";
+    }
+  }, scale);
+  await visible(dial);
+  const total = await text(".dial-figure");
+  const days = () => page.$$eval("button.weekly-column", columns =>
+    columns.map(column => [column.querySelector(".weekday").innerText, column.ariaLabel]));
+  const originalDays = await days();
+  const captions = ".dial-date, .dial-context, .dial-context b, .dial-unit";
+  const scale = width === 320 ? 2 : 1.5;
+  await scaleType(captions, scale);
+  await visible(".daily-summary.large-text");
+  const details = ".dial-figure, .weekly-column, .daily-macros :is(span, b, small)";
+  await scaleType(details, scale);
+  assert(await page.$eval(dial, button => {
+    const box = selector => button.querySelector(selector).getBoundingClientRect();
+    const ring = box(".macro-dial");
+    const number = box(".dial-figure");
+    return box(".dial-date").bottom <= ring.top && box(".dial-context").top >= ring.bottom
+      && number.left > ring.left + 0.1 * ring.width && number.right < ring.right - 0.1 * ring.width;
+  }), "Enlarged text must stay clear of the ring");
+  assert.equal(originalDays.length, 7);
+  assert.deepEqual(await days(), originalDays.map(([name, label]) => [name[0], label]));
+  assert(await page.$$eval(".weekly-column, .daily-macros > div", cells =>
+    cells.every(cell => cell.scrollWidth <= cell.clientWidth + 1 &&
+      cell.getBoundingClientRect().right <= innerWidth)), "Weekly labels and macros should fit");
+  await scaleType(captions + ", " + details, 1);
+  await visible(".daily-summary:not(.large-text)");
+  assert.deepEqual(await days(), originalDays);
+  assert.equal(await text(".dial-figure"), total);
+  await tap(dial);
   await visible(".day-status-options button");
   await fits(".day-status-options button", 3);
   await fits(".tabbar .tab span", 4);

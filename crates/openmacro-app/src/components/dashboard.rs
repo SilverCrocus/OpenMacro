@@ -5,7 +5,6 @@ pub(super) use dial::MacroDial;
 
 use chrono::{Duration, NaiveDate};
 use dioxus::prelude::*;
-use dioxus::router::Navigator;
 use openmacro_core::expenditure::{DayStatus, EstimateStatus};
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 use openmacro_core::targets::MacroTargets;
@@ -102,8 +101,17 @@ impl Day {
     }
 }
 
-fn weekly_column(day: Day, today: NaiveDate, mut state: AppState, nav: Navigator) -> Element {
+// Remount the same layout before restoring the dashboard's scroll position.
+static LARGE_TEXT: GlobalSignal<bool> = Signal::global(|| false);
+
+fn weekly_column(
+    day: Day,
+    today: NaiveDate,
+    mut state: AppState,
+    open: Callback<(Route, MouseEvent)>,
+) -> Element {
     let date = day.date;
+    let weekday = date.format("%a").to_string();
     let upcoming = date > today && day.meters.iter().all(|m| m.eaten <= 0.0);
     rsx! {
         button {
@@ -112,11 +120,13 @@ fn weekly_column(day: Day, today: NaiveDate, mut state: AppState, nav: Navigator
             class: if upcoming { "future" },
             aria_current: if date == today { "date" },
             aria_label: day.description(),
-            onclick: move |_| {
+            onclick: move |event| {
                 state.selected_date.set(date);
-                nav.push(Route::FoodLog {});
+                open.call((Route::FoodLog {}, event));
             },
-            span { class: "weekday", {date.format("%a").to_string()} }
+            span { class: "weekday",
+                if LARGE_TEXT() { "{weekday:.1}" } else { "{weekday}" }
+            }
             for meter in day.meters {
                 span {
                     class: "weekly-meter {meter.tone}",
@@ -131,7 +141,7 @@ fn weekly_column(day: Day, today: NaiveDate, mut state: AppState, nav: Navigator
 #[component]
 pub fn Dashboard() -> Element {
     let mut state = use_context::<AppState>();
-    let nav = navigator();
+    let open = super::navigation::use_open_page();
     let coach = use_context::<Memo<CoachSnapshot>>();
     let coach = coach.read();
     let today = today();
@@ -418,16 +428,33 @@ pub fn Dashboard() -> Element {
         }
         button {
             class: "daily-summary",
-            onclick: move |_| {
+            class: if LARGE_TEXT() { "large-text" },
+            onclick: move |event| {
                 state.selected_date.set(today);
-                nav.push(Route::FoodLog {});
+                open.call((Route::FoodLog {}, event));
             },
             MacroDial { totals: today_totals, target: today_targets }
             span { class: "dial-numbers",
                 span { class: "visually-hidden", "Open today's food log. " }
                 span { class: "dial-date", "{date_text}" }
-                span { class: figure_class, "{left_text}" }
-                span { class: "dial-unit", class: if is_over { "over" }, "{energy_unit} {left_word}" }
+                span { class: "dial-reading",
+                    span { class: figure_class, "{left_text}" }
+                    span {
+                        class: "dial-unit", class: if is_over { "over" },
+                        // Android can zoom text without changing CSS viewport units.
+                        // At normal size this line is 16px × 1.4. Its style stays
+                        // the same in both layouts so the switch cannot loop.
+                        onresize: move |event| {
+                            if let Ok(size) = event.get_content_box_size() {
+                                let enlarged = size.height > 26.0;
+                                if *LARGE_TEXT.peek() != enlarged {
+                                    *LARGE_TEXT.write() = enlarged;
+                                }
+                            }
+                        },
+                        "{energy_unit} {left_word}"
+                    }
+                }
                 span { class: "dial-context",
                     span { b { {energy(today_kcal)} } "Eaten" }
                     span { b { {energy(today_target)} } "Target" }
@@ -463,7 +490,7 @@ pub fn Dashboard() -> Element {
                     }
                 }
                 for day in week {
-                    {weekly_column(day, today, state, nav)}
+                    {weekly_column(day, today, state, open)}
                 }
             }
         }

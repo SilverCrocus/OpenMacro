@@ -59,6 +59,10 @@ In the portion editor, enter **1 / 2** at the original key positions. The number
 
 The compact layout check enlarges labels to 150% and reduces the viewport height to simulate a keyboard. On Android, also try Quick Add with a staged meal and the system keyboard. Move between the name, energy and macro fields. The focused field should stay visible and the plate should return when the keyboard closes.
 
+In **More → Display**, choose **System**. Add a portion to the plate, start typing a Quick Add name and switch Android’s dark theme on and off. Change the system font size, bold text and display size. The screen should follow the theme and keep the plate and typed values. Finish logging, then undo and compare the diary. Repeat with a fixed app theme and confirm it stays fixed.
+
+On Dashboard, change the system text size between 100%, 150% and 200%. Check the date, totals, macros and seven day labels. Tap a day and return to Dashboard. `scripts/check-compact.cjs` also checks both layouts on a single mounted page.
+
 <p>
   <img width="225" alt="All three diary statuses and the navigation bar at 150% text size on Android" src="screenshots/compact-log.png">
   <img width="225" alt="Quick Add name field above the Android keyboard with 150% text size" src="screenshots/compact-keyboard.png">
@@ -168,7 +172,7 @@ xcrun simctl launch booted dev.openmacro.app
 This workflow publishes **Android APKs on GitHub**. [Store publishing](RELEASE.md) is separate.
 
 1. Update `crates/openmacro-app/Cargo.toml` and `Cargo.lock`, the README, feature guide and release notes. Run the tests and both GitHub preflights above. Check an upgrade from the last published build with a sample diary and a separate test signing identity.
-2. Check the numeric version with `scripts/version-code.sh`. The formula is major × 10,000 + minor × 100 + patch. Minor and patch must each be under 100. Version 0.13.0 is build 1300. The iPhone script uses the same default. Set `OPENMACRO_BUILD_NUMBER` for subsequent store uploads of the same marketing version.
+2. Check the numeric version with `scripts/version-code.sh`. The formula is major × 10,000 + minor × 100 + patch. Minor and patch must each be under 100. Version 0.13.1 is build 1301. The iPhone script uses the same default. Set `OPENMACRO_BUILD_NUMBER` for subsequent store uploads of the same marketing version.
 3. Merge the reviewed changes. Confirm the tested commit matches the intended release tree and CI is green. Prepare concise notes in a file outside the checkout. The update card shows the first few lines as plain text. The workflow appends installation links and source credits.
 4. From that clean merged checkout, verify the commit, version and notes before pushing the single annotated tag. Pushing it starts public distribution.
 

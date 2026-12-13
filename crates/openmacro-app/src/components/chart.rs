@@ -505,10 +505,10 @@ pub fn Chart(data: ChartData, class: &'static str, unit: &'static str) -> Elemen
         }
         if daily {
             button { class: "chart-log",
-                onclick: move |_| {
+                onclick: move |event| {
                     position.write().day = Some(when);
                     state.selected_date.set(when);
-                    open.call(crate::Route::FoodLog {});
+                    open.call((crate::Route::FoodLog {}, event));
                 },
                 super::Icon { name: "log" }
                 "Open food log for " {when.format("%-d %b").to_string()}

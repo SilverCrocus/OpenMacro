@@ -243,9 +243,9 @@ pub(super) fn WeeklyReview() -> Element {
                                 class: if d.status != Status::Complete { "incomplete" },
                                 aria_current: if date == now { "date" },
                                 aria_label: "Open food log for {when}. {label}. {amount} {unit} of {target:.0} {unit}.",
-                                onclick: move |_| {
+                                onclick: move |event| {
                                     state.selected_date.set(date);
-                                    open.call(Route::FoodLog {});
+                                    open.call((Route::FoodLog {}, event));
                                 },
                                 span { class: "review-rail",
                                     span { class: "review-fill", style: "height: {100.0 * value / scale:.2}%" }

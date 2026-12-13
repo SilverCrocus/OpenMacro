@@ -1370,9 +1370,9 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .plate-buttons { display: flex; gap: 8px; }
 .plate-buttons button { flex: 1; padding: 14px; }
 
-/* A compact phone with the keyboard open may have less than 250px left.
-   Let the actions scroll with Quick Add instead of squeezing out its fields. */
-@media (max-height: 420px) {
+/* A numeric keyboard can leave a short, wide viewport. Let the actions
+   scroll with Quick Add there, and keep them pinned on a tall phone. */
+@media (max-height: 420px), (max-height: 640px) and (min-aspect-ratio: 2/3) {
   .food-logger .quick-add-panel {
     display: block;
     flex: 1;
@@ -1380,6 +1380,8 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
     overscroll-behavior: contain;
   }
   .food-logger .quick-add-panel .sheet-body { overflow: visible; }
+}
+@media (max-height: 420px) {
   .food-logger .sheet-tabs .icon { display: none; }
   .food-logger .sheet-tabs button { min-height: 40px; padding-block: 4px; }
   .food-logger:has(input:focus, textarea:focus) .sheet-total,

@@ -113,10 +113,10 @@ cp data/places.db crates/openmacro-app/assets/places.db
 
 ## Inspect a released catalogue
 
-The signed [Android APK](https://github.com/SilverCrocus/OpenMacro/releases/latest) is a ZIP archive. Each 0.13.0 APK includes the SQLite files used for local search. The filenames contain a build hash. The two architectures for the same release use the same data. Download one APK, [check the signature and file hash](../SECURITY.md#verify-an-android-download), and extract the files into a new directory.
+The signed [Android APK](https://github.com/SilverCrocus/OpenMacro/releases/latest) is a ZIP archive. Each 0.13.1 APK includes the SQLite files used for local search. The filenames contain a build hash. The two architectures for the same release use the same data. Download one APK, [check the signature and file hash](../SECURITY.md#verify-an-android-download), and extract the files into a new directory.
 
 ```bash
-apk=/path/to/openmacro-0.13.0-arm64-v8a.apk
+apk=/path/to/openmacro-0.13.1-arm64-v8a.apk
 out=$(mktemp -d)
 unzip -p "$apk" 'assets/foods-*.db' > "$out/foods.db"
 unzip -p "$apk" 'assets/places-*.db' > "$out/places.db"
