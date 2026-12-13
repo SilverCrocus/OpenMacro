@@ -7,6 +7,7 @@ package dev.dioxus.main
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -49,6 +50,7 @@ import java.time.ZoneOffset
 import java.util.concurrent.CompletableFuture
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -157,6 +159,12 @@ class MainActivity : WryActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         fitSystemBars()
+        // DayNight can start in light mode even when the user picked the
+        // dark app theme. Keep the existing black bar on older targets.
+        if (Build.VERSION.SDK_INT < 35 || applicationInfo.targetSdkVersion < 35) {
+            @Suppress("DEPRECATION")
+            window.statusBarColor = 0xff000000.toInt()
+        }
         // The bundled interpreter uses optional chaining and nullish
         // coalescing. A factory WebView can predate both or be absent.
         val provider = WebView.getCurrentWebViewPackage()
@@ -203,6 +211,22 @@ class MainActivity : WryActivity() {
         // the page's bar itself; main.css hides the ones inside the page.
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // WebView reads the system text size at creation. Apply it to the
+        // current page without reloading or losing partially entered text.
+        val view = webView ?: return
+        view.settings.textZoom = (newConfig.fontScale * 100).roundToInt()
+        // Android scrolls a newly focused input above the keyboard. A
+        // size change can hide the same field without a new focus event.
+        view.evaluateJavascript(
+            """requestAnimationFrame(() => {
+                document.querySelector('input:focus, textarea:focus')
+                    ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            })""", null
+        )
     }
 
     // Invoked by feedback.rs over JNI. Use the foreground view and honour

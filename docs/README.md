@@ -1,6 +1,6 @@
 # OpenMacro guides
 
-**[Install or update on Android](../README.md#install)** · [What changed in 0.13.0](releases/0.13.0.md) · [Download from GitHub](https://github.com/SilverCrocus/OpenMacro/releases/latest)
+**[Install or update on Android](../README.md#install)** · [What changed in 0.13.1](releases/0.13.1.md) · [Download from GitHub](https://github.com/SilverCrocus/OpenMacro/releases/latest)
 
 ## Using the app
 
@@ -10,6 +10,7 @@
 | Log a favourite, repeat breakfast or change the serving | [Repeat a meal or portion](FEATURES.md#repeat-a-meal-or-portion) |
 | Pause a meal, pick a date or undo an edit | [Keep for later](FEATURES.md#put-a-plate-aside), [calendar](FEATURES.md#choose-a-day) and [Undo](FEATURES.md#undo-a-change) |
 | Add a missing food or log a drink | [Search and Quick Add](FEATURES.md#when-search-finds-no-matches) and [water](FEATURES.md#log-water) |
+| Follow my phone’s theme or use larger text | [Display preferences](FEATURES.md#preferences-and-connections) |
 | Take a meal photo or add a description | [Full-screen camera](FEATURES.md#photograph-a-meal) |
 | Scan a product or create a missing food | [Barcode lookup](FEATURES.md#barcode-lookup) |
 | Compare meals from Australian restaurants | [Near me](EAT_OUT_NEAR_ME.md#current-experience) and [the 12-second demo](media/nearby-demo.mp4) |

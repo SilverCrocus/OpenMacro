@@ -50,8 +50,12 @@ pub fn use_system_back(pages: usize, on_page_back: Callback) {
     let mut pushed = use_signal(|| 0usize);
     use_hook(|| {
         spawn(async move {
+            // The router restores the caller's position. These synthetic
+            // entries only count layers. WebView's own scroll restoration
+            // after history.go() can otherwise undo the on-screen Back.
             let mut eval = document::eval(
-                "window.addEventListener('popstate', () => {
+                "history.scrollRestoration = 'manual';
+                 window.addEventListener('popstate', () => {
                      if (window.__openmacroIgnorePop) {
                          window.__openmacroIgnorePop = false;
                          return;

@@ -37,13 +37,17 @@
   <img src="docs/images/hero.png" width="100%" alt="OpenMacro’s daily macro dial and weekly grid, food log and restaurant suggestions">
 </p>
 
-## New in 0.13.0
+## New in 0.13.1
+
+Changing Android’s theme, text size or display size could leave a blank screen. Now you can keep typing in the same meal. Choose **System** in **More → Display** to follow your phone’s theme.
+
+### More in [0.13](docs/releases/0.13.0.md)
 
 Pause a meal with **Keep for later**, check another screen and tap **+** to pick up where you left off. The plate keeps its portions, search, Quick Add fields and time while the app stays open.
 
 Tap the date to move a meal or find an earlier day. Open a day from a progress chart, correct the entry and return to the same reading. If you edit or delete the wrong item, tap **Undo**.
 
-[Release notes](docs/releases/0.13.0.md) · [All features](docs/FEATURES.md) · [How targets work](docs/ALGORITHMS.md) · [Privacy](SECURITY.md)
+[Release notes](docs/releases/0.13.1.md) · [All features](docs/FEATURES.md) · [How targets work](docs/ALGORITHMS.md) · [Privacy](SECURITY.md)
 
 ## Quick start
 
@@ -158,7 +162,7 @@ The final column estimates provider costs at three photos per day using prices f
 
 1. If available, open **More → Backup and export → Save backup** first. Keep the JSON file somewhere private. Android 10 and later save it in **Downloads → OpenMacro**. On Android 8 and 9, version 0.12.0 adds a file picker.
 2. Reopen OpenMacro while online and tap **Update** on the dashboard. You can also choose **More → About → Check for updates** or open the matching APK from GitHub.
-3. Confirm the update in Android. **Keep the current app installed.** Uninstalling or clearing storage can erase the diary. If Android reports a conflicting package, stop and check the [installation notes](docs/releases/0.13.0.md#updating) before doing anything else.
+3. Confirm the update in Android. **Keep the current app installed.** Uninstalling or clearing storage can erase the diary. If Android reports a conflicting package, stop and check the [installation notes](docs/releases/0.13.1.md#updating) before doing anything else.
 4. Check the version under **More → About**. A normal update keeps the existing diary. Only restore a backup if you mean to replace the data on this phone.
 
 ### First install

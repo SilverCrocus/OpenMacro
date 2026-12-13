@@ -1,6 +1,6 @@
 # Using OpenMacro
 
-This guide covers [0.13.0](releases/0.13.0.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
+This guide covers [0.13.1](releases/0.13.1.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
 
 ## Getting started
 
@@ -41,7 +41,7 @@ Version 0.12.0 opts out of Android cloud backup. Keep your own JSON copy before 
 
 The **+** button opens a new plate for the day shown in Log or for today on other tabs. Returning to a plate with food on it keeps its date and hour.
 
-Use the back arrow or Android Back to return to the screen and scroll position you came from. For example, opening Weight trend from Plan takes you back to Plan. Tap the current tab again to jump to the top of a long list.
+Use the back arrow or Android Back to return to the screen and scroll position you came from. For example, opening Weight trend from Plan takes you back to Plan. If you opened Log from the dashboard ring or weekly grid, tap **Dashboard** above the date to return to the same spot. Tap the current tab again to jump to the top of a long list.
 
 On Android and in the web preview, use **Tab** and **Shift + Tab** on a keyboard to move through the open sheet. **Escape** goes back one step. Closing a meal review returns you to the meal you selected. Closing the logger returns you to the button you used to open it.
 
@@ -256,6 +256,8 @@ The nutrient explorer shows daily averages, data coverage and the most important
 ## Preferences and connections
 
 **More → Display** offers kcal or kJ, kg or lb, clock options, light, dark or system appearance, reduced motion and mobile haptics. Set up the logger's starting tab, first and last hour and optional hourly totals. Logged entries outside those hours still appear.
+
+Choose **System** to follow your phone’s theme. Pick **Light** or **Dark** to keep that appearance throughout the day. On Android you can change the theme, text size or display size while entering a meal. With larger text, Dashboard moves the date above the ring and the totals below it. The weekly grid uses day initials. Tap a column to open that day.
 
 **More → Health Connect** on Android can read weight and body fat and write nutrition, water, weight and body fat with permission. Review the permissions and revoke them if needed. OpenMacro has no Apple Health sync.
 

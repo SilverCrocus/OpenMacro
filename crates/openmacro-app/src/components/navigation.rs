@@ -6,16 +6,22 @@ use dioxus::router::Navigator;
 use super::Icon;
 use crate::Route;
 
+struct Step {
+    from: Route,
+    to: Route,
+    scroll_y: f64,
+}
+
 #[derive(Default)]
-struct Trail(Vec<(Route, Route)>);
+struct Trail(Vec<Step>);
 
 impl Trail {
     fn parent(&self, route: &Route) -> Option<&Route> {
         self.0
             .iter()
             .rev()
-            .find(|(_, to)| to == route)
-            .map(|(from, _)| from)
+            .find(|step| &step.to == route)
+            .map(|step| &step.from)
     }
 
     /// The Android WebView needs a history entry for every step back.
@@ -23,8 +29,8 @@ impl Trail {
     /// independently of mount/unmount events for individual headers.
     #[cfg(any(target_os = "android", test))]
     fn depth(&self, route: &Route) -> usize {
-        let (mut depth, mut page) = match self.0.iter().position(|(_, to)| to == route) {
-            Some(index) => (index + 1, self.0[0].0.clone()),
+        let (mut depth, mut page) = match self.0.iter().position(|step| &step.to == route) {
+            Some(index) => (index + 1, self.0[0].from.clone()),
             None => (0, route.clone()),
         };
         while page != (Route::Dashboard {}) {
@@ -36,13 +42,14 @@ impl Trail {
 
     /// Existing parents restore their saved position. A different tab,
     /// fresh setup or a direct URL must never inherit a stale return path.
-    fn arrive(&mut self, route: &Route) -> Option<usize> {
-        if self.0.last().is_some_and(|(_, to)| to == route) {
+    fn arrive(&mut self, route: &Route) -> Option<f64> {
+        if self.0.last().is_some_and(|step| &step.to == route) {
             return None;
         }
-        let level = self.0.iter().rposition(|(from, _)| from == route);
+        let level = self.0.iter().rposition(|step| &step.from == route);
+        let top = level.map(|index| self.0[index].scroll_y);
         self.0.truncate(level.unwrap_or_default());
-        level
+        top
     }
 }
 
@@ -76,10 +83,7 @@ pub(super) fn use_navigation(route: &Route, setup: bool) {
         if setup {
             trail.write().0.clear();
         }
-        let level = trail.write().arrive(&route);
-        let top = level.map_or("0".to_string(), |i| {
-            format!("window.__openmacroTops?.[{i}] ?? 0")
-        });
+        let top = trail.write().arrive(&route).unwrap_or_default();
         document::eval(&format!(
             "delete document.documentElement.dataset.returnTop;
              window.scrollTo(0, {top});"
@@ -87,23 +91,22 @@ pub(super) fn use_navigation(route: &Route, setup: bool) {
     }));
 }
 
-/// Record the caller before the router replaces the page. Reading scrollY
-/// after mounting a shorter destination would lose the original offset.
-pub(super) fn use_open_page() -> Callback<Route> {
+/// WebView can run a scrollY query after a shorter page has already mounted.
+/// The click carries both coordinates from the same instant on the old page.
+pub(super) fn use_open_page() -> Callback<(Route, MouseEvent)> {
     let nav = navigator();
     let from = use_route::<Route>();
     let mut trail = use_context::<Signal<Trail>>();
-    use_callback(move |to: Route| {
+    use_callback(move |(to, event): (Route, MouseEvent)| {
         // A second tap may arrive before the caller unmounts.
-        if trail.peek().0.last().is_some_and(|(_, page)| page != &from) {
+        if trail.peek().0.last().is_some_and(|step| step.to != from) {
             return;
         }
-        let level = trail.peek().0.len();
-        document::eval(&format!(
-            "window.__openmacroTops = window.__openmacroTops || [];
-             window.__openmacroTops[{level}] = window.scrollY;"
-        ));
-        trail.write().0.push((from.clone(), to.clone()));
+        trail.write().0.push(Step {
+            from: from.clone(),
+            to: to.clone(),
+            scroll_y: event.page_coordinates().y - event.client_coordinates().y,
+        });
         nav.push(to);
     })
 }
@@ -119,7 +122,7 @@ pub(super) fn PageLink(
     rsx! {
         Link {
             to: to.clone(), class, aria_label, onclick_only: true,
-            onclick: move |_| open.call(to.clone()),
+            onclick: move |event| open.call((to.clone(), event)),
             {children}
         }
     }
@@ -167,19 +170,23 @@ pub(super) fn BackLink(#[props(default)] caption: Option<String>) -> Element {
 mod tests {
     use super::*;
 
+    fn step(from: Route, to: Route, scroll_y: f64) -> Step {
+        Step { from, to, scroll_y }
+    }
+
     #[test]
     fn linked_pages_return_to_their_actual_parent() {
         let review = super::super::insight::route("week");
         let weight = super::super::insight::route("weight");
         let mut trail = Trail(vec![
-            (Route::Dashboard {}, review.clone()),
-            (review.clone(), weight.clone()),
+            step(Route::Dashboard {}, review.clone(), 680.5),
+            step(review.clone(), weight.clone(), 140.0),
         ]);
         assert_eq!(trail.arrive(&weight), None);
         assert_eq!(trail.parent(&weight), Some(&review));
-        assert_eq!(trail.arrive(&review), Some(1));
+        assert_eq!(trail.arrive(&review), Some(140.0));
         assert_eq!(trail.parent(&review), Some(&Route::Dashboard {}));
-        assert_eq!(trail.arrive(&Route::Dashboard {}), Some(0));
+        assert_eq!(trail.arrive(&Route::Dashboard {}), Some(680.5));
         assert!(trail.0.is_empty());
     }
 
@@ -187,15 +194,15 @@ mod tests {
     fn android_counts_nested_pages_independently_of_their_headers() {
         let review = super::super::insight::route("week");
         let mut trail = Trail(vec![
-            (Route::Dashboard {}, review.clone()),
-            (review.clone(), Route::FoodLog {}),
+            step(Route::Dashboard {}, review.clone(), 350.0),
+            step(review.clone(), Route::FoodLog {}, 120.0),
         ]);
         assert_eq!(trail.depth(&Route::FoodLog {}), 2);
         assert_eq!(trail.depth(&review), 1);
         assert_eq!(trail.depth(&Route::Dashboard {}), 0);
         trail.arrive(&Route::Plan {});
         let weight = super::super::insight::route("weight");
-        trail.0.push((Route::Plan {}, weight.clone()));
+        trail.0.push(step(Route::Plan {}, weight.clone(), 120.0));
         assert_eq!(trail.depth(&weight), 2);
         assert_eq!(trail.depth(&Route::Plan {}), 1);
         assert_eq!(trail.depth(&Route::FoodLog {}), 1);
@@ -203,9 +210,10 @@ mod tests {
 
     #[test]
     fn switching_to_an_unrelated_tab_forgets_the_caller() {
-        let mut trail = Trail(vec![(
+        let mut trail = Trail(vec![step(
             super::super::insight::route("week"),
             Route::FoodLog {},
+            430.0,
         )]);
         assert_eq!(trail.arrive(&Route::More {}), None);
         assert_eq!(trail.parent(&Route::FoodLog {}), None);

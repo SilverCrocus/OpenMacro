@@ -82,6 +82,7 @@
 }
 .daily-summary > * { grid-area: 1 / 1; }
 .dial-numbers { text-align: center; display: grid; justify-items: center; position: relative; }
+.dial-reading { display: grid; justify-items: center; }
 .dial-date { color: var(--muted); font-size: 13px; font-weight: 530; letter-spacing: -.015em; }
 .dial-figure {
   font-size: min(16vw, 63px);
@@ -93,7 +94,7 @@
 }
 .dial-figure.long { font-size: min(13vw, 50px); font-size: 18cqi; }
 .dial-figure.extra-long { font-size: min(10vw, 40px); font-size: 13cqi; }
-.dial-unit { font-size: 16px; font-weight: 560; letter-spacing: -.02em; }
+.dial-unit { font-size: 16px; font-weight: 560; letter-spacing: -.02em; white-space: nowrap; }
 .dial-unit.over, .daily-macros .over { color: var(--danger); }
 .dial-context {
   display: grid;
@@ -235,6 +236,36 @@ button.weekly-column:hover { background: var(--surface); }
   .dial-context b { font-size: 15px; }
   .dial-date, .dial-context { font-size: 12px; }
 }
+
+/* Give enlarged text its own rows instead of laying it over the arcs. */
+.daily-summary.large-text {
+  grid-template: auto auto auto / 100%;
+  aspect-ratio: auto;
+  width: min(100%, 320px);
+  row-gap: 6px;
+}
+.large-text .dial-numbers { display: contents; }
+.large-text .dial-date { grid-area: 1 / 1; }
+.large-text .macro-dial { grid-area: 2 / 1; height: auto; }
+.large-text .dial-reading { grid-area: 2 / 1; position: relative; }
+.large-text .dial-figure { font-size: min(12vw, 46px); font-size: 14cqi; }
+.large-text .dial-figure.long { font-size: min(10vw, 38px); font-size: 11.5cqi; }
+.large-text .dial-figure.extra-long { font-size: min(8vw, 28px); font-size: 8.5cqi; }
+.large-text .dial-context { grid-area: 3 / 1; margin: 0; column-gap: 8px; }
+.large-text + .daily-macros { grid-template-columns: 1fr; row-gap: 4px; }
+.large-text + .daily-macros > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 5px;
+  border: none;
+}
+.large-text + .daily-macros span { margin-right: auto; }
+.large-text ~ .weekly-summary .section-head { flex-wrap: wrap; }
+.large-text ~ .weekly-summary .weekly-grid { grid-template-columns: max-content repeat(7, minmax(0, 1fr)); }
+.large-text ~ .weekly-summary .labels { padding-right: 8px; }
+.large-text ~ .weekly-summary .weekly-column { grid-template-rows: 35px repeat(4, 41px); }
+.large-text ~ .energy-card { grid-template-columns: 100%; row-gap: 4px; }
 
 /* Camera controls stay within the safe area. The meal photo extends
    underneath them, including while the estimate is on its way. */
