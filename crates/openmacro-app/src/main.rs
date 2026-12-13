@@ -102,6 +102,7 @@ fn first_paint() -> dioxus::mobile::Config {
 #[component]
 fn App() -> Element {
     let state = use_context_provider(AppState::load);
+    state::use_day_change(state);
     let coach = use_memo(move || state::CoachSnapshot::compute(&state.data(), today()));
     use_context_provider(|| coach);
 

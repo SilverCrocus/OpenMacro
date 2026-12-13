@@ -49,6 +49,15 @@ The Midnight Mint dashboard shows today's energy left or over, eaten and targete
 
 Scroll down for weigh-in, habits, water, nutrient and body measurements, energy balance and the charts for your plan.
 
+### Leaving the app open overnight
+
+Dashboard refreshes at local midnight and when you return to the app. If Log was showing today, it follows the new day. A day you chose in the past or future stays selected. A meal, drink or diary edit in progress keeps its original date. Tapping a block of empty hours in today's Log uses the current hour when it falls in that block.
+
+<p align="center">
+  <img width="225" alt="Sunday’s dashboard just before midnight" src="screenshots/sunday-night.png">
+  <img width="225" alt="The same diary on Monday with a new week and Monday’s own totals" src="screenshots/monday-morning.png">
+</p>
+
 ### Reviewing progress
 
 Tap **This week** on Dashboard to compare energy, protein, fat or carbs with the previous week. The chart shows intake against each day's target. A striped bar indicates an incomplete day. The four buttons below switch the chart and show daily averages. Tap a day in the dashboard grid or a bar in the review to open that date in Log.
