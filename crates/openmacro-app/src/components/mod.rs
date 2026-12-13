@@ -1,6 +1,7 @@
 //! Screens and shared UI pieces.
 
 pub mod ai_log;
+mod calendar;
 mod camera;
 pub mod celebrate;
 mod chart;
@@ -58,8 +59,14 @@ pub fn Shell() -> Element {
     let check_in_open = (state.check_in_open)();
     let editing = (state.editing)();
     let log_action = (state.log_action)();
+    let picker = use_context_provider(|| Signal::new(None::<calendar::Target>));
+    let calendar = picker();
 
-    let covered = plate_open || check_in_open || editing.is_some() || log_action.is_some();
+    let covered = plate_open
+        || check_in_open
+        || editing.is_some()
+        || log_action.is_some()
+        || calendar.is_some();
     let route = use_route::<Route>();
     // A deep link always wins over first-run setup.
     let deep_link = !matches!(route, Route::Dashboard {});
@@ -101,8 +108,11 @@ pub fn Shell() -> Element {
             if setup {
                 start::Start {}
             } else {
-                main { class: if matches!(route, Route::Dashboard {}) { "content dashboard" } else { "content" }, Outlet::<Route> {} }
-                NavBar {}
+                main { inert: calendar.is_some().then_some(""),
+                    class: if matches!(route, Route::Dashboard {}) { "content dashboard" } else { "content" },
+                    Outlet::<Route> {}
+                }
+                NavBar { inert: calendar.is_some() }
             }
             if plate_open {
                 Logger {}
@@ -116,6 +126,9 @@ pub fn Shell() -> Element {
             if let Some(action) = log_action {
                 copy::LogActionSheet { action }
             }
+            if let Some(target) = calendar {
+                calendar::Calendar { target }
+            }
             toast::ToastView {}
             celebrate::Celebrations {}
             RingDefs {}
@@ -124,7 +137,7 @@ pub fn Shell() -> Element {
 }
 
 #[component]
-fn NavBar() -> Element {
+fn NavBar(inert: bool) -> Element {
     let state = use_context::<AppState>();
     let waiting = state.plate.read().items.len();
     // A tab stays marked on the pages it leads to, such as Plan's goal page.
@@ -135,7 +148,7 @@ fn NavBar() -> Element {
     let on_plan = matches!(route, Route::Plan {} | Route::PlanSection { .. });
     let on_more = matches!(route, Route::More {} | Route::MoreSection { .. });
     rsx! {
-        nav { class: "tabbar",
+        nav { class: "tabbar", inert: inert.then_some(""),
             Link { to: Route::Dashboard {}, class: tab(on_dashboard),
                 Icon { name: "dashboard" }
                 span { "Dashboard" }

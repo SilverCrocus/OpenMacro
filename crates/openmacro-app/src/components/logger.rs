@@ -13,6 +13,7 @@ use openmacro_core::nutrients::{
 };
 use openmacro_core::targets::MacroTargets;
 
+use super::calendar::{DateButton, Target};
 use super::{Icon, fmt0, fmt1, food_icon, hour_label, macro_tags};
 use crate::back::use_back_handler;
 use crate::food_search::{self, Database, FoundFood};
@@ -24,6 +25,7 @@ use crate::state::{AppState, CoachSnapshot, LogEntry, PlateItem, day_totals};
 #[component]
 pub fn Logger() -> Element {
     let mut state = use_context::<AppState>();
+    let picker = use_context::<Signal<Option<Target>>>();
     let coach = use_context::<Memo<CoachSnapshot>>();
     // Back keeps the plate for later; editing a recipe is simply cancelled.
     use_back_handler(move |_| {
@@ -91,7 +93,12 @@ pub fn Logger() -> Element {
         super::dashboard::energy(target_kcal),
         prefs::energy_symbol()
     );
-    let date_text = plate.date.format("%a %-d %b").to_string();
+    let now = crate::state::today();
+    let date_text = if plate.date == now {
+        "Today".to_string()
+    } else {
+        super::calendar::short_date(plate.date, now)
+    };
     let count = plate.items.len();
     // Set while a recipe's ingredients are on the plate for editing.
     let recipe_edit = (state.recipe_edit)();
@@ -143,7 +150,7 @@ pub fn Logger() -> Element {
     let ai_pending = browsing && tab() == Tab::Ai && ai_has_pending();
 
     rsx! {
-        div { class: "sheet-backdrop",
+        div { class: "sheet-backdrop", inert: picker().is_some().then_some(""),
             div { class: "sheet food-logger", class: if portion_open { "portion-open" },
                 role: "dialog", aria_label: "Log food",
                 header { class: "sheet-header", class: if nearby { "near-header" },
@@ -162,10 +169,12 @@ pub fn Logger() -> Element {
                         Icon { name: "close" }
                     }
                     div { class: "sheet-when",
-                        if nearby && plate.date == crate::state::today() {
+                        if nearby && plate.date == now {
                             h1 { "Near me" }
-                        } else {
+                        } else if recipe_edit.is_some() {
                             span { class: "muted", "{date_text}" }
+                        } else {
+                            DateButton { target: Target::Plate, date: plate.date, label: date_text }
                         }
                         select {
                             class: "chip",
@@ -297,7 +306,7 @@ pub fn Logger() -> Element {
                                 FoodDetail {
                                     key: "plate-{index}",
                                     food,
-                                    editing: Some(entry),
+                                    editing: Some(LogEntry { date: plate.date, ..entry }),
                                     on_back: move |_| item_edit.set(None),
                                     on_save: move |item| {
                                         state.replace_plate_item(index, item);
