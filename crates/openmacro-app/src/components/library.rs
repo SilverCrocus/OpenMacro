@@ -22,7 +22,7 @@ pub fn LibraryTab(
     let mut creating = use_signal(|| false);
     let mut editing = use_signal(|| None::<Food>);
     let mut new_barcode = new_barcode;
-    let mut filter = use_signal(String::new);
+    let filter = use_signal(String::new);
     // Every word of the filter must appear in the name or brand.
     let words: Vec<String> = filter()
         .to_lowercase()
@@ -95,16 +95,7 @@ pub fn LibraryTab(
     }
 
     rsx! {
-        div { class: "search-box",
-            Icon { name: "search" }
-            input {
-                r#type: "search",
-                aria_label: "Filter your foods",
-                placeholder: "Filter your foods",
-                value: "{filter}",
-                oninput: move |e| filter.set(e.value()),
-            }
-        }
+        logger::SearchBox { query: filter, label: "Filter your foods" }
         if !favorites.is_empty() {
             logger::ResultSection { title: "Favorites", foods: favorites.into_iter()
                 .map(|food| crate::food_search::FoundFood { food, source: "Favorite" }).collect(), on_select }

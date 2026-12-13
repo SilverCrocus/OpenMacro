@@ -315,11 +315,11 @@ pub(super) fn Start() -> Element {
                             ("height","Height",answer.height.as_str(), if answer.weight_unit == WeightUnit::Pounds {"in"} else {"cm"}),
                             ("weight","Weight",answer.weight.as_str(),weight_unit)
                         ] {
-                            label { class: "setup-row", key: "{id}",
+                            label { class: "setup-row", key: "{id}-{unit}",
                                 span { "{label}" }
                                 span { class: "setup-input",
                                     input { id: "setup-{id}", r#type: "text", inputmode: if id=="age" {"numeric"} else {"decimal"},
-                                        autocomplete: "off", maxlength: "7", value: "{value}", placeholder: "—",
+                                        autocomplete: "off", maxlength: "7", initial_value: "{value}", placeholder: "—",
                                         oninput: move |e| {
                                             let mut draft = draft.write();
                                             match id {
@@ -372,7 +372,7 @@ pub(super) fn Start() -> Element {
                                 span { "Goal weight" }
                                 span { class: "setup-input",
                                     input { id: "setup-target", r#type: "text", inputmode: "decimal", maxlength: "7",
-                                        placeholder: "—", value: "{answer.target}", autocomplete: "off",
+                                        placeholder: "—", initial_value: "{answer.target}", autocomplete: "off",
                                         oninput: move |e| {draft.write().target=e.value(); error.set(None);}
                                     }
                                     small { "{weight_unit}" }

@@ -611,6 +611,51 @@ fn PlateView(items: Vec<PlateItem>, meal: Option<String>, on_edit: EventHandler<
     }
 }
 
+/// Android can deliver another keystroke while Rust is rendering the
+/// previous search. Keep the editable value in the WebView and only
+/// replace the field when an example search is requested explicitly.
+#[component]
+pub(super) fn SearchBox(
+    mut query: Signal<String>,
+    label: &'static str,
+    #[props(default)] example: u32,
+) -> Element {
+    rsx! {
+        div { class: "search-box food-filter",
+            Icon { name: "search" }
+            for version in [example] {
+                input {
+                    key: "{version}",
+                    r#type: "search",
+                    "enterkeyhint": "search",
+                    aria_label: label,
+                    placeholder: label,
+                    initial_value: "{query}",
+                    oninput: move |e| query.set(e.value()),
+                    onkeydown: move |event| {
+                        if event.key() == dioxus::prelude::Key::Enter {
+                            document::eval("document.querySelector('.food-filter input:focus')?.blur()");
+                        }
+                    },
+                }
+            }
+            if !query.read().is_empty() {
+                button {
+                    class: "icon-btn filter-clear",
+                    aria_label: "Clear search",
+                    onmousedown: move |e| e.prevent_default(),
+                    onclick: move |_| {
+                        query.set(String::new());
+                        document::eval("const field = document.querySelector('.food-filter input');
+                            if (field) { field.value = ''; field.focus({ preventScroll: true }); }");
+                    },
+                    Icon { name: "close" }
+                }
+            }
+        }
+    }
+}
+
 #[component]
 fn SearchTab(
     query: Signal<String>,
@@ -623,6 +668,7 @@ fn SearchTab(
 ) -> Element {
     let state = use_context::<AppState>();
     let foods = use_context::<Resource<Option<Database>>>();
+    let mut example = use_signal(|| 0u32);
     let mut query = query;
     let q = query();
     let region = (state.region)();
@@ -658,23 +704,15 @@ fn SearchTab(
     drop(guard);
 
     rsx! {
-        label { class: "search-box",
-            Icon { name: "search" }
-            input {
-                r#type: "search",
-                aria_label: "Search foods",
-                placeholder: "Search foods",
-                value: "{q}",
-                oninput: move |e| query.set(e.value()),
-                onkeydown: move |event| {
-                    if event.key() == dioxus::prelude::Key::Enter {
-                        document::eval("document.querySelector('.food-search input[type=search]')?.blur()");
-                    }
-                },
-            }
-        }
+        SearchBox { query, label: "Search foods", example: example() }
         if q.trim().is_empty() {
-            Shortcuts { recent, hint, shelf, on_select, query, dialogs: meal_dialogs }
+            Shortcuts {
+                recent, hint, shelf, on_select, dialogs: meal_dialogs,
+                on_search: move |term| {
+                    query.set(term);
+                    example += 1;
+                }
+            }
         } else if !favorites.is_empty() {
             ResultSection { key: "Favorites-{q}", title: "Favorites", foods: favorites, on_select }
         } else if results.is_empty() {
@@ -1384,6 +1422,13 @@ fn QuickAdd(
             grams: None,
         }
     });
+    // Remount the form only when clearing or staging an item. Writing a
+    // previous value back on each edit can overwrite faster native input.
+    let mut revision = use_signal(|| 0u32);
+    let clear = use_callback(move |_| {
+        fields.clear();
+        revision += 1;
+    });
     let to_add = draft.clone();
     let add_button = rsx! {
         button {
@@ -1391,7 +1436,7 @@ fn QuickAdd(
             onclick: move |_| {
                 if let Some(item) = to_add.clone() {
                     state.add_to_plate(item);
-                    fields.clear();
+                    clear.call(());
                 }
             },
             "Add to plate"
@@ -1399,52 +1444,54 @@ fn QuickAdd(
     };
 
     rsx! {
-        div { class: "sheet-body quick-form",
-            div { class: "quick-tools",
-                if from_search {
-                    BackToSearch { on_back: on_search }
-                } else {
-                    strong { "Quick Add" }
-                }
-                button { class: "link-btn", disabled: !started, onclick: move |_| fields.clear(), "Clear form" }
-            }
-            label { class: "field",
-                span { "Name " span { class: "muted", "(optional)" } }
-                input {
-                    r#type: "text",
-                    placeholder: "Quick add",
-                    value: "{name}",
-                    oninput: move |e| name.set(e.value()),
-                }
-            }
-            NumberField { label: "Energy", unit: prefs::energy_symbol(), value: kcal }
-            div { class: "field-grid",
-                NumberField { label: "Protein", unit: "g", value: protein }
-                NumberField { label: "Fat", unit: "g", value: fat }
-                NumberField { label: "Carbs", unit: "g", value: carbs }
-                NumberField { label: "Alcohol", unit: "g", value: alcohol }
-            }
-            div { class: "quick-compare", aria_live: "polite",
-                if invalid {
-                    p { class: "error", "Use positive numbers or zero. Leave unknown values blank." }
-                } else {
-                    div { class: "quick-sum", "Energy from macros" b { {prefs::energy_text(macro_kcal)} } }
-                    div { class: "quick-ticks", aria_hidden: "true",
-                        for (tone, amount) in contributions {
-                            i { key: "{tone}", class: "{tone}", flex_grow: "{amount}" }
-                        }
-                    }
-                    if let Some(entered) = manual {
-                        if macro_kcal > 0.0 && prefs::energy(entered) != prefs::energy(macro_kcal) {
-                            p { "Using the entered value of " {prefs::energy_text(entered)} " for this entry." }
-                        }
+        for version in [revision()] {
+            div { key: "{version}", class: "sheet-body quick-form",
+                div { class: "quick-tools",
+                    if from_search {
+                        BackToSearch { on_back: on_search }
                     } else {
-                        p { "Leave energy blank to calculate it from your macros." }
+                        strong { "Quick Add" }
+                    }
+                    button { class: "link-btn", disabled: !started, onclick: move |_| clear.call(()), "Clear form" }
+                }
+                label { class: "field",
+                    span { "Name " span { class: "muted", "(optional)" } }
+                    input {
+                        r#type: "text",
+                        placeholder: "Quick add",
+                        initial_value: "{name}",
+                        oninput: move |e| name.set(e.value()),
                     }
                 }
-            }
-            if count > 1 && !editing_recipe && !started {
-                button { onclick: move |_| on_recipe.call(()), "Save as recipe" }
+                NumberField { label: "Energy", unit: prefs::energy_symbol(), value: kcal }
+                div { class: "field-grid",
+                    NumberField { label: "Protein", unit: "g", value: protein }
+                    NumberField { label: "Fat", unit: "g", value: fat }
+                    NumberField { label: "Carbs", unit: "g", value: carbs }
+                    NumberField { label: "Alcohol", unit: "g", value: alcohol }
+                }
+                div { class: "quick-compare", aria_live: "polite",
+                    if invalid {
+                        p { class: "error", "Use positive numbers or zero. Leave unknown values blank." }
+                    } else {
+                        div { class: "quick-sum", "Energy from macros" b { {prefs::energy_text(macro_kcal)} } }
+                        div { class: "quick-ticks", aria_hidden: "true",
+                            for (tone, amount) in contributions {
+                                i { key: "{tone}", class: "{tone}", flex_grow: "{amount}" }
+                            }
+                        }
+                        if let Some(entered) = manual {
+                            if macro_kcal > 0.0 && prefs::energy(entered) != prefs::energy(macro_kcal) {
+                                p { "Using the entered value of " {prefs::energy_text(entered)} " for this entry." }
+                            }
+                        } else {
+                            p { "Leave energy blank to calculate it from your macros." }
+                        }
+                    }
+                }
+                if count > 1 && !editing_recipe && !started {
+                    button { onclick: move |_| on_recipe.call(()), "Save as recipe" }
+                }
             }
         }
         if count == 0 && !editing_recipe {
@@ -1489,7 +1536,7 @@ pub(super) fn NumberField(
                     r#type: "text",
                     "inputmode": "decimal",
                     aria_label: "{label} ({unit})",
-                    value: "{value}",
+                    initial_value: "{value}",
                     oninput: move |e| value.set(e.value()),
                 }
                 span { class: "unit", "{unit}" }

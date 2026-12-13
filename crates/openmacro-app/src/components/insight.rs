@@ -1327,6 +1327,7 @@ fn MeasurementForm() -> Element {
     let state = use_context::<AppState>();
     let mut kind = use_signal(|| MeasurementKind::Waist);
     let mut text = use_signal(String::new);
+    let mut revision = use_signal(|| 0u32);
     let mut saved = use_signal(|| None::<String>);
     let unit = if kind().is_length() {
         prefs::length_symbol()
@@ -1373,14 +1374,16 @@ fn MeasurementForm() -> Element {
                 }
                 label { class: "field",
                     span { "Today ({unit})" }
-                    input {
-                        r#type: "text",
-                        "inputmode": "decimal",
-                        value: "{text}",
-                        oninput: move |e| {
-                            text.set(e.value());
-                            saved.set(None);
-                        },
+                    for version in [revision()] {
+                        input { key: "{version}",
+                            r#type: "text",
+                            "inputmode": "decimal",
+                            initial_value: "{text}",
+                            oninput: move |e| {
+                                text.set(e.value());
+                                saved.set(None);
+                            },
+                        }
                     }
                 }
             }
@@ -1394,6 +1397,7 @@ fn MeasurementForm() -> Element {
                         crate::feedback::Feedback::Success.play();
                         saved.set(Some(format!("Saved {} {}.", kind().label().to_lowercase(), measure_text(m.kind, v))));
                         text.set(String::new());
+                        revision += 1;
                     }
                 },
                 "Save"
