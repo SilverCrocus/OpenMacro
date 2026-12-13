@@ -50,6 +50,13 @@ async function checkLibrary() {
     await page.waitForSelector(filter);
     await page.type(filter, "oat");
     for (const action of ["escape", "cancel", "confirm"]) {
+      if (action === "cancel") {
+        // Also exercise the fallback used on older WebKit builds.
+        await page.evaluate(() => {
+          HTMLDialogElement.prototype.showModal = undefined;
+          HTMLDialogElement.prototype.close = undefined;
+        });
+      }
       await tap(remove);
       await page.waitForSelector(dialog);
       assert.match(await text(dialog), /Pear and oat slice/);
@@ -58,6 +65,7 @@ async function checkLibrary() {
       if (action === "escape") await page.keyboard.press("Escape");
       else await tap(action === "cancel" ? cancel : ".delete-confirm");
       await gone(".library-delete");
+      await gone(".dialog-fallback");
       assert.equal(await page.$eval(filter, el => el.value), "oat");
       if (action !== "confirm") assert(await focus(remove));
     }

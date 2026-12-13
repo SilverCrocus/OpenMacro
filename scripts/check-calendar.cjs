@@ -34,6 +34,13 @@ async function checkCalendar() {
       await focus(cursor);
       const month = await text(".month-nav");
       assert.equal(await page.$$eval(".month-days button", days => days.length), 42);
+      const grid = await page.$$eval(".month-days button", days => days.map(day => {
+        const { left, top } = day.getBoundingClientRect();
+        return [Math.round(left), Math.round(top)];
+      }));
+      assert.equal(new Set(grid.map(([x]) => x)).size, 7);
+      assert.equal(new Set(grid.map(([, y]) => y)).size, 6);
+      assert.equal(grid[0][0], grid[7][0]);
       assert.match(await page.$eval(cursor, day => day.ariaLabel), /diary entry/);
       assert.deepEqual(await page.$$eval(".date-picker button", buttons => buttons.filter(button => {
         const r = button.getBoundingClientRect();

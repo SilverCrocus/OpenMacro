@@ -10,11 +10,23 @@ webDemo([[320, 568, "light"], [390, 844, "dark"]], async ({ page, tap, visible, 
 
   await tap(".custom-water");
   await visible(input);
+  if (width === 320) {
+    await visible(".dialog-backdrop");
+    assert(await page.$eval(".tab-add", el => {
+      const r = el.getBoundingClientRect();
+      return Boolean(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest(".dialog-backdrop"));
+    }));
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("Tab");
+    await page.keyboard.up("Shift");
+    assert(await page.$eval(".water-dialog", el => el.contains(document.activeElement)));
+  }
   await page.type(input, "-50");
   await visible(".water-dialog .error");
   assert(await page.$eval(submit, el => el.disabled));
   await page.keyboard.press("Escape");
   await gone(".water-dialog");
+  await gone(".dialog-fallback");
   assert.match(await text(total), /^0/);
 
   await tap(".custom-water");
@@ -56,6 +68,13 @@ webDemo([[320, 568, "light"], [390, 844, "dark"]], async ({ page, tap, visible, 
   await visible(bottle);
   assert.match(await text(total), /^750/);
   console.log(width, "custom water, repeat, hour, prior day, undo and unchanged nutrition");
+}, async page => {
+  if (page.viewport().width === 320) {
+    await page.evaluateOnNewDocument(() => {
+      HTMLDialogElement.prototype.showModal = undefined;
+      HTMLDialogElement.prototype.close = undefined;
+    });
+  }
 }).catch(error => {
   console.error(error);
   process.exitCode = 1;

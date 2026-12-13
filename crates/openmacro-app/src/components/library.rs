@@ -185,8 +185,7 @@ pub fn LibraryTab(
             ConfirmDelete {
                 food,
                 on_close: move |_| {
-                    // Close before unmounting so the browser can restore focus.
-                    document::eval("document.querySelector('dialog.library-delete')?.close()");
+                    super::dialog::close();
                     deleting.set(None);
                 }
             }
@@ -194,7 +193,7 @@ pub fn LibraryTab(
     }
 }
 
-/// Keep the filtered list mounted underneath the native modal. Cancelling
+/// Keep the filtered list mounted underneath the dialog. Cancelling
 /// should return to the same food without losing the search or scroll.
 #[component]
 fn ConfirmDelete(food: Food, on_close: EventHandler<()>) -> Element {
@@ -205,16 +204,12 @@ fn ConfirmDelete(food: Food, on_close: EventHandler<()>) -> Element {
         "food"
     };
     let favorite = state.is_favorite(&food.id);
-    use_back_handler(move |_| on_close.call(()));
     rsx! {
-        dialog {
+        super::dialog::Dialog {
             class: "library-delete",
-            aria_labelledby: "library-delete-title",
-            aria_describedby: "library-delete-info",
-            onmounted: move |_| {
-                document::eval("document.querySelector('dialog.library-delete')?.showModal()");
-            },
-            oncancel: move |_| on_close.call(()),
+            title_id: "library-delete-title",
+            description_id: "library-delete-info",
+            on_cancel: on_close,
             h2 { id: "library-delete-title", "Delete “{food.name}”?" }
             p { class: "muted", id: "library-delete-info",
                 if favorite {

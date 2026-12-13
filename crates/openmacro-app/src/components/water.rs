@@ -5,7 +5,6 @@ use dioxus::prelude::*;
 use openmacro_core::nutrients::Nutrient;
 
 use super::{Icon, fmt0, grouped, hour_label};
-use crate::back::use_back_handler;
 use crate::state::{AppState, LogEntry, WATER_ID, current_hour};
 
 const STANDARD: [u16; 2] = [250, 500];
@@ -64,7 +63,7 @@ pub(super) fn WaterButton(date: NaiveDate, #[props(default)] compact: bool) -> E
             WaterDialog {
                 date,
                 on_close: move |_| {
-                    document::eval("document.querySelector('dialog.water-dialog')?.close()");
+                    super::dialog::close();
                     open.set(None);
                 }
             }
@@ -84,16 +83,11 @@ fn WaterDialog(date: NaiveDate, on_close: EventHandler<()>) -> Element {
     let log = state.log.read();
     let total = grouped(fmt0(logged_ml(&log, date)));
     let date_text = date.format("%a %-d %b");
-    use_back_handler(move |_| on_close.call(()));
-
     rsx! {
-        dialog {
+        super::dialog::Dialog {
             class: "water-dialog",
-            aria_labelledby: "water-title",
-            onmounted: move |_| {
-                document::eval("document.querySelector('dialog.water-dialog')?.showModal()");
-            },
-            oncancel: move |_| on_close.call(()),
+            title_id: "water-title",
+            on_cancel: on_close,
             form {
                 onsubmit: move |event| {
                     event.prevent_default();
