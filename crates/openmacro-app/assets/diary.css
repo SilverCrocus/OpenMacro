@@ -56,10 +56,16 @@
 }
 .day-meter span { display: block; height: 100%; background: var(--tone); }
 .day-meter .over { background: var(--danger); }
-.diary .day-status { gap: 10px; margin-bottom: 8px; }
+.diary .day-status { gap: 6px; margin-bottom: 8px; }
 .diary .day-status-options { background: var(--surface); }
 .diary .day-status-options button { flex: 1 1 auto; padding: 8px 3px; font-size: 12px; font-weight: 550; }
 .diary .copy-day { color: var(--muted); }
+.diary .diary-water { background: var(--surface); color: var(--water); width: 40px; height: 40px; }
+.diary .diary-water .icon { width: 20px; height: 20px; }
+@media (max-width: 350px) {
+  .diary .day-status-options { gap: 0; }
+  .diary .day-status-options button { padding-inline: 2px; font-size: 11px; }
+}
 .diary .timeline { border-left: 0; margin-left: 0; }
 .diary .hour-row { padding: 4px 0; }
 .diary .hour-row.gap { padding: 2px 0; }

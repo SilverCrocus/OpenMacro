@@ -26,6 +26,7 @@ mod start;
 pub mod toast;
 #[cfg(not(feature = "play-store"))]
 mod update;
+mod water;
 mod weigh_in;
 
 pub(crate) fn clear_ai_drafts() {

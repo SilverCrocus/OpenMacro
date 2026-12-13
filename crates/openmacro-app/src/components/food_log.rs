@@ -126,6 +126,7 @@ pub fn FoodLog() -> Element {
                         }
                     }
                 }
+                super::water::WaterButton { date: selected, compact: true }
                 if !entries.is_empty() {
                     {
                         let day = entries.clone();

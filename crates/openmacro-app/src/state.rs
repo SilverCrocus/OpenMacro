@@ -960,22 +960,22 @@ impl AppState {
         food
     }
 
-    /// Logs a drink of water now, as a zero-energy entry with the Water nutrient.
-    pub fn log_water(self, date: NaiveDate, ml: f64) {
+    /// Logs a drink of water at the chosen hour, as a zero-energy entry with the Water nutrient.
+    pub fn log_water(self, date: NaiveDate, hour: u32, ml: u16) {
         let entry = LogEntry {
             id: 0,
             date,
-            hour: current_hour(),
+            hour,
             name: "Water".into(),
-            amount: format!("{} ml", ml.round()),
+            amount: format!("{ml} ml"),
             nutrients: NutrientProfile::new()
                 .with(Nutrient::Energy, 0.0)
-                .with(Nutrient::Water, ml),
+                .with(Nutrient::Water, f64::from(ml)),
             food_id: Some(WATER_ID.into()),
             meal: None,
         };
         let logged = self.insert_entries(vec![entry]);
-        Self::show_logged(&format!("{} ml water", ml.round()), logged);
+        Self::show_logged(&format!("{ml} ml water"), logged);
     }
 
     /// Saves a recipe; it becomes a food in the Library and search.
