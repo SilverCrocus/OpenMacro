@@ -106,6 +106,14 @@ If you tap a different hour in Log, choose **Keep original time** or **Move to**
   <img width="185" alt="Keep the original time or move a draft to another hour" src="screenshots/move-plate.png">
 </p>
 
+### Searching for food
+
+Type a name in **Search** or **Library**. Tap the keyboard’s search key to see more results, or the **×** in the search box to start a new search with the keyboard open.
+
+<p align="center">
+  <img width="225" alt="Searching for chocolate chip cookies with the Android keyboard open" src="screenshots/typing.png">
+</p>
+
 ### When search finds no matches
 
 Choose **Quick Add** for a one-off entry or **Create food** to keep it in Library. Both start with the name you searched for. Tap **Search** to return to the results. If you save a food with a different name, Search shows the new name.

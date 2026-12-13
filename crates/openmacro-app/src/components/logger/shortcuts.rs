@@ -48,7 +48,7 @@ pub(super) fn Shortcuts(
     recent: Vec<FoundFood>,
     hint: String,
     mut shelf: Signal<Shelf>,
-    mut query: Signal<String>,
+    on_search: EventHandler<String>,
     mut dialogs: Signal<MealDialogs>,
     on_select: EventHandler<Food>,
 ) -> Element {
@@ -96,7 +96,7 @@ pub(super) fn Shortcuts(
                         div {
                             for (term, art) in examples(plate.hour) {
                                 button { key: "{term}", aria_label: "Search for {term}",
-                                    onclick: move |_| query.set(term.to_string()),
+                                    onclick: move |_| on_search.call(term.to_string()),
                                     {food_icon(art)}
                                     "{term}"
                                 }
@@ -304,7 +304,7 @@ fn MealReview(
                 div { class: "sheet-body",
                     if saving() {
                         label { class: "meal-name", "Meal name"
-                            input { value: "{name}", oninput: move |e| name.set(e.value()) }
+                            input { initial_value: "{name}", oninput: move |e| name.set(e.value()) }
                         }
                         if duplicate {
                             p { class: "error", "Choose a different name. This one is already in your library." }

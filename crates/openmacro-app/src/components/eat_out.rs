@@ -491,7 +491,6 @@ fn ChooseOrigin() -> Element {
     let mut busy = use_signal(|| false);
     let mut problem = use_signal(|| None::<&'static str>);
     let mut query = use_signal(String::new);
-    let mut search = use_signal(|| None::<std::rc::Rc<MountedData>>);
     let sample = matches!(db.read().as_ref(), Some(None));
     let found = {
         let guard = db.read();
@@ -568,8 +567,7 @@ fn ChooseOrigin() -> Element {
                     placeholder: "Melbourne or 3000",
                     "autocorrect": "off",
                     "spellcheck": "false",
-                    value: query(),
-                    onmounted: move |e| search.set(Some(e.data())),
+                    initial_value: query(),
                     oninput: move |e| query.set(e.value()),
                 }
                 if !query.read().is_empty() {
@@ -579,9 +577,8 @@ fn ChooseOrigin() -> Element {
                         onmousedown: move |e| e.prevent_default(),
                         onclick: move |_| {
                             query.set(String::new());
-                            if let Some(input) = search.peek().clone() {
-                                spawn(async move { let _ = input.set_focus(true).await; });
-                            }
+                            document::eval("const field = document.getElementById('area-input');
+                                if (field) { field.value = ''; field.focus({ preventScroll: true }); }");
                         },
                         Icon { name: "close" }
                     }

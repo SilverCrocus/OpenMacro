@@ -57,6 +57,9 @@ impl Session {
         let mut near = NEAR_ME.write();
         near.filters.clear();
         near.query.clear();
+        document::eval(
+            "const field = document.querySelector('.near-search input'); if (field) field.value = ''",
+        );
         self.pair.write().clear();
         self.sort.set(Sort::Fit);
     }
@@ -337,7 +340,7 @@ fn Controls(hours: bool, filters: Vec<Filter>, query: String, sort: Sort) -> Ele
                 span { class: "visually-hidden", "Search places or dishes" }
                 Icon { name: "search" }
                 input {
-                    r#type: "search", placeholder: "Search places or dishes", value: "{query}",
+                    r#type: "search", placeholder: "Search places or dishes", initial_value: "{query}",
                     oninput: move |e| {
                         NEAR_ME.write().query = e.value();
                         session.pair.write().clear();

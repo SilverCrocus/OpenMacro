@@ -600,7 +600,7 @@ pub fn AiTab() -> Element {
                     textarea {
                         rows: "2",
                         placeholder: "e.g. it's a peanut curry; about 200 g of rice; fried in butter",
-                        value: "{round.note}",
+                        initial_value: "{round.note}",
                         oninput: move |e| ROUND.write().note = e.value(),
                     }
                 }
@@ -698,7 +698,7 @@ pub fn AiTab() -> Element {
                     textarea {
                         rows: "2",
                         placeholder: "e.g. it was a peanut curry, not chickpea; no rice",
-                        value: "{round.draft}",
+                        initial_value: "{round.draft}",
                         oninput: move |e| ROUND.write().draft = e.value(),
                     }
                 }
@@ -740,7 +740,7 @@ pub fn AiTab() -> Element {
                 textarea {
                     rows: "2",
                     placeholder: "e.g. 2 eggs on toast with butter, or \"about 200 g of rice\"",
-                    value: "{round.note}",
+                    initial_value: "{round.note}",
                     oninput: move |e| ROUND.write().note = e.value(),
                 }
             }

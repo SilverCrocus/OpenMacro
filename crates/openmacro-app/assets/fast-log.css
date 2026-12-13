@@ -190,3 +190,9 @@
 .draft-choice .draft-discard { color: var(--danger); background: var(--danger-soft); }
 .draft-choice .draft-edit { color: var(--muted); background: none; }
 .recipe-busy { color: var(--muted); font-size: 14px; margin: 8px 0 12px; }
+
+/* A labelled, thumb-sized clear button across WebView and WebKit. */
+.food-filter input { flex: 1; min-width: 0; }
+.food-filter input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.food-filter .filter-clear { width: 44px; height: 44px; flex: none; margin-right: -12px; background: transparent; }
+.food-logger .food-filter .filter-clear .icon { width: 18px; height: 18px; color: var(--muted); }

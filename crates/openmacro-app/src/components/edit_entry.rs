@@ -86,7 +86,7 @@ fn WaterForm(entry: LogEntry, on_save: EventHandler<PlateItem>) -> Element {
             input {
                 r#type: "text",
                 "inputmode": "decimal",
-                value: "{ml}",
+                initial_value: "{ml}",
                 oninput: move |e| ml.set(e.value()),
             }
         }
@@ -145,7 +145,7 @@ fn NumbersForm(entry: LogEntry, on_save: EventHandler<PlateItem>) -> Element {
             span { "Name" }
             input {
                 r#type: "text",
-                value: "{name}",
+                initial_value: "{name}",
                 oninput: move |e| name.set(e.value()),
             }
         }
