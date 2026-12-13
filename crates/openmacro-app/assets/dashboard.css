@@ -236,8 +236,8 @@ button.weekly-column:hover { background: var(--surface); }
   .dial-date, .dial-context { font-size: 12px; }
 }
 
-/* Camera. Keep the centre of the dial and photo fixed between capture,
-   confirmation and analysis. Only the space outside the lens is masked. */
+/* Camera controls stay within the safe area. The meal photo extends
+   underneath them, including while the estimate is on its way. */
 .cam {
   /* A previous entry's Undo toast must not block the shutter. */
   z-index: 31;
@@ -245,39 +245,18 @@ button.weekly-column:hover { background: var(--surface); }
   --ring: min(94vw, var(--room) * .44, 400px);
   --ring-y: calc(env(safe-area-inset-top) + var(--room) * .405);
   --edge: clamp(14px, 5.15vw, 20px);
-  --glass: var(--surface);
   background: radial-gradient(ellipse at 50% var(--ring-y), var(--glow-center) 21%, var(--bg) 65%);
 }
 @supports (height: 100dvh) {
   .cam { --room: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 }
-.cam:not(.cam-barcode) .cam-media {
-  mask-image: radial-gradient(circle at 50% var(--ring-y),
-    black calc(var(--ring) * .39), #0001 calc(var(--ring) * .39 + 1px), transparent 74%);
-}
-.cam .macro-dial { position: relative; }
-.cam .dial-fill { filter: drop-shadow(0 0 8px color-mix(in srgb, currentColor 35%, transparent)); }
-.cam-stage .cam-hole { inset: 11%; box-shadow: inset 0 0 21px #0003; }
 .cam-top, .cam-bottom { padding-inline: var(--edge); }
 .cam-top { padding-top: calc(env(safe-area-inset-top) + clamp(10px, var(--room) - 680px, 20px)); }
 .cam-top .cam-pill, .cam-round { border: 1px solid var(--border); height: 44px; }
 .cam-top .cam-pill { letter-spacing: -.02em; }
-.cam-left {
-  transform: translate(-50%, -100%);
-  top: -1.5%;
-  height: auto;
-  white-space: nowrap;
-  padding: 0;
-  background: none;
-  font-size: 16px;
-  font-weight: 510;
-  letter-spacing: -.015em;
-  color: var(--muted);
-}
-.cam-left .num { color: var(--text); font-size: clamp(22px, var(--room) * .036, 30px); letter-spacing: -.05em; margin-right: 3px; }
 .cam-bottom {
-  gap: clamp(10px, var(--room) * .18 - 115px, 34px);
-  padding-bottom: calc(env(safe-area-inset-bottom) + clamp(15px, var(--room) * .3 - 175px, 78px));
+  gap: clamp(12px, var(--room) * .026, 24px);
+  padding-bottom: calc(env(safe-area-inset-bottom) + clamp(18px, var(--room) * .15 - 78px, 48px));
   max-height: calc(var(--room) - 66px + env(safe-area-inset-bottom));
   overflow-y: auto;
 }
@@ -296,7 +275,18 @@ button.weekly-column:hover { background: var(--surface); }
 .cam-modes button.active::after { display: none; }
 .cam-row { max-width: 300px; }
 .cam-side { color: var(--text); font-size: 13px; }
-.cam-shutter { background: var(--bg); }
+.cam-meal .cam-top .cam-pill, .cam-meal .cam-round {
+  border-color: #ffffff38;
+}
+.cam-meal .cam-modes {
+  background: var(--glass);
+  border: 1px solid #ffffff38;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.cam-meal .cam-modes button { color: #fff; }
+.cam-meal .cam-modes button.active { background: var(--accent); color: var(--accent-ink); }
+.cam-meal .cam-side { font-weight: 600; text-shadow: 0 1px 4px #0009; }
 .cam-buttons > button:not(.cam-round) {
   min-height: 49px;
   border-radius: 15px;
@@ -304,7 +294,7 @@ button.weekly-column:hover { background: var(--surface); }
   letter-spacing: -.015em;
   white-space: normal;
 }
-.cam-stage.answered + .cam-bottom, .cam-stage.asking + .cam-bottom {
+.cam-meal.answered .cam-bottom, .cam-meal.asking .cam-bottom {
   gap: 13px;
   padding-bottom: calc(env(safe-area-inset-bottom) + 18px);
 }
@@ -319,6 +309,7 @@ button.weekly-column:hover { background: var(--surface); }
 /* A flexible preview above the scan result. The controls remain in flow
    as the product name, amount and number of actions vary. */
 .cam-barcode {
+  --glass: var(--surface);
   display: grid;
   grid-template: auto minmax(124px, 1fr) auto / minmax(0, 480px);
   justify-content: center;
@@ -391,10 +382,9 @@ button.weekly-column:hover { background: var(--surface); }
 }
 @media (max-height: 670px) {
   .cam { --ring: min(92vw, var(--room) * .40); }
-  .cam-left { font-size: 14px; }
   .cam-hint { font-size: 14px; }
   .cam-frame-note { transform: translate(-50%, -50%); height: 32px; }
-  .cam-stage.answered + .cam-bottom, .cam-stage.asking + .cam-bottom { gap: 8px; }
+  .cam-meal.answered .cam-bottom, .cam-meal.asking .cam-bottom { gap: 8px; }
 }
 
 /* Daily scale. Keep the centre mark anchored while the graduations move. */

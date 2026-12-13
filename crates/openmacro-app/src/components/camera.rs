@@ -1,10 +1,9 @@
 //! The camera: full screen, for logging a meal from a photo (AI) or a
 //! packet from its barcode. The logging sheet's AI and Scan tabs open it.
 //!
-//! In meal mode the viewfinder starts as the day's macro dial, including
-//! the plate so far. While the AI looks, a light runs round it;
-//! and its answer fills it with the meal's protein, fat and carbs, after
-//! what was already eaten (dim). The AI's round itself lives in ai_log.rs.
+//! The meal photo fills the screen. The calorie ring only appears with
+//! the estimate, showing this meal alongside what was already eaten.
+//! The AI's round itself lives in ai_log.rs.
 
 use base64::Engine;
 use dioxus::document::Eval;
@@ -16,7 +15,7 @@ use openmacro_core::nutrients::{
 use serde_json::Value;
 
 use super::ai_log::{self, Phase, ROUND, Second};
-use super::dashboard::{MacroDial, energy, energy_left};
+use super::dashboard::{energy, energy_left};
 use super::{Icon, fmt0, hour_label};
 use crate::Route;
 use crate::back::use_back_handler;
@@ -319,11 +318,11 @@ pub(crate) fn meal_arcs(earlier: f64, meal: &NutrientProfile, goal: f64) -> (Vec
 const RING_R: f64 = 46.0;
 const RING_LEN: f64 = 2.0 * std::f64::consts::PI * RING_R;
 
-/// The calorie ring as the viewfinder.
+/// The calorie ring for the estimated meal.
 #[component]
-fn Ring(arcs: Vec<Arc>, class: &'static str) -> Element {
+fn Ring(arcs: Vec<Arc>) -> Element {
     rsx! {
-        svg { class: "cam-ring-svg {class}", "viewBox": "0 0 100 100", "aria-hidden": "true",
+        svg { class: "cam-ring-svg", "viewBox": "0 0 100 100", "aria-hidden": "true",
             circle { class: "cam-ring-track", cx: "50", cy: "50", r: "{RING_R}" }
             // An empty arc would still draw its round ends as a dot.
             for (index , arc) in arcs.into_iter().enumerate().filter(|(_, arc)| arc.len >= 0.5) {
@@ -449,11 +448,10 @@ pub fn CameraScreen(
 
     // The day so far, and the AI's foods on the plate.
     let plate = state.plate.read().clone();
-    let target = coach.read().target_for(plate.date);
-    let goal = target.kcal;
+    let goal = coach.read().target_for(plate.date).kcal;
     let totals = day_totals(&state.log.read(), plate.date) + &plate.totals();
     let eaten = totals.get_or_zero(Nutrient::Energy);
-    let meal_items: Vec<PlateItem> = plate
+    let meal_items: Vec<_> = plate
         .items
         .iter()
         .filter(|i| {
@@ -461,18 +459,10 @@ pub fn CameraScreen(
                 .as_ref()
                 .is_some_and(|id| round.plate_ids.contains(id))
         })
-        .cloned()
         .collect();
     let meal: NutrientProfile = meal_items.iter().map(|i| &i.nutrients).sum();
-    let meal_kcal = meal.get_or_zero(Nutrient::Energy);
-    let left = energy_left(eaten, goal);
-    let balance = super::grouped(fmt0(left.abs()));
+    let earlier = eaten - meal.get_or_zero(Nutrient::Energy);
     let day_label = plate.date.format("%a %-d %b").to_string();
-    let when = if plate.date == chrono::Local::now().date_naive() {
-        " today"
-    } else {
-        ""
-    };
 
     let close = move |_: Event<MouseData>| open.close();
     let pick_photo = move |_: Event<MouseData>| {
@@ -490,93 +480,22 @@ pub fn CameraScreen(
         open.show(to);
     };
 
-    // What the top bar's middle and right show.
     let showing_answer = mode == Mode::Meal && round.phase == Phase::Added;
-    let photo_shown = match mode {
-        Mode::Meal => !live_needed && round.phase != Phase::Camera,
-        Mode::Barcode => false,
-    };
-    let stage_class = match (mode, &round.phase) {
-        (Mode::Barcode, _) => "cam-stage barcode",
-        (Mode::Meal, Phase::Asking) => "cam-stage asking",
-        (Mode::Meal, Phase::Added) => "cam-stage answered",
-        _ => "cam-stage",
-    };
-
-    // What the ring shows in meal mode.
-    let meal_stage = match round.phase.clone() {
-        Phase::Asking => rsx! {
-            Ring { arcs: Vec::new(), class: "dim" }
-            svg { class: "cam-ring-svg cam-comet", "viewBox": "0 0 100 100", "aria-hidden": "true",
-                circle { class: "cam-comet-tail far", cx: "50", cy: "50", r: "{RING_R}" }
-                circle { class: "cam-comet-tail", cx: "50", cy: "50", r: "{RING_R}" }
-                circle { class: "cam-comet-head", cx: "50", cy: "50", r: "{RING_R}" }
-            }
-        },
-        Phase::Added => {
-            let earlier = eaten - meal_kcal;
-            let (arcs, _) = meal_arcs(earlier, &meal, goal);
-            let mut chips = meal_items.clone();
-            chips.sort_by(|a, b| {
-                b.nutrients
-                    .get_or_zero(Nutrient::Energy)
-                    .total_cmp(&a.nutrients.get_or_zero(Nutrient::Energy))
-            });
-            chips.truncate(4);
-            let corners = ["tl", "tr", "bl", "br"];
-            let summary = format!(
-                "This meal: {}, {} g protein, {} g fat, {} g carbs. Your day would be {} of {}.",
-                prefs::energy_text(meal_kcal),
-                fmt0(meal.get_or_zero(Nutrient::Protein)),
-                fmt0(meal.get_or_zero(Nutrient::Fat)),
-                fmt0(meal.get_or_zero(Nutrient::Carbs)),
-                prefs::energy(eaten),
-                prefs::energy_text(goal),
-            );
-            rsx! {
-                div { class: "cam-ring-veil" }
-                Ring { arcs, class: "answer" }
-                div { class: "cam-centre", role: "img", aria_label: "{summary}",
-                    span { class: "cam-kcal num", {energy(meal_kcal)} }
-                    span { class: "cam-unit", {prefs::energy_symbol()} }
-                    if left < 0.0 {
-                        span { class: "cam-after over num", "{balance} over" }
-                    } else {
-                        span { class: "cam-after num", "{balance} left after" }
-                    }
-                }
-                for (index , (item , corner)) in chips.into_iter().zip(corners).enumerate() {
-                    span {
-                        key: "{index}-{item.name}",
-                        class: "cam-chip {corner}",
-                        style: "--i: {index}",
-                        span { class: "cam-chip-name", {short_name(&item.name)} }
-                        span { class: "cam-chip-kcal num", {prefs::energy(item.nutrients.get_or_zero(Nutrient::Energy))} }
-                    }
-                }
-            }
-        }
-        Phase::Failed(_) => rsx! {
-            Ring { arcs: Vec::new(), class: "dim" }
-        },
-        _ => rsx! {
-            MacroDial { totals, target }
-            span { class: if left < 0.0 { "cam-left over" } else { "cam-left" },
-                span { class: "num", "{balance}" }
-                " {prefs::energy_symbol()}"
-                if left < 0.0 { " over{when}" } else { " left{when}" }
-            }
-        },
+    let camera_class = match (mode, &round.phase) {
+        (Mode::Barcode, _) => "cam cam-barcode",
+        (Mode::Meal, Phase::Asking) => "cam cam-meal asking",
+        (Mode::Meal, Phase::Added) => "cam cam-meal answered",
+        _ => "cam cam-meal",
     };
 
     rsx! {
-        div { class: if mode == Mode::Barcode { "cam cam-barcode" } else { "cam" },
+        div { class: camera_class,
             role: "dialog", aria_label: "Camera", aria_modal: "true",
             // The picture: the live camera, or the photo being analysed.
             if live_needed && problem.is_none() {
                 LiveVideo { live, mode, on_photo, on_code }
             }
-            if photo_shown {
+            if mode == Mode::Meal && round.phase != Phase::Camera {
                 if let Some(photo) = &round.photo {
                     img { class: "cam-media", src: "{photo}", alt: "" }
                 }
@@ -634,13 +553,12 @@ pub fn CameraScreen(
                 }
             }
 
-            // The viewfinder.
-            div { class: "{stage_class}",
-                match mode {
-                    Mode::Barcode if problem.is_some() => rsx! {
+            // Only barcodes need an alignment guide.
+            if mode == Mode::Barcode {
+                div { class: "cam-stage barcode",
+                    if problem.is_some() {
                         div { class: "cam-unavailable", aria_hidden: "true", Icon { name: "barcode" } }
-                    },
-                    Mode::Barcode => rsx! {
+                    } else {
                         div { class: if matches!(scan(), Scan::Found { .. }) { "cam-frame found" } else { "cam-frame" },
                             match scan() {
                                 Scan::Unknown(_) => rsx! {
@@ -657,16 +575,15 @@ pub fn CameraScreen(
                                 },
                             }
                         }
-                    },
-                    Mode::Meal if !ai_ready => rsx! {},
-                    Mode::Meal => rsx! {
-                        div { class: "cam-hole" }
-                        {meal_stage}
-                    },
+                    }
+                }
+            } else if showing_answer {
+                div { class: "cam-stage",
+                    {meal_result(meal_items, &meal, eaten, goal)}
                 }
             }
 
-            // Below the viewfinder.
+            // Camera controls and progress.
             div { class: "cam-bottom",
                 if let Some(problem) = problem.clone().filter(|_| live_needed) {
                     div { class: "cam-card", role: "alert",
@@ -799,9 +716,7 @@ pub fn CameraScreen(
                         },
                         Mode::Meal => match round.phase.clone() {
                             Phase::Camera => rsx! {
-                                if round.note.trim().is_empty() {
-                                    p { class: "cam-hint", "Fit the plate inside the ring" }
-                                } else {
+                                if !round.note.trim().is_empty() {
                                     button { class: "cam-note", onclick: move |_| describing.set(true),
                                         Icon { name: "edit" }
                                         span { "{round.note.trim()}" }
@@ -863,7 +778,6 @@ pub fn CameraScreen(
                             }
                             Phase::Added => {
                                 let count = plate.items.len();
-                                let earlier = eaten - meal_kcal;
                                 rsx! {
                                     div { class: "cam-legend num",
                                         // Nothing eaten before this meal: no "Earlier 0".
@@ -932,6 +846,58 @@ pub fn CameraScreen(
 
             if describing() && mode == Mode::Meal {
                 Describe { on_close: move |_| describing.set(false) }
+            }
+        }
+    }
+}
+
+/// Show the four largest contributors around the estimated meal's energy.
+fn meal_result(
+    mut chips: Vec<&PlateItem>,
+    meal: &NutrientProfile,
+    eaten: f64,
+    goal: f64,
+) -> Element {
+    let meal_kcal = meal.get_or_zero(Nutrient::Energy);
+    let earlier = eaten - meal_kcal;
+    let left = energy_left(eaten, goal);
+    let balance = super::grouped(fmt0(left.abs()));
+    let (arcs, _) = meal_arcs(earlier, meal, goal);
+    chips.sort_by(|a, b| {
+        b.nutrients
+            .get_or_zero(Nutrient::Energy)
+            .total_cmp(&a.nutrients.get_or_zero(Nutrient::Energy))
+    });
+    chips.truncate(4);
+    let corners = ["tl", "tr", "bl", "br"];
+    let summary = format!(
+        "This meal: {}, {} g protein, {} g fat, {} g carbs. Your day would be {} of {}.",
+        prefs::energy_text(meal_kcal),
+        fmt0(meal.get_or_zero(Nutrient::Protein)),
+        fmt0(meal.get_or_zero(Nutrient::Fat)),
+        fmt0(meal.get_or_zero(Nutrient::Carbs)),
+        prefs::energy(eaten),
+        prefs::energy_text(goal),
+    );
+    rsx! {
+        div { class: "cam-ring-veil" }
+        Ring { arcs }
+        div { class: "cam-centre", role: "img", aria_label: "{summary}",
+            span { class: "cam-kcal num", {energy(meal_kcal)} }
+            span { class: "cam-unit", {prefs::energy_symbol()} }
+            if left < 0.0 {
+                span { class: "cam-after over num", "{balance} over" }
+            } else {
+                span { class: "cam-after num", "{balance} left after" }
+            }
+        }
+        for (index , (item , corner)) in chips.into_iter().zip(corners).enumerate() {
+            span {
+                key: "{index}-{item.name}",
+                class: "cam-chip {corner}",
+                style: "--i: {index}",
+                span { class: "cam-chip-name", {short_name(&item.name)} }
+                span { class: "cam-chip-kcal num", {prefs::energy(item.nutrients.get_or_zero(Nutrient::Energy))} }
             }
         }
     }

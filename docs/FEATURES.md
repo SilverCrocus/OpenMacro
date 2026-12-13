@@ -76,6 +76,16 @@ With an empty plate, **Log** records the displayed portion directly. Tap the foo
 | **Quick Add** | Enter energy in kcal or kJ and optional protein, fat, carbs and alcohol in grams. Check the energy implied by the macros. |
 | **Library** | Create, find and edit your foods and recipes. |
 
+### Photograph a meal
+
+After setting up AI logging, tap **+ → AI**. Use the whole screen to frame your meal. Tap **Describe** to add details such as the amount of cooking oil, or **Photos** to choose an existing picture.
+
+Tapping the shutter or choosing a picture in the camera sends the photo and any note to your selected service. The preview fills the screen, so the full photo sent for analysis can include more at the edges. The calorie ring appears with the estimate. Review the foods and portions before logging.
+
+<img width="480" alt="The same meal in the previous circular viewfinder and the new full-screen camera" src="screenshots/meal-camera-comparison.png">
+
+Sample meal photo by [Sumit Bhatia on Unsplash](https://unsplash.com/photos/a-bowl-of-rice-chickpeas-and-salad-with-meat-g7WrssBb1Ak).
+
 ### Barcode lookup
 
 **+ → Scan** opens the viewfinder. The keyboard button opens manual entry, which also works when camera access is denied. A valid barcode goes through custom foods and the bundled catalogue, including equivalent UPC and EAN forms.
