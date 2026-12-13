@@ -19,7 +19,7 @@ use openmacro_core::trend::{self, TrendPoint, TrendSmoothing, WeighIn};
 
 pub use openmacro_core::log::{Goal, LogEntry, Profile, day_totals};
 
-use crate::components::ai_log;
+use crate::components::{ai_log, toast};
 use crate::feedback::Feedback;
 use crate::food_search::FoodRegion;
 use crate::persist::Persistence;
@@ -1085,23 +1085,90 @@ impl AppState {
 
     /// Replaces a logged entry's amount, nutrients and hour.
     pub fn update_entry(mut self, id: i64, hour: u32, item: PlateItem) {
-        let mut log = self.log.write();
-        let Some(entry) = log.iter_mut().find(|e| e.id == id) else {
+        let Some(before) = self.editing.peek().clone().filter(|e| e.id == id) else {
             return;
         };
-        entry.hour = hour;
-        entry.name = item.name;
-        entry.amount = item.amount;
-        entry.nutrients = item.nutrients;
-        entry.food_id = item.food_id;
-        self.persist.read().update_entry(entry);
-        drop(log);
         self.editing.set(None);
+        let after = LogEntry {
+            hour,
+            name: item.name,
+            amount: item.amount,
+            nutrients: item.nutrients,
+            food_id: item.food_id,
+            ..before.clone()
+        };
+        if before == after {
+            return;
+        }
+        if !self.save_edit(&before, &after) {
+            toast::show(
+                "Couldn't save the edit. Check the log and try again.".into(),
+                None,
+            );
+            return;
+        }
+        Feedback::Success.play();
+        toast::show(
+            format!("Updated {}", after.name),
+            Some(toast::Undo::Edit {
+                before: Box::new(before),
+                after: Box::new(after),
+            }),
+        );
     }
 
-    pub fn delete_entry(mut self, id: i64) {
-        self.persist.read().delete_entry(id);
-        self.log.write().retain(|e| e.id != id);
+    /// A second opinion can arrive while the editor or the Undo message is open.
+    pub fn save_edit(mut self, before: &LogEntry, after: &LogEntry) -> bool {
+        let mut log = self.log.write();
+        let Some(slot) = log.iter_mut().find(|e| *e == before) else {
+            return false;
+        };
+        if after.id != before.id || !self.persist.read().update_entry(after) {
+            return false;
+        }
+        *slot = after.clone();
+        true
+    }
+
+    pub fn delete_entries(mut self, entries: &[LogEntry]) {
+        if !crate::second_opinion::untouched(&self.log.peek(), entries) {
+            return;
+        }
+        let ids: Vec<_> = entries.iter().map(|e| e.id).collect();
+        if !self.persist.write().set_entries_deleted(&ids, true) {
+            toast::show("Couldn't delete. Nothing was removed.".into(), None);
+            return;
+        }
+        let mut deleted = Vec::with_capacity(entries.len());
+        let mut position = 0;
+        self.log.write().retain(|entry| {
+            let remove = ids.contains(&entry.id);
+            if remove {
+                deleted.push((position, entry.clone()));
+            }
+            position += 1;
+            !remove
+        });
+        let message = if entries.len() == 1 {
+            format!("Deleted {}", entries[0].name)
+        } else {
+            format!("Deleted {} items", entries.len())
+        };
+        Feedback::Selection.play();
+        toast::show(message, Some(toast::Undo::Deleted(deleted)));
+    }
+
+    pub fn restore_deleted(mut self, deleted: Vec<(usize, LogEntry)>) -> bool {
+        let ids: Vec<_> = deleted.iter().map(|(_, e)| e.id).collect();
+        if !self.persist.write().set_entries_deleted(&ids, false) {
+            return false;
+        }
+        let mut log = self.log.write();
+        for (position, entry) in deleted {
+            let index = position.min(log.len());
+            log.insert(index, entry);
+        }
+        true
     }
 
     pub fn add_weigh_in(mut self, date: NaiveDate, kg: f64) {

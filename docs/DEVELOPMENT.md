@@ -39,6 +39,17 @@ cargo clippy -p openmacro-app --target aarch64-apple-ios-sim --no-default-featur
 
 The iOS check needs a Mac with Xcode (see [iOS](#ios)).
 
+For the browser checks, use the [Chrome and Puppeteer Core setup](../promo/nearby/README.md#record-locally) and serve the web preview on port 8133. These checks use a disposable diary.
+
+```bash
+dx serve --package openmacro-app --platform web --port 8133 --open false
+# In a second terminal
+node scripts/check-diary.cjs
+node scripts/check-keypad.cjs
+node scripts/check-themes.cjs
+node scripts/check-camera.cjs
+```
+
 ## Android
 
 Android 8 and later need an enabled, updated Android System WebView or Chrome. The interpreter uses [optional chaining](https://v8.dev/features/optional-chaining). When the provider is missing or older than version 80, a native screen explains how to update it without clearing the diary.
