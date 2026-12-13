@@ -968,10 +968,11 @@ fn SecondNote() -> Element {
 #[component]
 fn Describe(on_close: EventHandler<()>) -> Element {
     let state = use_context::<AppState>();
+    use_back_handler(move |_| on_close.call(()));
     let note = ROUND.read().note.clone();
     let written = !note.trim().is_empty();
     rsx! {
-        div { class: "cam-sheet", role: "dialog", aria_label: "Describe the meal",
+        div { class: "cam-sheet", role: "dialog", aria_modal: "true", aria_label: "Describe the meal",
             label { class: "field",
                 span { class: "cam-sheet-title", "Describe the meal" }
                 textarea {

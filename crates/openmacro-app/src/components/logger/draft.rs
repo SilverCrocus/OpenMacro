@@ -33,7 +33,6 @@ pub(super) fn DraftChoice(on_keep: EventHandler<()>, on_cancel: EventHandler<()>
             section { class: "sheet sheet-short draft-choice", tabindex: "-1",
                 role: "dialog", aria_modal: "true", aria_label: title,
                 onclick: move |event| event.stop_propagation(),
-                onkeydown: move |event| if event.key() == Key::Escape { on_cancel.call(()); },
                 header { class: "sheet-header",
                     h2 { "{title}" }
                     button { class: "icon-btn", aria_label: "Cancel", onclick: move |_| on_cancel.call(()),

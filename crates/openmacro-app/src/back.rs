@@ -1,4 +1,4 @@
-//! The Android back button.
+//! The Android back button and Escape on a keyboard.
 //!
 //! The Android activity only sends Back to the page when the WebView has
 //! history to go back through; otherwise it closes the app. The router keeps
@@ -29,6 +29,17 @@ pub fn use_back_handler(handler: impl FnMut(()) + 'static) {
     use_drop(move || HANDLERS.write().retain(|(i, _)| *i != id));
 }
 
+/// Close exactly one overlay. The callback may itself change the stack.
+pub fn close_layer() -> bool {
+    let top = HANDLERS.peek().last().map(|(_, callback)| *callback);
+    if let Some(close) = top {
+        close.call(());
+        true
+    } else {
+        false
+    }
+}
+
 /// Wire system Back to the open layers and their underlying pages.
 #[cfg(target_os = "android")]
 pub fn use_system_back(pages: usize, on_page_back: Callback) {
@@ -53,10 +64,8 @@ pub fn use_system_back(pages: usize, on_page_back: Callback) {
                 // The Back press used up one entry.
                 let left = pushed.peek().saturating_sub(1);
                 pushed.set(left);
-                let top = HANDLERS.peek().last().map(|(_, callback)| *callback);
-                match top {
-                    Some(close) => close.call(()),
-                    None => on_page_back.call(()),
+                if !close_layer() {
+                    on_page_back.call(());
                 }
             }
         });

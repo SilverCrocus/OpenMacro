@@ -116,7 +116,7 @@ pub fn LogActionSheet(action: LogAction) -> Element {
 
     rsx! {
         div { class: "sheet-backdrop",
-            div { class: "sheet sheet-short log-action", role: "dialog", aria_label: label,
+            div { class: "sheet sheet-short log-action", role: "dialog", aria_modal: "true", aria_label: label,
                 header { class: "sheet-header",
                     if selected { {food_icon(&title)} }
                     div { class: "log-action-title",

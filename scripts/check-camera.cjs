@@ -53,6 +53,13 @@ async function checkCamera() {
     };
     await page.waitForSelector(".cam-shutter:enabled");
     await checkFrame("video");
+    const describe = '.cam [aria-label="Describe the meal"]';
+    await tap(describe);
+    await page.waitForSelector(".cam-sheet textarea", { visible: true });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".cam-sheet", { hidden: true });
+    assert(await page.evaluate(s => document.activeElement.matches(s), describe));
+    await checkFrame("video");
     await size(320, 568);
     await checkFrame("video");
     await tap(".cam-modes ::-p-aria(Barcode)");

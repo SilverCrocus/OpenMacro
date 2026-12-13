@@ -192,9 +192,9 @@ pub fn Logger() -> Element {
     let choosing = confirm_discard() || plate.requested.is_some();
 
     rsx! {
-        div { class: "sheet-backdrop", inert: picker().is_some().then_some(""),
+        div { class: "sheet-backdrop", inert: (picker().is_some() || camera().is_some()).then_some(""),
             div { class: "sheet food-logger", class: if portion_open { "portion-open" },
-                role: "dialog", aria_label: if recipe_edit.is_some() { "Edit recipe" } else { "Log food" },
+                role: "dialog", aria_modal: "true", aria_label: if recipe_edit.is_some() { "Edit recipe" } else { "Log food" },
                 "inert": choosing.then_some(""),
                 header { class: "sheet-header", class: if nearby { "near-header" },
                     button {

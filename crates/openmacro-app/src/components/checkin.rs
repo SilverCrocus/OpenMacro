@@ -95,7 +95,7 @@ pub fn CheckInSheet() -> Element {
 
     rsx! {
         div { class: "sheet-backdrop",
-            div { class: "sheet", role: "dialog", aria_label: "Weekly check-in",
+            div { class: "sheet", role: "dialog", aria_modal: "true", aria_label: "Weekly check-in",
                 header { class: "sheet-header",
                     button {
                         class: "icon-btn",

@@ -31,7 +31,7 @@ pub fn EditEntrySheet(entry: LogEntry) -> Element {
 
     rsx! {
         div { class: "sheet-backdrop",
-            div { class: "sheet", role: "dialog", aria_label: "Edit {entry.name}",
+            div { class: "sheet", role: "dialog", aria_modal: "true", aria_label: "Edit {entry.name}",
                 header { class: "sheet-header",
                     button {
                         class: "icon-btn",

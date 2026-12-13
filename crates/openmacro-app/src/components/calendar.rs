@@ -110,12 +110,6 @@ pub fn Calendar(target: Target) -> Element {
             section { class: "sheet sheet-short date-picker",
                 role: "dialog", aria_modal: "true", aria_label: target.title(),
                 onclick: move |event| event.stop_propagation(),
-                onkeydown: move |event| {
-                    if event.key() == Key::Escape {
-                        event.prevent_default();
-                        picker.set(None);
-                    }
-                },
                 header { class: "sheet-header",
                     h2 { "{target.title()}" }
                     button { class: "icon-btn", aria_label: "Close calendar",

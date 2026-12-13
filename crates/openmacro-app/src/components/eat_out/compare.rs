@@ -174,11 +174,6 @@ fn DishPicker(
                 aria_modal: "true",
                 aria_label: "Switch dish",
                 onclick: move |event| event.stop_propagation(),
-                onkeydown: move |event| {
-                    if event.key() == Key::Escape {
-                        on_close.call(());
-                    }
-                },
                 header { class: "sheet-header",
                     button {
                         class: "icon-btn",

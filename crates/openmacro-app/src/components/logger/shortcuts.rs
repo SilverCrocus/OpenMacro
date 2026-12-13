@@ -239,7 +239,6 @@ fn MealList(
         div { class: "sheet-backdrop meal-overlay", onclick: move |_| on_close.call(()),
             section { class: "sheet sheet-short meal-list", role: "dialog", aria_modal: "true", aria_label: "Recent meals",
                 onclick: move |e| e.stop_propagation(),
-                onkeydown: move |e| if e.key() == Key::Escape { on_close.call(()); },
                 header { class: "sheet-header",
                     h2 { "Recent meals" }
                     button { class: "icon-btn", aria_label: "Close recent meals", onclick: move |_| on_close.call(()), Icon { name: "close" } }
@@ -285,7 +284,6 @@ fn MealReview(
         div { class: "sheet-backdrop meal-overlay", onclick: move |_| on_close.call(()),
             section { class: "sheet sheet-short meal-review", role: "dialog", aria_modal: "true", aria_label: "Review meal",
                 onclick: move |e| e.stop_propagation(),
-                onkeydown: move |e| if e.key() == Key::Escape { close(()); },
                 header { class: "sheet-header",
                     button { class: "icon-btn", aria_label: "Back", onclick: move |_| close(()), Icon { name: "left" } }
                     h2 { if saving() { "Save meal" } else { "Review meal" } }

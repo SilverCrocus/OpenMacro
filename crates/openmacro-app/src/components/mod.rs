@@ -87,6 +87,7 @@ pub fn Shell() -> Element {
     // fixed sheet. Remember the caller's position until the last sheet closes.
     navigation::use_navigation(&route, setup);
     insight::use_positions(&route);
+    dialog::use_sheet_focus(covered);
     use_effect(use_reactive((&covered,), |(open,)| {
         if open {
             document::eval("document.documentElement.dataset.returnTop = window.scrollY");
@@ -107,11 +108,11 @@ pub fn Shell() -> Element {
             if setup {
                 start::Start {}
             } else {
-                main { inert: calendar.is_some().then_some(""),
+                main { inert: covered.then_some(""),
                     class: if matches!(route, Route::Dashboard {}) { "content dashboard" } else { "content" },
                     Outlet::<Route> {}
                 }
-                NavBar { inert: calendar.is_some() }
+                NavBar { inert: covered }
             }
             if plate_open {
                 Logger {}
