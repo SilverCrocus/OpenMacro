@@ -12,10 +12,10 @@ Please report security problems privately. Use **Report a vulnerability** on the
 
 ## Verify an Android download
 
-Download the APK and `SHA256SUMS` from the **same [GitHub release](https://github.com/SilverCrocus/OpenMacro/releases)**. Compare the hash of your file to its line in `SHA256SUMS`. With Android SDK Build Tools, also verify the signature. For example, from the download directory on macOS or Linux use the following commands for the 0.12.1 phone APK.
+Download the APK and `SHA256SUMS` from the **same [GitHub release](https://github.com/SilverCrocus/OpenMacro/releases)**. Compare the hash of your file to its line in `SHA256SUMS`. With Android SDK Build Tools, also verify the signature. For example, from the download directory on macOS or Linux use the following commands for the 0.12.2 phone APK.
 
 ```sh
-apk=openmacro-0.12.1-arm64-v8a.apk
+apk=openmacro-0.12.2-arm64-v8a.apk
 shasum -a 256 "$apk"
 apksigner verify --print-certs "$apk"
 ```

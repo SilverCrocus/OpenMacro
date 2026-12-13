@@ -1,6 +1,6 @@
 # Mobile launch checklist
 
-**0.12.1 is a [GitHub Android release](releases/0.12.1.md).** [GitHub APK publishing](DEVELOPMENT.md#releasing) is independent of both stores. Store submission, TestFlight, Play internal testing and purchases are on hold. A local preflight only checks packaging.
+**0.12.2 is a [GitHub Android release](releases/0.12.2.md).** [GitHub APK publishing](DEVELOPMENT.md#releasing) is independent of both stores. Store submission, TestFlight, Play internal testing and purchases are on hold. A local preflight only checks packaging.
 
 ## Decisions before a store build
 

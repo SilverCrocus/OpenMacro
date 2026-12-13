@@ -1,6 +1,6 @@
 # Optional support for OpenMacro
 
-**Proposal only.** [OpenMacro 0.12.1](releases/0.12.1.md) keeps tracking free and lets people connect their own provider. There are no paid products. Consider an optional one-time purchase of extra colours after the free app is ready for store testing. Cost and evaluate any hosted AI service separately.
+**Proposal only.** [OpenMacro 0.12.2](releases/0.12.2.md) keeps tracking free and lets people connect their own provider. There are no paid products. Consider an optional one-time purchase of extra colours after the free app is ready for store testing. Cost and evaluate any hosted AI service separately.
 
 ## What you can try now
 

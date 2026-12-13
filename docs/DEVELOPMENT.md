@@ -141,7 +141,7 @@ xcrun simctl launch booted dev.openmacro.app
 This workflow publishes **Android APKs on GitHub**. [Store publishing](RELEASE.md) is separate.
 
 1. Update `crates/openmacro-app/Cargo.toml` and `Cargo.lock`, the README, feature guide and release notes. Run the tests and both GitHub preflights above. Check an upgrade from the last published build with a sample diary and a separate test signing identity.
-2. Check the numeric version with `scripts/version-code.sh`. The formula is major × 10,000 + minor × 100 + patch. Minor and patch must each be under 100. Version 0.12.1 is build 1201. The iPhone script uses the same default. Set `OPENMACRO_BUILD_NUMBER` for subsequent store uploads of the same marketing version.
+2. Check the numeric version with `scripts/version-code.sh`. The formula is major × 10,000 + minor × 100 + patch. Minor and patch must each be under 100. Version 0.12.2 is build 1202. The iPhone script uses the same default. Set `OPENMACRO_BUILD_NUMBER` for subsequent store uploads of the same marketing version.
 3. Merge the reviewed changes. Confirm the tested commit matches the intended release tree and CI is green. Prepare concise notes in a file outside the checkout. The update card shows the first few lines as plain text. The workflow appends installation links and source credits.
 4. From that clean merged checkout, verify the commit, version and notes before pushing the single annotated tag. Pushing it starts public distribution.
 

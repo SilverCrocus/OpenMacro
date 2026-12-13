@@ -1,6 +1,6 @@
 # Using OpenMacro
 
-This guide covers [0.12.1](releases/0.12.1.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
+This guide covers [0.12.2](releases/0.12.2.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
 
 ## Getting started
 

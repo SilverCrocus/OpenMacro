@@ -3886,7 +3886,7 @@ dependencies = [
 
 [[package]]
 name = "openmacro-app"
-version = "0.12.1"
+version = "0.12.2"
 dependencies = [
  "base64 0.22.1",
  "chrono",
