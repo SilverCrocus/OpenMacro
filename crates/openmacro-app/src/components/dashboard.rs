@@ -10,7 +10,7 @@ use openmacro_core::expenditure::{DayStatus, EstimateStatus};
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 use openmacro_core::targets::MacroTargets;
 
-use super::{Icon, Sparkline, fmt0, grouped};
+use super::{Icon, Sparkline, fmt0, grouped, water};
 use crate::state::{AppState, CoachSnapshot, current_hour, day_totals, today, week_start};
 use crate::{Route, prefs};
 
@@ -326,12 +326,8 @@ pub fn Dashboard() -> Element {
             })
     };
 
-    // Water drunk today (logged from the tile), not the water inside foods.
-    let water_ml: f64 = log
-        .iter()
-        .filter(|e| e.date == today && e.food_id.as_deref() == Some(crate::state::WATER_ID))
-        .map(|e| e.nutrients.get_or_zero(Nutrient::Water))
-        .sum();
+    let water_ml = water::logged_ml(&log, today);
+    let water_sizes = water::sizes(&log);
     let water_goal = state
         .coach_settings
         .read()
@@ -580,18 +576,21 @@ pub fn Dashboard() -> Element {
                 }
             }
             section { class: "card tile tone-water",
-                TileHead { title: "Water", icon: "drop" }
+                div { class: "water-head",
+                    TileHead { title: "Water", icon: "drop" }
+                    water::WaterButton { date: today }
+                }
                 div { class: "tile-num", {grouped(fmt0(water_ml))} span { class: "unit", " / {grouped(fmt0(water_goal))} ml" } }
                 div { class: "bar-track tile-progress",
                     div { class: "bar-fill water-fill", style: "width: {(water_ml / water_goal.max(1.0) * 100.0).min(100.0):.0}%" }
                 }
                 div { class: "water-buttons",
-                    for ml in [250.0, 500.0] {
+                    for ml in water_sizes {
                         button {
                             key: "{ml}",
                             class: "chip",
                             aria_label: "Log {ml} ml of water",
-                            onclick: move |_| state.log_water(today, ml),
+                            onclick: move |_| state.log_water(today, current_hour(), ml),
                             "+{ml}"
                         }
                     }

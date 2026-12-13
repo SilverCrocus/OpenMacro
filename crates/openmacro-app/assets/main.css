@@ -1450,8 +1450,30 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .hour-total { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .see-more { margin: 4px 0 8px; }
 .water-fill { background-color: var(--water); }
-.water-buttons { display: flex; gap: 6px; }
-.water-buttons .chip { flex: 1; }
+.water-head, .water-dialog header, .water-when { display: flex; align-items: center; gap: 8px; }
+.water-head { justify-content: space-between; margin: -12px 0 -4px; }
+.water-head .tile-head { margin: 0; }
+.custom-water { padding: 0; background: none; color: var(--water); font-size: 13px; font-weight: 600; min-height: 44px; }
+.water-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+.water-buttons .chip { flex: 1 0 auto; min-width: 44px; min-height: 44px; padding: 5px 3px; font-weight: 600; }
+.water-buttons .chip[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
+.water-dialog {
+  width: min(360px, calc(100% - 32px));
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 18px 20px 20px;
+  box-shadow: var(--float-shadow);
+}
+.water-dialog::backdrop { background: rgba(0, 0, 0, .58); }
+.water-dialog h2 { flex: 1; margin: 0; }
+.water-dialog .icon-btn { height: 44px; width: 44px; }
+.water-dialog .icon-btn .icon { width: 17px; height: 17px; }
+.water-dialog .field input { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.water-when { justify-content: space-between; padding: 14px 0; }
+.water-when p { margin: 2px 0 0; }
+.water-when select { width: auto; min-height: 44px; }
 .notice { background: var(--surface-2); background: color-mix(in srgb, var(--fat) 10%, var(--surface)); border: 1px solid var(--fat); border-color: color-mix(in srgb, var(--fat) 30%, transparent); padding: 12px 14px; border-radius: 14px; font-size: 14px; }
 
 /* Grouped lists: rows that open their own page, in rounded groups. */

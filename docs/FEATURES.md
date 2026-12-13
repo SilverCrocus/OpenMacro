@@ -68,7 +68,18 @@ The weekly averages use past days with a normal status and positive energy logge
 
 Type a weight, slide the ruler or step by 0.1 kg or lb. The dashboard and check-in start from the last reading. **Save weight** records the value. Choose **Add another** to enter a second reading on the same day. The trend uses their daily average. Open **Weight trend** to review or delete a reading.
 
-Record body fat and 13 circumferences including neck, shoulders, chest, waist, hips and both biceps, forearms, thighs and calves. The body view includes waist-to-height and waist-to-hip ratios. The water tile offers 250 ml and 500 ml shortcuts and a daily goal.
+Record body fat and 13 circumferences including neck, shoulders, chest, waist, hips and both biceps, forearms, thighs and calves. The body view includes waist-to-height and waist-to-hip ratios.
+
+### Log water
+
+On **Dashboard**, tap **+250** or **+500** for a drink in millilitres. Choose **Custom** to enter a different size. The last custom size in your diary becomes a third shortcut. The daily goal is in **Plan**.
+
+For another day, choose the date in **Log** and tap the water drop beside the day status. Choose an hour, enter a whole amount in ml or pick a shortcut, then tap **Log**. You can edit a drink in the timeline or tap **Undo** after logging. Drinks count toward the water goal without changing calories or macros.
+
+<p align="center">
+  <img width="225" alt="Water tile with a 750 ml shortcut and an option to undo the drink" src="screenshots/water-shortcut.png">
+  <img width="225" alt="Logging 600 ml of water at 6 PM on a previous day" src="screenshots/water-log.png">
+</p>
 
 ## Log food
 
