@@ -2,6 +2,7 @@
 //! by itself, such as a second opinion updating a logged meal, with a way
 //! to undo it.
 
+use chrono::NaiveDate;
 use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use openmacro_core::log::LogEntry;
@@ -20,6 +21,12 @@ pub enum Undo {
     Entries {
         remove: Vec<LogEntry>,
         restore: Vec<LogEntry>,
+    },
+    /// Put the same rows back at their original date and hour.
+    Move {
+        moved: Vec<LogEntry>,
+        date: NaiveDate,
+        hour: u32,
     },
 }
 
@@ -53,7 +60,9 @@ impl ToastState {
 impl Undo {
     fn applies(&self, log: &[LogEntry]) -> bool {
         match self {
-            Self::Entries { remove, .. } => crate::second_opinion::untouched(log, remove),
+            Self::Entries { remove, .. } | Self::Move { moved: remove, .. } => {
+                crate::second_opinion::untouched(log, remove)
+            }
         }
     }
 }
@@ -89,13 +98,16 @@ fn undo(state: AppState, undo: Undo) {
                 .collect();
             let ids: Vec<_> = remove.iter().map(|e| e.id).collect();
             state.replace_entries(&ids, restore);
-            crate::feedback::Feedback::Selection.play();
             super::celebrate::clear();
-            show("Undone".into(), None);
-            #[cfg(target_os = "android")]
-            crate::health::sync(state);
+        }
+        Undo::Move { moved, date, hour } => {
+            state.move_entries(&moved, date, hour);
         }
     }
+    crate::feedback::Feedback::Selection.play();
+    show("Undone".into(), None);
+    #[cfg(target_os = "android")]
+    crate::health::sync(state);
 }
 
 #[component]

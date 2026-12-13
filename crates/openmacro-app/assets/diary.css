@@ -102,13 +102,79 @@
   letter-spacing: -.035em;
   line-height: 1.25;
 }
-.diary .entry-sub { white-space: normal; line-height: 1.4; letter-spacing: -.016em; }
+.diary .entry-sub { display: block; white-space: normal; line-height: 1.4; letter-spacing: -.016em; }
 .diary .entry-kcal { font-size: 17px; letter-spacing: -.035em; }
-.diary .entry-open { min-height: 44px; }
+.entry-target, .diary .entry-open {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  min-height: 44px;
+  min-width: 0;
+  flex: 1;
+}
+.entry-target {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.entry-actions { background: none; border: 0; padding: 0; min-height: 44px; }
+.entry-actions .food-icon { pointer-events: none; }
 .diary .entry .icon-btn.small { height: 44px; width: 36px; margin-left: -8px; }
 @media (max-height: 620px) {
   .diary .sticky-head { position: static; }
 }
+
+/* Moving and copying food */
+.log-action .sheet-header { padding-block: 12px 16px; }
+.log-action-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.log-action-title .checkin-title {
+  font-size: 17px;
+  font-weight: 660;
+  letter-spacing: -.03em;
+  margin-bottom: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.log-action .icon-btn { flex: none; }
+.log-choices { display: grid; gap: 8px; }
+.log-choices button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 14px 16px;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -.02em;
+}
+.log-choices small { display: block; margin-top: 2px; font-size: 13px; font-weight: 450; color: var(--muted); }
+.log-choices .icon { color: var(--accent); }
+.log-choices .icon-right { margin-left: auto; width: 16px; color: var(--muted); }
+.log-action .field { min-width: 0; }
+.log-action .field input, .log-action .field select { font-size: 15px; color: var(--text); height: 48px; }
+/* iOS otherwise stretches the native date field into the hour picker. */
+.log-action input[type="date"] { -webkit-appearance: none; appearance: none; max-width: 100%; padding: 0 9px; }
+.log-action .chip { flex: 1; min-height: 40px; padding-inline: 6px; }
+.log-action .copy-names { overflow-wrap: anywhere; }
+.paste-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 7px 4px 7px 14px;
+  background: var(--accent-soft);
+  border-radius: 18px;
+}
+.paste-name { flex: 1; min-width: 0; font-size: 14px; letter-spacing: -.02em; }
+.paste-name span { color: var(--accent); font-size: 12px; font-weight: 550; }
+.paste-name strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.paste-bar select { width: auto; font-size: 14px; padding: 8px; border-radius: 14px; min-height: 44px; }
+.paste-bar .primary { font-size: 14px; padding-inline: 14px; min-height: 44px; }
+.paste-bar .icon-btn { min-height: 44px; }
 
 /* Plan and the targets shared with its settings pages */
 .plan-view .page-header { margin: 0 0 21px; }

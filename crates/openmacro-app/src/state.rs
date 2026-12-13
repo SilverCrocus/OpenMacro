@@ -102,6 +102,31 @@ fn copies_for(entries: &[LogEntry], date: NaiveDate, hour: Option<u32>) -> Vec<L
         .collect()
 }
 
+/// A second opinion may have replaced the meal while the sheet was open.
+/// Find every original before changing any of them, including on Undo.
+fn move_in_log(
+    log: &mut [LogEntry],
+    entries: &[LogEntry],
+    date: NaiveDate,
+    hour: u32,
+) -> Option<Vec<LogEntry>> {
+    let first = entries.first()?;
+    if hour >= 24 || (date, hour) == (first.date, first.hour) {
+        return None;
+    }
+    let positions = entries
+        .iter()
+        .map(|entry| log.iter().position(|e| e == entry))
+        .collect::<Option<Vec<_>>>()?;
+    let mut moved = Vec::with_capacity(entries.len());
+    for i in positions {
+        log[i].date = date;
+        log[i].hour = hour;
+        moved.push(log[i].clone());
+    }
+    Some(moved)
+}
+
 /// Foods staged for logging together at one date and hour.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plate {
@@ -382,12 +407,12 @@ pub const WATER_ID: &str = "water";
 /// The daily water goal when the user hasn't set one.
 pub const DEFAULT_WATER_GOAL_ML: f64 = 2000.0;
 
-/// Entries picked for copying to another day.
+/// A single row (one food or a named meal), or an existing bulk copy shortcut.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Copying {
-    pub entries: Vec<LogEntry>,
-    /// True when copying a whole day, which keeps each entry's time.
-    pub whole_day: bool,
+pub enum LogAction {
+    Selected(Vec<LogEntry>),
+    CopyHour(Vec<LogEntry>),
+    CopyDay(Vec<LogEntry>),
 }
 
 /// Everything saved on the device, read in one go.
@@ -458,8 +483,9 @@ pub struct AppState {
     pub editing: Signal<Option<LogEntry>>,
     /// Body measurements, oldest first.
     pub measurements: Signal<Vec<Measurement>>,
-    /// Entries chosen to copy to another day, if the copy sheet is open.
-    pub copying: Signal<Option<Copying>>,
+    pub log_action: Signal<Option<LogAction>>,
+    /// A snapshot for a single paste, kept only in this diary session.
+    pub clipboard: Signal<Vec<LogEntry>>,
     /// Recipes' ingredients, by food id.
     pub recipes: Signal<BTreeMap<String, Recipe>>,
     /// The recipe whose ingredients are on the plate for editing, if any.
@@ -497,7 +523,8 @@ impl AppState {
             check_in_day: Signal::new(check_in_day),
             check_in_open: Signal::new(false),
             editing: Signal::new(None),
-            copying: Signal::new(None),
+            log_action: Signal::new(None),
+            clipboard: Signal::new(Vec::new()),
             measurements: Signal::new(measurements),
             recipes: Signal::new(recipes),
             recipe_edit: Signal::new(None),
@@ -547,7 +574,8 @@ impl AppState {
         self.recipe_edit.set(None);
         self.check_in_open.set(false);
         self.editing.set(None);
-        self.copying.set(None);
+        self.log_action.set(None);
+        self.clipboard.set(Vec::new());
         self.plate.set(Plate::closed(today()));
         self.selected_date.set(today());
     }
@@ -594,6 +622,8 @@ impl AppState {
     pub fn replace_data(mut self, mut data: Data) {
         crate::components::toast::clear();
         crate::second_opinion::clear(self);
+        self.log_action.set(None);
+        self.clipboard.set(Vec::new());
         if let Some(saved) = self.persist.write().replace_history(&data) {
             data.log = saved;
         }
@@ -817,18 +847,85 @@ impl AppState {
         self.insert_entries(add)
     }
 
-    /// Logs copies of `entries` on `date`, at `hour` or at their own times,
-    /// and shows that day.
-    pub fn copy_entries(mut self, entries: &[LogEntry], date: NaiveDate, hour: Option<u32>) {
-        if self.copying.peek().is_none() || entries.is_empty() {
+    /// Consume the selection once, even if two taps arrive before the redraw.
+    pub fn copy_selection(mut self) {
+        if let Some(LogAction::Selected(entries)) = self.log_action.write().take() {
+            self.clipboard.set(entries);
+            Feedback::Selection.play();
+        }
+    }
+
+    pub fn paste(mut self, date: NaiveDate, hour: u32) {
+        let entries = std::mem::take(&mut *self.clipboard.write());
+        self.copy_entries(&entries, date, Some(hour), "Pasted");
+    }
+
+    fn copy_entries(
+        mut self,
+        entries: &[LogEntry],
+        date: NaiveDate,
+        hour: Option<u32>,
+        action: &str,
+    ) {
+        if entries.is_empty() {
             return;
         }
         let copied = self.insert_entries(copies_for(entries, date, hour));
         let count = copied.len();
-        let noun = if count == 1 { "food" } else { "foods" };
-        Self::show_change(format!("Copied {count} {noun}"), copied);
-        self.copying.set(None);
+        let noun = if count == 1 { "item" } else { "items" };
+        Self::show_change(format!("{action} {count} {noun}"), copied);
         self.selected_date.set(date);
+    }
+
+    pub fn apply_log_action(mut self, date: NaiveDate, hour: u32) {
+        let action = self.log_action.write().take();
+        match action {
+            Some(LogAction::CopyDay(entries)) => self.copy_entries(&entries, date, None, "Copied"),
+            Some(LogAction::CopyHour(entries)) => {
+                self.copy_entries(&entries, date, Some(hour), "Copied")
+            }
+            Some(LogAction::Selected(entries)) => {
+                let Some(source) = entries.first() else {
+                    return;
+                };
+                let Some(moved) = self.move_entries(&entries, date, hour) else {
+                    crate::components::toast::show(
+                        "The log changed. Nothing was moved.".into(),
+                        None,
+                    );
+                    return;
+                };
+                Feedback::Success.play();
+                crate::components::toast::show(
+                    format!(
+                        "Moved to {} · {}",
+                        date.format("%a %-d %b"),
+                        crate::components::hour_label(hour)
+                    ),
+                    Some(crate::components::toast::Undo::Move {
+                        moved,
+                        date: source.date,
+                        hour: source.hour,
+                    }),
+                );
+            }
+            None => {}
+        }
+    }
+
+    /// Move in place so the original IDs, servings and nutrient snapshots survive.
+    pub fn move_entries(
+        mut self,
+        entries: &[LogEntry],
+        date: NaiveDate,
+        hour: u32,
+    ) -> Option<Vec<LogEntry>> {
+        let moved = move_in_log(&mut self.log.write(), entries, date, hour)?;
+        for entry in &moved {
+            self.persist.read().update_entry(entry);
+        }
+        self.selected_date.set(date);
+        Some(moved)
     }
 
     /// Saves new entries, giving each its id, and adds them to the log.
@@ -1119,6 +1216,72 @@ mod tests {
         }
         assert_eq!(copies_for(&entries, tomorrow, None)[0].hour, 11);
         assert!(copies_for(&[], tomorrow, Some(19)).is_empty());
+    }
+
+    #[test]
+    fn copying_one_food_keeps_the_original_meal() {
+        let entries = meal_entries();
+        let tomorrow = date() + Duration::days(1);
+        let mut log = entries.clone();
+        log.extend(copies_for(&entries[..1], tomorrow, Some(8)));
+        assert_eq!(log[..2], entries);
+        assert_eq!(log.len(), 3);
+        assert_eq!(
+            log[2],
+            LogEntry {
+                id: 0,
+                date: tomorrow,
+                hour: 8,
+                ..entries[0].clone()
+            }
+        );
+    }
+
+    #[test]
+    fn moving_one_food_changes_only_its_day_and_hour() {
+        let entries = meal_entries();
+        let tomorrow = date() + Duration::days(1);
+        let mut log = entries.clone();
+        let moved = move_in_log(&mut log, &entries[..1], tomorrow, 0).unwrap();
+        assert_eq!(moved, log[..1]);
+        assert_eq!(
+            log[0],
+            LogEntry {
+                date: tomorrow,
+                hour: 0,
+                ..entries[0].clone()
+            }
+        );
+        assert_eq!(log[1], entries[1]);
+        assert_eq!(day_totals(&log, date()), entries[1].nutrients);
+        assert_eq!(day_totals(&log, tomorrow), entries[0].nutrients);
+    }
+
+    #[test]
+    fn a_meal_can_change_hours_once_and_move_back_intact() {
+        let entries = meal_entries();
+        let mut log = entries.clone();
+        assert!(move_in_log(&mut log, &entries, date(), 11).is_none());
+        assert!(move_in_log(&mut log, &entries, date(), 24).is_none());
+        let moved = move_in_log(&mut log, &entries, date(), 23).unwrap();
+        assert_eq!(log, moved);
+        assert!(log.iter().all(|e| e.hour == 23));
+        assert!(move_in_log(&mut log, &entries, date(), 23).is_none());
+        assert_eq!(move_in_log(&mut log, &moved, date(), 11).unwrap(), entries);
+        assert_eq!(log, entries);
+    }
+
+    #[test]
+    fn a_changed_or_missing_member_prevents_a_partial_move() {
+        let entries = meal_entries();
+        let mut log = entries.clone();
+        log[1].amount = "2 serves".into();
+        let edited = log.clone();
+        assert!(move_in_log(&mut log, &entries, date(), 8).is_none());
+        assert_eq!(log, edited);
+        log.truncate(1);
+        assert!(move_in_log(&mut log, &entries, date(), 8).is_none());
+        assert_eq!(log, entries[..1]);
     }
 
     #[test]

@@ -1241,6 +1241,7 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
         let id = store.insert_log_entry(&entry(12, 8, 400.0)).unwrap();
         let mut changed = store.log_entries().unwrap().remove(0);
+        changed.date = date(13);
         changed.hour = 9;
         changed.amount = "2 serving".into();
         changed.nutrients = NutrientProfile::from_macros(800.0, 0.0, 0.0, 0.0);

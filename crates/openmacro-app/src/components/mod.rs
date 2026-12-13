@@ -57,9 +57,9 @@ pub fn Shell() -> Element {
     let plate_open = state.plate.read().open;
     let check_in_open = (state.check_in_open)();
     let editing = (state.editing)();
-    let copying = (state.copying)();
+    let log_action = (state.log_action)();
 
-    let covered = plate_open || check_in_open || editing.is_some() || copying.is_some();
+    let covered = plate_open || check_in_open || editing.is_some() || log_action.is_some();
     let route = use_route::<Route>();
     // A deep link always wins over first-run setup.
     let deep_link = !matches!(route, Route::Dashboard {});
@@ -113,8 +113,8 @@ pub fn Shell() -> Element {
             if let Some(entry) = editing {
                 edit_entry::EditEntrySheet { key: "{entry.id}", entry }
             }
-            if let Some(copying) = copying {
-                copy::CopySheet { copying }
+            if let Some(action) = log_action {
+                copy::LogActionSheet { action }
             }
             toast::ToastView {}
             celebrate::Celebrations {}

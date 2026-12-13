@@ -108,11 +108,18 @@ Search for an Australian suburb or postcode or use the device's location. Search
 
 Tap a dish to adjust its serving, tap the venue to browse its menu, or use **Log** or **Add** for the portion shown. Places without a published menu offer optional AI menu estimates for review. See [Near me](EAT_OUT_NEAR_ME.md#current-experience) for coverage and limitations.
 
-### Change or copy an entry
+### Change, move or copy an entry
 
-Tap a logged item to change its amount or time. Quick adds let you edit energy and macros. Remove a single food or a grouped meal, or copy an hour or a whole day to another date.
+Tap a food's name to edit its amount or time. Quick adds also let you edit energy and macros.
 
-After logging a serving, plate, repeat or water, or copying food, the confirmation offers Undo for eight seconds. Opening another sheet hides the confirmation. Undo only removes the exact entries from that action. An intervening edit protects the whole group.
+Press and hold a food or tap its picture. For a grouped meal, hold the meal to act on all its foods, or expand it first to choose one ingredient.
+
+- **Move** changes the day, the hour or both. Pick the destination and tap **Move** to see the entry there.
+- **Copy** keeps the original in place. Choose a day in the week strip, adjust the hour if needed and tap **Paste**. The copy stays in the app until you paste it once, clear it, copy something else or close the app.
+
+Use the copy icon beside an hour or the day status to copy that hour or the whole day. The × beside a food or grouped meal removes it.
+
+After logging, moving or copying food, the confirmation offers **Undo** for eight seconds. Undo returns moved foods to their original day and hour, or removes newly logged or pasted foods. An intervening edit protects the whole group. Opening another sheet hides the confirmation.
 
 ### Custom foods and recipes
 
