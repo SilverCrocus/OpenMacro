@@ -19,13 +19,71 @@ use openmacro_core::trend::{self, TrendPoint, TrendSmoothing, WeighIn};
 
 pub use openmacro_core::log::{Goal, LogEntry, Profile, day_totals};
 
-use crate::components::ai_log;
+use crate::components::{ai_log, toast};
 use crate::feedback::Feedback;
 use crate::food_search::FoodRegion;
 use crate::persist::Persistence;
+use crate::prefs::FoodEntryTab;
 
-pub fn today() -> NaiveDate {
+fn local_day() -> NaiveDate {
     Local::now().date_naive()
+}
+
+static DISPLAY_DAY: GlobalSignal<NaiveDate> = Signal::global(local_day);
+
+/// Date-dependent views and memos (including the coach) need a notification
+/// even when no diary data changes. Actions outside a render read the clock
+/// directly, including during startup before the first notification.
+pub fn today() -> NaiveDate {
+    if dioxus::core::ReactiveContext::current().is_some() {
+        DISPLAY_DAY()
+    } else {
+        local_day()
+    }
+}
+
+/// One timer for the app, stopped while hidden. Compute the next local
+/// midnight afresh instead of assuming every day is 24 hours long.
+pub fn use_day_change(mut state: AppState) {
+    use_hook(move || {
+        spawn(async move {
+            let mut events = document::eval(
+                r#"
+                let timer;
+                const refresh = () => {
+                    clearTimeout(timer);
+                    if (document.hidden) return;
+                    dioxus.send(true);
+                    const now = new Date();
+                    const midnight = new Date(now);
+                    midnight.setHours(24, 0, 0, 100);
+                    timer = setTimeout(refresh, midnight - now);
+                };
+                document.addEventListener('visibilitychange', refresh);
+                window.addEventListener('openmacro-resume', refresh);
+                window.addEventListener('pageshow', refresh);
+                window.addEventListener('focus', refresh);
+                refresh();
+                await new Promise(() => {});
+                "#,
+            );
+            while events.recv::<bool>().await.is_ok() {
+                let now = local_day();
+                let previous = *DISPLAY_DAY.peek();
+                if previous != now {
+                    // Follow Today unless a diary edit or copy is underway.
+                    // Plates keep their own date and hour.
+                    if *state.selected_date.peek() == previous
+                        && state.editing.peek().is_none()
+                        && state.log_action.peek().is_none()
+                    {
+                        state.selected_date.set(now);
+                    }
+                    *DISPLAY_DAY.write() = now;
+                }
+            }
+        });
+    });
 }
 
 pub fn current_hour() -> u32 {
@@ -127,12 +185,24 @@ fn move_in_log(
     Some(moved)
 }
 
+/// The editable inputs that travel with a paused plate for this app session.
+/// Preserve decimal text exactly, including a partially typed amount.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PlateDraft {
+    pub tab: FoodEntryTab,
+    pub query: String,
+    pub quick: [String; 6],
+}
+
 /// Foods staged for logging together at one date and hour.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plate {
     pub open: bool,
     /// One opening of the logger can go straight to a particular tool.
-    pub start_tab: Option<crate::prefs::FoodEntryTab>,
+    pub start_tab: Option<FoodEntryTab>,
+    pub paused: Option<PlateDraft>,
+    /// An explicit hour tapped in Log while a different plate is waiting.
+    pub requested: Option<(NaiveDate, u32)>,
     pub date: NaiveDate,
     pub hour: u32,
     pub items: Vec<PlateItem>,
@@ -149,12 +219,37 @@ impl Plate {
         Self {
             open: false,
             start_tab: None,
+            paused: None,
+            requested: None,
             date,
             hour: 8,
             items: Vec::new(),
             meal: None,
             number: 0,
         }
+    }
+
+    pub fn has_draft(&self) -> bool {
+        !self.items.is_empty() || self.paused.is_some()
+    }
+
+    fn open_for(&mut self, date: NaiveDate, hour: u32, specific_hour: bool) {
+        self.open = true;
+        self.start_tab = None;
+        self.requested = None;
+        if !self.has_draft() {
+            self.date = date;
+            self.hour = hour;
+        } else if specific_hour && (date, hour) != (self.date, self.hour) {
+            self.requested = Some((date, hour));
+        }
+    }
+
+    fn finish(&mut self) {
+        self.open = false;
+        self.paused = None;
+        self.requested = None;
+        self.number = self.number.wrapping_add(1);
     }
 
     pub fn totals(&self) -> NutrientProfile {
@@ -512,6 +607,9 @@ impl AppState {
             recipes,
             measurements,
         } = Saved::read(&persist);
+        // Initial values only. Subscribing the app root here would also
+        // re-render static document metadata at every date change.
+        let date = local_day();
         Self {
             new_install,
             region: Signal::new(region),
@@ -535,8 +633,8 @@ impl AppState {
             profile: Signal::new(data.profile),
             goal: Signal::new(data.goal),
             program: Signal::new(data.program),
-            plate: Signal::new(Plate::closed(today())),
-            selected_date: Signal::new(today()),
+            plate: Signal::new(Plate::closed(date)),
+            selected_date: Signal::new(date),
             persist: Signal::new(persist),
         }
     }
@@ -642,39 +740,37 @@ impl AppState {
     }
 
     pub fn open_plate(mut self, date: NaiveDate, hour: u32) {
-        let mut plate = self.plate.write();
-        plate.open = true;
-        plate.start_tab = None;
-        plate.date = date;
-        plate.hour = hour;
+        self.plate.write().open_for(date, hour, false);
+    }
+
+    pub fn open_hour(mut self, date: NaiveDate, hour: u32) {
+        self.plate.write().open_for(date, hour, true);
     }
 
     /// The dashboard shortcut reuses the saved area and filters. Keep the
     /// original date and time if the sheet already holds an unfinished meal.
     pub fn open_nearby(mut self, date: NaiveDate, hour: u32) {
         let mut plate = self.plate.write();
-        if plate.items.is_empty() {
-            plate.date = date;
-            plate.hour = hour;
-        }
-        plate.start_tab = Some(crate::prefs::FoodEntryTab::EatOut);
-        plate.open = true;
+        plate.open_for(date, hour, false);
+        plate.start_tab = Some(FoodEntryTab::EatOut);
         let mut near = crate::places::NEAR_ME.write();
         near.open = true;
         near.place = None;
     }
 
     /// Hides the logging sheet but keeps what's on the plate for later.
-    pub fn hide_plate(mut self) {
-        self.plate.write().open = false;
+    pub fn hide_plate(mut self, draft: Option<PlateDraft>) {
+        let mut plate = self.plate.write();
+        plate.open = false;
+        plate.requested = None;
+        plate.paused = draft;
     }
 
     pub fn close_plate(mut self) {
         let mut plate = self.plate.write();
-        plate.open = false;
+        plate.finish();
         plate.items.clear();
         plate.meal = None;
-        plate.number = plate.number.wrapping_add(1);
         self.recipe_edit.set(None);
     }
 
@@ -797,14 +893,17 @@ impl AppState {
     }
 
     fn commit_plate(mut self) -> Vec<LogEntry> {
+        // A delayed camera or shortcut action must never log recipe ingredients.
+        if self.recipe_edit.peek().is_some() {
+            return Vec::new();
+        }
         let (number, date, hour, items, meal) = {
             let mut plate = self.plate.write();
             if !plate.open || plate.items.is_empty() {
                 return Vec::new();
             }
             let number = plate.number;
-            plate.open = false;
-            plate.number = plate.number.wrapping_add(1);
+            plate.finish();
             let meal = plate.meal.take();
             (
                 number,
@@ -960,22 +1059,22 @@ impl AppState {
         food
     }
 
-    /// Logs a drink of water now, as a zero-energy entry with the Water nutrient.
-    pub fn log_water(self, date: NaiveDate, ml: f64) {
+    /// Logs a drink of water at the chosen hour, as a zero-energy entry with the Water nutrient.
+    pub fn log_water(self, date: NaiveDate, hour: u32, ml: u16) {
         let entry = LogEntry {
             id: 0,
             date,
-            hour: current_hour(),
+            hour,
             name: "Water".into(),
-            amount: format!("{} ml", ml.round()),
+            amount: format!("{ml} ml"),
             nutrients: NutrientProfile::new()
                 .with(Nutrient::Energy, 0.0)
-                .with(Nutrient::Water, ml),
+                .with(Nutrient::Water, f64::from(ml)),
             food_id: Some(WATER_ID.into()),
             meal: None,
         };
         let logged = self.insert_entries(vec![entry]);
-        Self::show_logged(&format!("{} ml water", ml.round()), logged);
+        Self::show_logged(&format!("{ml} ml water"), logged);
     }
 
     /// Saves a recipe; it becomes a food in the Library and search.
@@ -1030,6 +1129,9 @@ impl AppState {
 
     /// Puts a recipe's ingredients on the plate to change them.
     pub fn edit_recipe(mut self, id: &str) {
+        if !self.plate.peek().items.is_empty() || self.recipe_edit.peek().is_some() {
+            return;
+        }
         let Some(recipe) = self.recipes.read().get(id).cloned() else {
             return;
         };
@@ -1085,23 +1187,90 @@ impl AppState {
 
     /// Replaces a logged entry's amount, nutrients and hour.
     pub fn update_entry(mut self, id: i64, hour: u32, item: PlateItem) {
-        let mut log = self.log.write();
-        let Some(entry) = log.iter_mut().find(|e| e.id == id) else {
+        let Some(before) = self.editing.peek().clone().filter(|e| e.id == id) else {
             return;
         };
-        entry.hour = hour;
-        entry.name = item.name;
-        entry.amount = item.amount;
-        entry.nutrients = item.nutrients;
-        entry.food_id = item.food_id;
-        self.persist.read().update_entry(entry);
-        drop(log);
         self.editing.set(None);
+        let after = LogEntry {
+            hour,
+            name: item.name,
+            amount: item.amount,
+            nutrients: item.nutrients,
+            food_id: item.food_id,
+            ..before.clone()
+        };
+        if before == after {
+            return;
+        }
+        if !self.save_edit(&before, &after) {
+            toast::show(
+                "Couldn't save the edit. Check the log and try again.".into(),
+                None,
+            );
+            return;
+        }
+        Feedback::Success.play();
+        toast::show(
+            format!("Updated {}", after.name),
+            Some(toast::Undo::Edit {
+                before: Box::new(before),
+                after: Box::new(after),
+            }),
+        );
     }
 
-    pub fn delete_entry(mut self, id: i64) {
-        self.persist.read().delete_entry(id);
-        self.log.write().retain(|e| e.id != id);
+    /// A second opinion can arrive while the editor or the Undo message is open.
+    pub fn save_edit(mut self, before: &LogEntry, after: &LogEntry) -> bool {
+        let mut log = self.log.write();
+        let Some(slot) = log.iter_mut().find(|e| *e == before) else {
+            return false;
+        };
+        if after.id != before.id || !self.persist.read().update_entry(after) {
+            return false;
+        }
+        *slot = after.clone();
+        true
+    }
+
+    pub fn delete_entries(mut self, entries: &[LogEntry]) {
+        if !crate::second_opinion::untouched(&self.log.peek(), entries) {
+            return;
+        }
+        let ids: Vec<_> = entries.iter().map(|e| e.id).collect();
+        if !self.persist.write().set_entries_deleted(&ids, true) {
+            toast::show("Couldn't delete. Nothing was removed.".into(), None);
+            return;
+        }
+        let mut deleted = Vec::with_capacity(entries.len());
+        let mut position = 0;
+        self.log.write().retain(|entry| {
+            let remove = ids.contains(&entry.id);
+            if remove {
+                deleted.push((position, entry.clone()));
+            }
+            position += 1;
+            !remove
+        });
+        let message = if entries.len() == 1 {
+            format!("Deleted {}", entries[0].name)
+        } else {
+            format!("Deleted {} items", entries.len())
+        };
+        Feedback::Selection.play();
+        toast::show(message, Some(toast::Undo::Deleted(deleted)));
+    }
+
+    pub fn restore_deleted(mut self, deleted: Vec<(usize, LogEntry)>) -> bool {
+        let ids: Vec<_> = deleted.iter().map(|(_, e)| e.id).collect();
+        if !self.persist.write().set_entries_deleted(&ids, false) {
+            return false;
+        }
+        let mut log = self.log.write();
+        for (position, entry) in deleted {
+            let index = position.min(log.len());
+            log.insert(index, entry);
+        }
+        true
     }
 
     pub fn add_weigh_in(mut self, date: NaiveDate, kg: f64) {
@@ -1195,6 +1364,48 @@ mod tests {
             ..rice.clone()
         };
         vec![rice, sauce]
+    }
+
+    #[test]
+    fn opening_a_different_hour_requires_a_choice_without_moving_the_food() {
+        let mut plate = Plate::closed(date());
+        plate.open_for(date(), 13, true);
+        plate.append_meal(&meal_entries(), &[]);
+        plate.open = false;
+        let snapshot = plate.clone();
+        let next = date() + Duration::days(1);
+        plate.open_for(next, 17, true);
+        assert_eq!(plate.requested, Some((next, 17)));
+        assert_eq!((plate.date, plate.hour), (date(), 13));
+        assert_eq!(plate.items, snapshot.items);
+        assert_eq!(plate.meal, snapshot.meal);
+        plate.open_for(next, 17, false);
+        assert_eq!(plate.requested, None);
+        assert_eq!((plate.date, plate.hour), (date(), 13));
+        plate.open_for(date(), 13, true);
+        assert_eq!(plate.requested, None);
+    }
+
+    #[test]
+    fn a_paused_form_counts_as_a_draft_until_logged_or_discarded() {
+        let mut plate = Plate::closed(date());
+        let mut draft = PlateDraft {
+            tab: FoodEntryTab::QuickAdd,
+            ..PlateDraft::default()
+        };
+        draft.quick[1] = "12.".into();
+        plate.paused = Some(draft.clone());
+        let next = date() + Duration::days(1);
+        plate.open_for(next, 18, true);
+        assert_eq!(plate.requested, Some((next, 18)));
+        assert_eq!(plate.paused, Some(draft));
+        let before = plate.number;
+        plate.finish();
+        assert!(!plate.open && !plate.has_draft() && plate.requested.is_none());
+        assert_ne!(plate.number, before);
+        plate.open_for(next, 18, true);
+        assert_eq!((plate.date, plate.hour), (next, 18));
+        assert_eq!(plate.requested, None);
     }
 
     #[test]

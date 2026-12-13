@@ -1,6 +1,6 @@
 # Using OpenMacro
 
-This guide covers [0.12.2](releases/0.12.2.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
+This guide covers [0.13.0](releases/0.13.0.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
 
 ## Getting started
 
@@ -41,11 +41,24 @@ Version 0.12.0 opts out of Android cloud backup. Keep your own JSON copy before 
 
 The **+** button opens a new plate for the day shown in Log or for today on other tabs. Returning to a plate with food on it keeps its date and hour.
 
+Use the back arrow or Android Back to return to the screen and scroll position you came from. For example, opening Weight trend from Plan takes you back to Plan. Tap the current tab again to jump to the top of a long list.
+
+On Android and in the web preview, use **Tab** and **Shift + Tab** on a keyboard to move through the open sheet. **Escape** goes back one step. Closing a meal review returns you to the meal you selected. Closing the logger returns you to the button you used to open it.
+
 ## Dashboard
 
 The Midnight Mint dashboard shows today's energy left or over, eaten and targeted. The pink, yellow and blue arcs show protein, fat and carbs. The numbers below the dial give exact amounts. Open **Near me** to find a meal or tap a day in the weekly grid to open its log.
 
 Scroll down for weigh-in, habits, water, nutrient and body measurements, energy balance and the charts for your plan.
+
+### Leaving the app open overnight
+
+Dashboard refreshes at local midnight and when you return to the app. If Log was showing today, it follows the new day. A day you chose in the past or future stays selected. A meal, drink or diary edit in progress keeps its original date. Tapping a block of empty hours in today's Log uses the current hour when it falls in that block.
+
+<p align="center">
+  <img width="225" alt="Sunday’s dashboard just before midnight" src="screenshots/sunday-night.png">
+  <img width="225" alt="The same diary on Monday with a new week and Monday’s own totals" src="screenshots/monday-morning.png">
+</p>
 
 ### Reviewing progress
 
@@ -53,19 +66,47 @@ Tap **This week** on Dashboard to compare energy, protein, fat or carbs with the
 
 In Weight trend, Expenditure, Energy balance, Calories and macros and Goal progress, choose a date range and a grouping. Tap or drag across the plot, press an arrow or use the keyboard slider to read the value on a specific date. A separate figure shows scale weight, the likely range, a target or a projection where relevant. A weekly or monthly reading is the average of the data in that part of the selected range. The summary below always covers the whole range.
 
+In **Calories and macros** or **Energy balance**, select **Daily**, choose a date and tap **Open food log**. Make a correction and use the link above the date to check the same point on the updated chart. A trip from the weekly review also keeps your week and nutrient selected.
+
+<p>
+  <img width="225" alt="Open the food log for 11 December from a daily protein reading" src="screenshots/chart-day.png">
+  <img width="225" alt="The matching Friday in Log with a link back to Calories and macros" src="screenshots/chart-return.png">
+</p>
+
 The weekly averages use past days with a normal status and positive energy logged. Today, partial days, fasts and missing days stay out of those averages. A change from last week uses only weekdays completed in both weeks. [How the weekly figures are calculated](ALGORITHMS.md#weekly-review-and-chart-readings).
 
 ### Weigh in and track measurements
 
 Type a weight, slide the ruler or step by 0.1 kg or lb. The dashboard and check-in start from the last reading. **Save weight** records the value. Choose **Add another** to enter a second reading on the same day. The trend uses their daily average. Open **Weight trend** to review or delete a reading.
 
-Record body fat and 13 circumferences including neck, shoulders, chest, waist, hips and both biceps, forearms, thighs and calves. The body view includes waist-to-height and waist-to-hip ratios. The water tile offers 250 ml and 500 ml shortcuts and a daily goal.
+Record body fat and 13 circumferences including neck, shoulders, chest, waist, hips and both biceps, forearms, thighs and calves. The body view includes waist-to-height and waist-to-hip ratios.
+
+### Log water
+
+On **Dashboard**, tap **+250** or **+500** for a drink in millilitres. Choose **Custom** to enter a different size. The last custom size in your diary becomes a third shortcut. The daily goal is in **Plan**.
+
+For another day, choose the date in **Log** and tap the water drop beside the day status. Choose an hour, enter a whole amount in ml or pick a shortcut, then tap **Log**. You can edit a drink in the timeline or tap **Undo** after logging. Drinks count toward the water goal without changing calories or macros.
+
+<p align="center">
+  <img width="225" alt="Water tile with a 750 ml shortcut and an option to undo the drink" src="screenshots/water-shortcut.png">
+  <img width="225" alt="Logging 600 ml of water at 6 PM on a previous day" src="screenshots/water-log.png">
+</p>
 
 ## Log food
 
 **Log** groups entries by hour. Use the week strip to change dates, switch between eaten and remaining amounts, or tap **+** beside an hour to start there. You can mark a day partial or fasted.
 
-With an empty plate, **Log** records the displayed portion directly. Tap the food name first to change its amount or unit. Use **Add to plate** to build a meal. With a draft or while editing a recipe, **Add** keeps items on the plate. Check the date, hour and total before logging. Back keeps your draft. Discard asks for confirmation.
+### Choose a day
+
+Tap the **Food log** heading or the date that replaces it. A dot marks a day with a diary entry or a day marked partial or fasted. Use the month arrows, tap a date or jump straight to **Yesterday**, **Today** or **Tomorrow**. The keyboard arrows move by one day or one week. Press Enter to choose or Escape to cancel.
+
+In the food logger, tap the date beside the time to change when the whole plate will be logged. You keep the hour, search and portions. The totals update for that day. Nothing goes into the diary until you log it.
+
+<img width="240" alt="Calendar with a dot under each recorded day and shortcuts for yesterday, today and tomorrow" src="screenshots/diary-calendar.png">
+
+### Build a plate
+
+With an empty plate, **Log** records the displayed portion directly. Tap the food name first to change its amount or unit. Use **Add to plate** to build a meal. With a draft or while editing a recipe, **Add** keeps items on the plate. Check the date, hour and total before logging.
 
 | Tab | What you can do |
 | --- | --- |
@@ -76,11 +117,47 @@ With an empty plate, **Log** records the displayed portion directly. Tap the foo
 | **Quick Add** | Enter energy in kcal or kJ and optional protein, fat, carbs and alcohol in grams. Check the energy implied by the macros. |
 | **Library** | Create, find and edit your foods and recipes. |
 
+### Put a plate aside
+
+Close the logger and choose **Keep for later**, or use Android Back. Tap **+** to resume the same plate, search and Quick Add fields. The badge counts staged items. A dot means there is an unfinished entry with no staged items. Drafts last for the current app session only. Log your food before quitting the app.
+
+If you tap a different hour in Log, choose **Keep original time** or **Move to** the new time. Neither action logs the food. To start over, close the logger and choose **Discard draft**. Finish or discard the current draft before editing a saved recipe, since the recipe editor uses the plate for its ingredients.
+
+<p>
+  <img width="225" alt="Keep a plate and Quick Add for later or discard the draft" src="screenshots/keep-plate.png">
+  <img width="185" alt="Keep the original time or move a draft to another hour" src="screenshots/move-plate.png">
+</p>
+
+### Searching for food
+
+Type a name in **Search** or **Library**. Tap the keyboard’s search key to see more results, or the **×** in the search box to start a new search with the keyboard open.
+
+Tap a result to choose the amount and unit. **Share of daily targets** shows how much of the selected day’s energy, protein, fat and carbohydrate targets that portion would supply. You can enter fractions on the keypad, such as **1 / 2** for half a banana.
+
+<p align="center">
+  <img width="225" alt="Searching for chocolate chip cookies with the Android keyboard open" src="screenshots/typing.png">
+  <img width="225" alt="An iPhone showing a banana portion and the selected day’s targets above the keypad" src="screenshots/portion-targets.png">
+</p>
+
+### When search finds no matches
+
+Choose **Quick Add** for a one-off entry or **Create food** to keep it in Library. Both start with the name you searched for. Tap **Search** to return to the results. If you save a food with a different name, Search shows the new name.
+
+Quick Add keeps your inputs while you switch tabs. If you start an entry and then find another food, tap **Add** to put it on the plate. **Review Quick Add** takes you back to the unfinished entry. **Clear form** starts over and leaves the plate alone. **Log all** includes the Quick Add entry and the plate in the preview and the diary. **Undo** removes that whole log together.
+
+<p>
+  <img width="225" alt="Search offers Quick Add or Create food for pear crumble" src="screenshots/search-miss.png">
+  <img width="225" alt="Review Quick Add after adding a banana from Search" src="screenshots/quick-review.png">
+  <img width="225" alt="Log all includes the banana on the plate and the pear crumble in Quick Add" src="screenshots/search-plate.png">
+</p>
+
 ### Photograph a meal
 
 After setting up AI logging, tap **+ → AI**. Use the whole screen to frame your meal. Tap **Describe** to add details such as the amount of cooking oil, or **Photos** to choose an existing picture.
 
 Tapping the shutter or choosing a picture in the camera sends the photo and any note to your selected service. The preview fills the screen, so the full photo sent for analysis can include more at the edges. The calorie ring appears with the estimate. Review the foods and portions before logging.
+
+Choose **Retake** to replace the last photo’s estimate. The existing foods stay on the plate until the new estimate succeeds. Use **Add another food** to include both photos. If a request fails, **Try again** resends the same details, including any correction.
 
 <img width="480" alt="The same meal in the previous circular viewfinder and the new full-screen camera" src="screenshots/meal-camera-comparison.png">
 
@@ -133,12 +210,24 @@ Press and hold a food or tap its picture. For a grouped meal, hold the meal to a
 
 Use the copy icon beside an hour or the day status to copy that hour or the whole day. The × beside a food or grouped meal removes it.
 
-After logging, moving or copying food, the confirmation offers **Undo** for eight seconds. Undo returns moved foods to their original day and hour, or removes newly logged or pasted foods. An intervening edit protects the whole group. Opening another sheet hides the confirmation.
+### Undo a change
+
+Tap **Undo** within eight seconds of the latest change. Deleting a whole meal still asks first. Undo restores every ingredient together, in its original order. After an edit, Undo brings back the previous portion, nutrients and hour, including for quick adds and water.
+
+Undo also returns moved foods to their original day and hour or removes newly logged or pasted foods. A later change replaces the previous confirmation. Opening a sheet hides it without pausing the timer.
+
+<img width="240" alt="Food log after deleting oats, with Undo above the navigation bar" src="screenshots/diary-undo.png">
 
 ### Custom foods and recipes
 
 - In **Library**, create a food with a name, optional brand and barcode. Enter the label values per serving, 100 g or 100 ml. Use Australian or US formats, kJ or kcal, salt or sodium. Save the food or add it straight to the plate. Copy an existing food to make an editable version.
-- Put at least two ingredients on a plate, choose **Save as recipe**, enter a name and the number of servings and add an optional cooked weight. Log by serving, by recipe or by weight when available. Editing a recipe from Library puts the ingredients back on the plate. **Update recipe** keeps previous log entries intact.
+- Put at least two ingredients on a plate, choose **Save as recipe**, enter a name and the number of servings and add an optional cooked weight. Log by serving, by recipe or by weight when available. When you edit a recipe in Library, the header shows its name and the plate shows the ingredient totals. **Update recipe** leaves your diary unchanged.
+- Tap the bin beside a saved food or recipe to review its name before deleting it. **Cancel** or Android Back keeps the item. Deleting it also removes it from Favorites. Previous diary entries and food already on the plate stay in place.
+
+<p align="center">
+  <img width="225" alt="Editing the ingredients in a banana oat bowl" src="screenshots/recipe-edit.png">
+  <img width="225" alt="Confirm deleting a saved oat slice from Library and Favorites while keeping past entries" src="screenshots/library-delete.png">
+</p>
 
 ## Food and nutrient data
 

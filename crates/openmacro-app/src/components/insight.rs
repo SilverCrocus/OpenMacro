@@ -118,6 +118,27 @@ impl Metric {
     }
 }
 
+/// Preserve a review or chart while inspecting a day or the weight trend.
+/// Starting a new trip from a main tab always opens the current week.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Positions {
+    review: Option<(NaiveDate, Macro)>,
+    pub day: Option<NaiveDate>,
+}
+
+pub(super) fn use_positions(route: &Route) {
+    let mut positions = use_context_provider(|| Signal::new(Positions::default()));
+    use_effect(use_reactive((route,), move |(route,)| {
+        if !matches!(route, Route::Insight { .. } | Route::FoodLog {}) {
+            positions.set(Positions::default());
+        }
+    }));
+}
+
+pub(super) fn title(slug: &str) -> Option<&'static str> {
+    Metric::from_slug(slug).map(|metric| metric.title())
+}
+
 /// The dashboard link for each page.
 pub fn route(slug: &str) -> Route {
     Route::Insight {
@@ -138,9 +159,7 @@ pub fn Insight(metric: String) -> Element {
     rsx! {
         div { class: "insights",
             header { class: "page-header insight-header",
-                Link { to: Route::Dashboard {}, class: "icon-btn", aria_label: "Back to dashboard",
-                    Icon { name: "left" }
-                }
+                super::BackLink {}
                 h1 { "{metric.title()}" }
                 if has_chart {
                     label { class: "bucket-menu",
@@ -1327,6 +1346,7 @@ fn MeasurementForm() -> Element {
     let state = use_context::<AppState>();
     let mut kind = use_signal(|| MeasurementKind::Waist);
     let mut text = use_signal(String::new);
+    let mut revision = use_signal(|| 0u32);
     let mut saved = use_signal(|| None::<String>);
     let unit = if kind().is_length() {
         prefs::length_symbol()
@@ -1373,14 +1393,16 @@ fn MeasurementForm() -> Element {
                 }
                 label { class: "field",
                     span { "Today ({unit})" }
-                    input {
-                        r#type: "text",
-                        "inputmode": "decimal",
-                        value: "{text}",
-                        oninput: move |e| {
-                            text.set(e.value());
-                            saved.set(None);
-                        },
+                    for version in [revision()] {
+                        input { key: "{version}",
+                            r#type: "text",
+                            "inputmode": "decimal",
+                            initial_value: "{text}",
+                            oninput: move |e| {
+                                text.set(e.value());
+                                saved.set(None);
+                            },
+                        }
                     }
                 }
             }
@@ -1394,6 +1416,7 @@ fn MeasurementForm() -> Element {
                         crate::feedback::Feedback::Success.play();
                         saved.set(Some(format!("Saved {} {}.", kind().label().to_lowercase(), measure_text(m.kind, v))));
                         text.set(String::new());
+                        revision += 1;
                     }
                 },
                 "Save"

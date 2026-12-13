@@ -279,7 +279,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   height: var(--tabbar-h);
   padding: 0 6px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* Let Dashboard borrow room from shorter labels when text is enlarged. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(44px, 1fr) minmax(50px, 1fr) repeat(2, minmax(44px, 20%));
   align-items: center;
   background: var(--tabbar-bg);
   backdrop-filter: blur(20px) saturate(1.5);
@@ -539,10 +540,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .food-logger::before { display: none; }
 /* Keep the plate mounted so Save and Cancel return to the same row. */
 .food-logger.portion-open > .plate { display: none; }
-.food-logger .sheet-header { gap: 8px; padding: 18px 20px 4px; border: 0; flex: none; }
+.food-logger .sheet-header { flex-wrap: wrap; gap: 8px; padding: 18px 20px 4px; border: 0; flex: none; }
 .food-logger .sheet-header > .icon-btn { width: 38px; height: 38px; background: var(--surface); border: 1px solid var(--border); }
 .food-logger .sheet-when { gap: 2px; font-size: 14px; font-weight: 620; letter-spacing: -.03em; white-space: nowrap; }
-.food-logger .sheet-when .muted { color: var(--text); }
+.recipe-heading { flex: 1; min-width: 0; line-height: 1.25; }
+.recipe-heading .muted { display: block; font-size: 12px; }
+.recipe-heading strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; letter-spacing: -.02em; }
 .food-logger .sheet-when select { background: transparent; padding: 7px 2px; font-weight: 620; font-size: inherit; border: 0; }
 .food-logger .sheet-total { display: flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: -.025em; white-space: nowrap; }
 .food-logger .sheet-total .ring-fill { stroke: var(--plot-kcal); }
@@ -643,7 +646,7 @@ html:has(.sheet-open) { overflow-y: hidden; overscroll-behavior-y: none; }
 .plate-head h3 { margin: 0; color: var(--text); }
 
 /* All six ways to add food in one row: a symbol above each name. */
-.sheet-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; padding: 8px 10px; border-bottom: 1px solid var(--hairline); }
+.sheet-tabs { display: grid; grid-template-columns: repeat(6, minmax(min-content, 1fr)); gap: 2px; padding: 8px 10px; border-bottom: 1px solid var(--hairline); }
 .sheet-tabs button {
   border: none;
   background: transparent;
@@ -655,12 +658,14 @@ html:has(.sheet-open) { overflow-y: hidden; overscroll-behavior-y: none; }
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  white-space: nowrap;
-  min-width: 0;
+  /* Give longer names room when Android scales text independently of icons. */
+  min-width: min-content;
+  white-space: normal;
+  line-height: 1.15;
 }
 .sheet-tabs .icon { width: 20px; height: 20px; }
 @media (max-width: 360px) {
-  .sheet-tabs { padding: 8px 6px; }
+  .food-logger .sheet-tabs { padding-inline: 5px; }
   .sheet-tabs button { font-size: 10px; letter-spacing: -0.01em; }
 }
 .sheet-tabs button.active { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
@@ -1011,10 +1016,16 @@ html:has(.sheet-open) { overflow-y: hidden; overscroll-behavior-y: none; }
 
 /* Number pad */
 
+/* Keep the keys under the same fingertips when an unfinished fraction
+   briefly empties the nutrition table. Only the keypad needs the safe area. */
+.sheet-body.with-keypad { display: flex; flex-direction: column; padding-bottom: 0; }
+.with-keypad > * { flex: none; }
+.with-keypad > .link-btn { align-self: flex-start; }
+.with-keypad > .nutrients { margin-bottom: 16px; }
 .keypad-dock {
   position: sticky;
   bottom: 0;
-  margin: 16px -16px -16px;
+  margin: auto -16px 0;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid var(--hairline);
@@ -1232,6 +1243,43 @@ html:has(.sheet-open) { overflow-y: hidden; overscroll-behavior-y: none; }
 .library-head .section-title { margin: 0; }
 .library-head .chip { display: inline-flex; align-items: center; gap: 4px; }
 .library-head .chip .icon { width: 16px; height: 16px; }
+.library-items .icon-btn.small { width: 44px; height: 44px; }
+.library-items .icon-btn.small .icon { width: 19px; height: 19px; }
+.dialog-host { display: contents; }
+.app-dialog {
+  width: min(360px, calc(100% - 32px));
+  padding: 22px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: var(--float-shadow);
+  overflow-wrap: anywhere;
+}
+.app-dialog:not([open]) { display: none; }
+.app-dialog::backdrop { background: rgba(0, 0, 0, .58); }
+/* Web views without showModal() need their own backdrop and placement. */
+html.dialog-fallback { overflow: hidden; }
+html.dialog-fallback .content { z-index: auto; }
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, .58);
+}
+.dialog-backdrop .app-dialog[open] {
+  position: static;
+  display: block;
+  max-height: calc(100% - 32px);
+  margin: 0;
+  overflow: auto;
+}
+.library-delete p { margin: 0 0 20px; }
+.library-delete .button-row { justify-content: flex-end; }
+.library-delete button { min-height: 44px; font-weight: 600; }
+.library-delete .delete-confirm { color: var(--danger); background: var(--danger-soft); }
 .energy-row { display: flex; align-items: flex-end; gap: 8px; }
 .energy-row .field { flex: 1; }
 .small-units { margin-bottom: 10px; flex: none; }
@@ -1247,7 +1295,8 @@ html:has(.sheet-open) { overflow-y: hidden; overscroll-behavior-y: none; }
 
 /* Weekly check-in */
 
-.checkin-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.checkin-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.checkin-card > div { flex: 1 1 11em; }
 .checkin-card h2 { margin-bottom: 2px; }
 .checkin-card p { margin: 2px 0 0; }
 .checkin-card button { flex: none; }
@@ -1320,6 +1369,25 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .plate-actions { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
 .plate-buttons { display: flex; gap: 8px; }
 .plate-buttons button { flex: 1; padding: 14px; }
+
+/* A compact phone with the keyboard open may have less than 250px left.
+   Let the actions scroll with Quick Add instead of squeezing out its fields. */
+@media (max-height: 420px) {
+  .food-logger .quick-add-panel {
+    display: block;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .food-logger .quick-add-panel .sheet-body { overflow: visible; }
+  .food-logger .sheet-tabs .icon { display: none; }
+  .food-logger .sheet-tabs button { min-height: 40px; padding-block: 4px; }
+  .food-logger:has(input:focus, textarea:focus) .sheet-total,
+  .food-logger:has(input:focus, textarea:focus) > .plate,
+  .food-logger:has(input:focus, textarea:focus) > .plate-actions .plate-impact { display: none; }
+  .food-logger .plate-actions { gap: 5px; padding-block: 6px; }
+  .food-logger .plate-buttons button { min-height: 44px; padding-block: 7px; }
+}
 
 /* What logging the plate does to the day (see PlateImpact): the plate's
    part of each bar, bright, after the day's so far, dim. */
@@ -1433,8 +1501,21 @@ a.link-tile:active { border-color: var(--accent); transform: scale(0.98); }
 .hour-total { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .see-more { margin: 4px 0 8px; }
 .water-fill { background-color: var(--water); }
-.water-buttons { display: flex; gap: 6px; }
-.water-buttons .chip { flex: 1; }
+.water-head, .water-dialog header, .water-when { display: flex; align-items: center; gap: 8px; }
+.water-head { justify-content: space-between; margin: -12px 0 -4px; }
+.water-head .tile-head { margin: 0; }
+.custom-water { padding: 0; background: none; color: var(--water); font-size: 13px; font-weight: 600; min-height: 44px; }
+.water-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+.water-buttons .chip { flex: 1 0 auto; min-width: 44px; min-height: 44px; padding: 5px 3px; font-weight: 600; }
+.water-buttons .chip[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
+.water-dialog { padding: 18px 20px 20px; }
+.water-dialog h2 { flex: 1; margin: 0; }
+.water-dialog .icon-btn { height: 44px; width: 44px; }
+.water-dialog .icon-btn .icon { width: 17px; height: 17px; }
+.water-dialog .field input { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.water-when { justify-content: space-between; padding: 14px 0; }
+.water-when p { margin: 2px 0 0; }
+.water-when select { width: auto; min-height: 44px; }
 .notice { background: var(--surface-2); background: color-mix(in srgb, var(--fat) 10%, var(--surface)); border: 1px solid var(--fat); border-color: color-mix(in srgb, var(--fat) 30%, transparent); padding: 12px 14px; border-radius: 14px; font-size: 14px; }
 
 /* Grouped lists: rows that open their own page, in rounded groups. */

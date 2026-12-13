@@ -13,7 +13,7 @@ use openmacro_core::places::{Nearby, distance_text, walk_minutes};
 use openmacro_core::targets::MacroTargets;
 
 use super::dashboard::{displayed_left, energy, energy_left};
-use super::logger::{ResultSection, amount_summary};
+use super::logger::{ResultSection, amount_summary, can_log_now};
 use super::menu_snap::SnapTheMenu;
 use super::{Icon, fmt0, food_icon, grouped, macro_tags};
 use crate::back::use_back_handler;
@@ -90,7 +90,7 @@ fn portion(dish: &Dish) -> String {
 #[component]
 fn LogDish(dish: Dish) -> Element {
     let state = use_context::<AppState>();
-    let instant = state.plate.read().items.is_empty() && state.recipe_edit.read().is_none();
+    let instant = can_log_now(state);
     let action = if instant { "Log" } else { "Add" };
     let Some(item) = plate_item(dish.food, dish.amount) else {
         return rsx! {};
@@ -99,7 +99,10 @@ fn LogDish(dish: Dish) -> Element {
         button {
             class: "near-log",
             aria_label: "{action} {dish.food.name}, {item.amount}",
-            onclick: move |_| state.log_serving(item.clone()),
+            onclick: move |_| {
+                if instant { state.log_serving(item.clone()); }
+                else { state.add_to_plate(item.clone()); }
+            },
             "{action}"
         }
     }
@@ -356,7 +359,7 @@ fn Suggested(
     let eaten_width = 100.0 * before / scale;
     let dish_width = 100.0 * kcal / scale;
     let staged = !state.plate.read().items.is_empty();
-    let instant = !staged && state.recipe_edit.read().is_none();
+    let instant = can_log_now(state);
     let action = if instant { "Log" } else { "Add to plate" };
     let count = if current.count > 1 {
         format!("{} × ", current.count)
@@ -491,7 +494,6 @@ fn ChooseOrigin() -> Element {
     let mut busy = use_signal(|| false);
     let mut problem = use_signal(|| None::<&'static str>);
     let mut query = use_signal(String::new);
-    let mut search = use_signal(|| None::<std::rc::Rc<MountedData>>);
     let sample = matches!(db.read().as_ref(), Some(None));
     let found = {
         let guard = db.read();
@@ -568,8 +570,7 @@ fn ChooseOrigin() -> Element {
                     placeholder: "Melbourne or 3000",
                     "autocorrect": "off",
                     "spellcheck": "false",
-                    value: query(),
-                    onmounted: move |e| search.set(Some(e.data())),
+                    initial_value: query(),
                     oninput: move |e| query.set(e.value()),
                 }
                 if !query.read().is_empty() {
@@ -579,9 +580,8 @@ fn ChooseOrigin() -> Element {
                         onmousedown: move |e| e.prevent_default(),
                         onclick: move |_| {
                             query.set(String::new());
-                            if let Some(input) = search.peek().clone() {
-                                spawn(async move { let _ = input.set_focus(true).await; });
-                            }
+                            document::eval("const field = document.getElementById('area-input');
+                                if (field) { field.value = ''; field.focus({ preventScroll: true }); }");
                         },
                         Icon { name: "close" }
                     }

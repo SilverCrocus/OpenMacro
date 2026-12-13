@@ -5,8 +5,8 @@ use openmacro_core::food::Food;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 
 use super::{
-    AppState, FoundFood, Icon, ResultSection, food_icon, hour_label, macro_tags, prefs,
-    use_back_handler,
+    AppState, FoundFood, Icon, ResultSection, can_log_now, food_icon, hour_label, macro_tags,
+    prefs, use_back_handler,
 };
 use crate::repeat_meals::{self, Meal};
 
@@ -22,12 +22,6 @@ pub(super) enum Shelf {
 pub(super) struct MealDialogs {
     list: bool,
     review: Option<Meal>,
-}
-
-fn can_log_now(state: AppState) -> bool {
-    state.plate.read().items.is_empty()
-        && state.recipe_edit.read().is_none()
-        && !crate::components::ai_log::pending()
 }
 
 fn repeat_meal(state: AppState, meal: Meal, instant: bool) {
@@ -48,7 +42,7 @@ pub(super) fn Shortcuts(
     recent: Vec<FoundFood>,
     hint: String,
     mut shelf: Signal<Shelf>,
-    mut query: Signal<String>,
+    on_search: EventHandler<String>,
     mut dialogs: Signal<MealDialogs>,
     on_select: EventHandler<Food>,
 ) -> Element {
@@ -96,7 +90,7 @@ pub(super) fn Shortcuts(
                         div {
                             for (term, art) in examples(plate.hour) {
                                 button { key: "{term}", aria_label: "Search for {term}",
-                                    onclick: move |_| query.set(term.to_string()),
+                                    onclick: move |_| on_search.call(term.to_string()),
                                     {food_icon(art)}
                                     "{term}"
                                 }
@@ -245,7 +239,6 @@ fn MealList(
         div { class: "sheet-backdrop meal-overlay", onclick: move |_| on_close.call(()),
             section { class: "sheet sheet-short meal-list", role: "dialog", aria_modal: "true", aria_label: "Recent meals",
                 onclick: move |e| e.stop_propagation(),
-                onkeydown: move |e| if e.key() == Key::Escape { on_close.call(()); },
                 header { class: "sheet-header",
                     h2 { "Recent meals" }
                     button { class: "icon-btn", aria_label: "Close recent meals", onclick: move |_| on_close.call(()), Icon { name: "close" } }
@@ -291,7 +284,6 @@ fn MealReview(
         div { class: "sheet-backdrop meal-overlay", onclick: move |_| on_close.call(()),
             section { class: "sheet sheet-short meal-review", role: "dialog", aria_modal: "true", aria_label: "Review meal",
                 onclick: move |e| e.stop_propagation(),
-                onkeydown: move |e| if e.key() == Key::Escape { close(()); },
                 header { class: "sheet-header",
                     button { class: "icon-btn", aria_label: "Back", onclick: move |_| close(()), Icon { name: "left" } }
                     h2 { if saving() { "Save meal" } else { "Review meal" } }
@@ -304,7 +296,7 @@ fn MealReview(
                 div { class: "sheet-body",
                     if saving() {
                         label { class: "meal-name", "Meal name"
-                            input { value: "{name}", oninput: move |e| name.set(e.value()) }
+                            input { initial_value: "{name}", oninput: move |e| name.set(e.value()) }
                         }
                         if duplicate {
                             p { class: "error", "Choose a different name. This one is already in your library." }

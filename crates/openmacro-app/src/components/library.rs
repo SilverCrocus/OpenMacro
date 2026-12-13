@@ -12,13 +12,18 @@ use crate::foods::plate_item;
 use crate::state::AppState;
 
 #[component]
-pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<String>>) -> Element {
+pub fn LibraryTab(
+    on_select: EventHandler<Food>,
+    new_barcode: Signal<Option<String>>,
+    plate_busy: bool,
+) -> Element {
     let state = use_context::<AppState>();
     let portions = use_context::<Memo<crate::portions::Portions>>();
     let mut creating = use_signal(|| false);
     let mut editing = use_signal(|| None::<Food>);
+    let mut deleting = use_signal(|| None::<Food>);
     let mut new_barcode = new_barcode;
-    let mut filter = use_signal(String::new);
+    let filter = use_signal(String::new);
     // Every word of the filter must appear in the name or brand.
     let words: Vec<String> = filter()
         .to_lowercase()
@@ -91,16 +96,7 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
     }
 
     rsx! {
-        div { class: "search-box",
-            Icon { name: "search" }
-            input {
-                r#type: "search",
-                aria_label: "Filter your foods",
-                placeholder: "Filter your foods",
-                value: "{filter}",
-                oninput: move |e| filter.set(e.value()),
-            }
-        }
+        logger::SearchBox { query: filter, label: "Filter your foods" }
         if !favorites.is_empty() {
             logger::ResultSection { title: "Favorites", foods: favorites.into_iter()
                 .map(|food| crate::food_search::FoundFood { food, source: "Favorite" }).collect(), on_select }
@@ -119,7 +115,16 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                 "Foods you create appear here and in search. To save a recipe, add at least two ingredients to your plate and tap Save as recipe."
             }
         }
-        ul { class: "results",
+        if plate_busy && foods.iter().any(|food| food.source == FoodSource::Recipe) {
+            p { class: "recipe-busy", role: "status",
+                if state.recipe_edit.read().is_some() {
+                    "Add or remove ingredients above, then tap Update recipe."
+                } else {
+                    "Finish or discard your draft before editing a recipe."
+                }
+            }
+        }
+        ul { class: "results library-items",
             for food in foods {
                 {
                     let summary = {
@@ -136,7 +141,6 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                             _ => rsx! {},
                         }
                     };
-                    let id = food.id.clone();
                     let open = food.clone();
                     let change = food.clone();
                     rsx! {
@@ -154,6 +158,7 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                             button {
                                 class: "icon-btn small",
                                 aria_label: "Edit {food.name}",
+                                disabled: plate_busy && food.source == FoodSource::Recipe,
                                 onclick: move |_| {
                                     if change.source == FoodSource::Recipe {
                                         state.edit_recipe(&change.id);
@@ -166,11 +171,63 @@ pub fn LibraryTab(on_select: EventHandler<Food>, new_barcode: Signal<Option<Stri
                             button {
                                 class: "icon-btn small",
                                 aria_label: "Delete {food.name}",
-                                onclick: move |_| state.delete_custom_food(&id),
-                                Icon { name: "close" }
+                                disabled: state.recipe_edit.read().as_ref() == Some(&food.id),
+                                aria_haspopup: "dialog",
+                                onclick: move |_| deleting.set(Some(food.clone())),
+                                Icon { name: "trash" }
                             }
                         }
                     }
+                }
+            }
+        }
+        if let Some(food) = deleting() {
+            ConfirmDelete {
+                food,
+                on_close: move |_| {
+                    super::dialog::close();
+                    deleting.set(None);
+                }
+            }
+        }
+    }
+}
+
+/// Keep the filtered list mounted underneath the dialog. Cancelling
+/// should return to the same food without losing the search or scroll.
+#[component]
+fn ConfirmDelete(food: Food, on_close: EventHandler<()>) -> Element {
+    let state = use_context::<AppState>();
+    let kind = if food.source == FoodSource::Recipe {
+        "recipe"
+    } else {
+        "food"
+    };
+    let favorite = state.is_favorite(&food.id);
+    rsx! {
+        super::dialog::Dialog {
+            class: "library-delete",
+            title_id: "library-delete-title",
+            description_id: "library-delete-info",
+            on_cancel: on_close,
+            h2 { id: "library-delete-title", "Delete “{food.name}”?" }
+            p { class: "muted", id: "library-delete-info",
+                if favorite {
+                    "This removes the {kind} from Library and Favorites. "
+                } else {
+                    "This removes the {kind} from Library. "
+                }
+                "Your diary entries will stay."
+            }
+            div { class: "button-row",
+                button { onclick: move |_| on_close.call(()), "Cancel" }
+                button {
+                    class: "delete-confirm",
+                    onclick: move |_| {
+                        state.delete_custom_food(&food.id);
+                        on_close.call(());
+                    },
+                    "Delete {kind}"
                 }
             }
         }
@@ -245,6 +302,10 @@ pub(super) fn Field(
 pub(super) fn CustomFoodForm(
     barcode: String,
     on_done: EventHandler<()>,
+    /// A search miss can start a new food and show the saved result in Search.
+    #[props(default)]
+    search_name: Option<String>,
+    #[props(default)] on_created: Option<EventHandler<String>>,
     /// A saved food to edit instead of creating a new one.
     #[props(default)]
     existing: Option<Food>,
@@ -260,6 +321,7 @@ pub(super) fn CustomFoodForm(
     let mut form = use_signal(|| match existing.as_ref().or(template.as_ref()) {
         Some(food) => Input::from_food(food),
         None => Input {
+            name: search_name.clone().unwrap_or_default(),
             barcode: barcode.clone(),
             serving_label: "serving".into(),
             label: if region == FoodRegion::Australia {
@@ -288,6 +350,9 @@ pub(super) fn CustomFoodForm(
                         state.add_to_plate(item);
                     }
                 }
+                if let Some(on_created) = on_created {
+                    on_created.call(saved.name);
+                }
             }
             on_done.call(());
         }
@@ -307,7 +372,7 @@ pub(super) fn CustomFoodForm(
     rsx! {
         button { class: "link-btn", onclick: move |_| on_done.call(()),
             Icon { name: "left" }
-            "Library"
+            if search_name.is_some() { "Search" } else { "Library" }
         }
         h2 { class: "detail-title",
             if existing.is_some() { "Edit food" } else { "New food" }

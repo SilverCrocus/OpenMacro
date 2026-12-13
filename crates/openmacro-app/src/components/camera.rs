@@ -17,7 +17,6 @@ use serde_json::Value;
 use super::ai_log::{self, Phase, ROUND, Second};
 use super::dashboard::{energy, energy_left};
 use super::{Icon, fmt0, hour_label};
-use crate::Route;
 use crate::back::use_back_handler;
 use crate::food_search::Database;
 use crate::state::{AppState, CoachSnapshot, PlateItem, day_totals};
@@ -44,6 +43,7 @@ impl CameraOpen {
     }
 
     pub fn close(self) {
+        ROUND.write().cancel_retake();
         let mut open = self.0;
         open.set(None);
     }
@@ -475,12 +475,14 @@ pub fn CameraScreen(
     let mut set_mode = move |to: Mode| {
         describing.set(false);
         if to == Mode::Barcode {
+            ROUND.write().cancel_retake();
             scan.set(Scan::Scanning);
         }
         open.show(to);
     };
 
     let showing_answer = mode == Mode::Meal && round.phase == Phase::Added;
+    let can_log = super::logger::can_log_plate(state);
     let camera_class = match (mode, &round.phase) {
         (Mode::Barcode, _) => "cam cam-barcode",
         (Mode::Meal, Phase::Asking) => "cam cam-meal asking",
@@ -533,7 +535,7 @@ pub fn CameraScreen(
                     button {
                         class: "cam-round",
                         aria_label: "Retake",
-                        onclick: move |_| ai_log::start_over(),
+                        onclick: move |_| ROUND.write().retake(),
                         Icon { name: "retake" }
                     }
                 } else if live_needed && (live.torch_ok)() {
@@ -609,7 +611,7 @@ pub fn CameraScreen(
                             match scan() {
                                 Scan::Found { code, food, item } => {
                                     let skip_code = code.clone();
-                                    let instant = plate.items.is_empty() && state.recipe_edit.read().is_none() && !ai_log::pending();
+                                    let instant = plate.items.is_empty() && can_log;
                                     let serving = (*item).clone();
                                     let kcal = item.nutrients.get_or_zero(Nutrient::Energy);
                                     let name = food.name.clone();
@@ -706,8 +708,7 @@ pub fn CameraScreen(
                                         class: "primary",
                                         onclick: move |_| {
                                             open.close();
-                                            state.hide_plate();
-                                            navigator().push(Route::MoreSection { section: "ai".into() });
+                                            super::logger::set_up_ai();
                                         },
                                         "Set up AI logging"
                                     }
@@ -746,7 +747,7 @@ pub fn CameraScreen(
                             },
                             Phase::Review => rsx! {
                                 div { class: "cam-buttons wide",
-                                    button { onclick: move |_| ai_log::start_over(), "Retake" }
+                                    button { onclick: move |_| ROUND.write().retake(), "Retake" }
                                     button { class: "primary", onclick: move |_| ai_log::ask(state, None), "Analyse photo" }
                                 }
                             },
@@ -816,16 +817,18 @@ pub fn CameraScreen(
                                         button { class: "cam-round big solid", aria_label: "Add another food", onclick: move |_| ai_log::start_over(),
                                             Icon { name: "plus" }
                                         }
-                                        button { onclick: close,
+                                        button { class: if !can_log { "primary" }, onclick: close,
                                             if count == 1 { "Review 1 item" } else { "Review {count} items" }
                                         }
-                                        button {
-                                            class: "primary",
-                                            onclick: move |_| {
-                                                open.close();
-                                                state.log_plate();
-                                            },
-                                            "Log meal"
+                                        if can_log {
+                                            button {
+                                                class: "primary",
+                                                onclick: move |_| {
+                                                    open.close();
+                                                    state.log_plate();
+                                                },
+                                                "Log meal"
+                                            }
                                         }
                                     }
                                 }
@@ -834,8 +837,8 @@ pub fn CameraScreen(
                                 div { class: "cam-card", role: "alert",
                                     p { "{message}" }
                                     div { class: "cam-buttons",
-                                        button { onclick: move |_| ai_log::start_over(), "Retake" }
-                                        button { class: "primary", onclick: move |_| ai_log::ask(state, ROUND.peek().correction.clone()), "Try again" }
+                                        button { onclick: move |_| ROUND.write().retake(), "Retake" }
+                                        button { class: "primary", onclick: move |_| ai_log::retry(state), "Try again" }
                                     }
                                 }
                             },
@@ -965,10 +968,11 @@ fn SecondNote() -> Element {
 #[component]
 fn Describe(on_close: EventHandler<()>) -> Element {
     let state = use_context::<AppState>();
+    use_back_handler(move |_| on_close.call(()));
     let note = ROUND.read().note.clone();
     let written = !note.trim().is_empty();
     rsx! {
-        div { class: "cam-sheet", role: "dialog", aria_label: "Describe the meal",
+        div { class: "cam-sheet", role: "dialog", aria_modal: "true", aria_label: "Describe the meal",
             label { class: "field",
                 span { class: "cam-sheet-title", "Describe the meal" }
                 textarea {

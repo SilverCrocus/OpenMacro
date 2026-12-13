@@ -1,9 +1,9 @@
-//! The Android back button.
+//! The Android back button and Escape on a keyboard.
 //!
 //! The Android activity only sends Back to the page when the WebView has
 //! history to go back through; otherwise it closes the app. The router keeps
 //! its history in memory, so the WebView has none. So we push a history
-//! entry for each open layer (and one when off the Dashboard). Back pops
+//! entry for each open layer and page above the Dashboard. Back pops
 //! one, and the resulting `popstate` closes the top-most layer: a detail
 //! view, then the sheet behind it, then the tab.
 //!
@@ -29,13 +29,22 @@ pub fn use_back_handler(handler: impl FnMut(()) + 'static) {
     use_drop(move || HANDLERS.write().retain(|(i, _)| *i != id));
 }
 
-/// Wires the system Back button to the open layers; `off_root` is true
-/// when the current screen isn't the Dashboard. Back there returns to it.
+/// Close exactly one overlay. The callback may itself change the stack.
+pub fn close_layer() -> bool {
+    let top = HANDLERS.peek().last().map(|(_, callback)| *callback);
+    if let Some(close) = top {
+        close.call(());
+        true
+    } else {
+        false
+    }
+}
+
+/// Wire system Back to the open layers and their underlying pages.
 #[cfg(target_os = "android")]
-pub fn use_system_back(off_root: bool) {
-    let nav = navigator();
-    // History entries we've pushed: one per open layer, plus one off the
-    // Dashboard. Entries are only pushed as layers open, which is always in
+pub fn use_system_back(pages: usize, on_page_back: Callback) {
+    // History entries we've pushed: one per open layer and underlying page.
+    // Entries are only pushed as layers open, which is always in
     // response to a tap: Chromium makes Back skip entries a page adds
     // without a user gesture, so we never re-push after a Back press.
     let mut pushed = use_signal(|| 0usize);
@@ -55,20 +64,16 @@ pub fn use_system_back(off_root: bool) {
                 // The Back press used up one entry.
                 let left = pushed.peek().saturating_sub(1);
                 pushed.set(left);
-                let top = HANDLERS.peek().last().map(|(_, callback)| *callback);
-                match top {
-                    Some(close) => close.call(()),
-                    None => {
-                        nav.push(crate::Route::Dashboard {});
-                    }
+                if !close_layer() {
+                    on_page_back.call(());
                 }
             }
         });
     });
 
-    let off_root = use_memo(use_reactive((&off_root,), |(off_root,)| off_root));
+    let pages = use_memo(use_reactive((&pages,), |(pages,)| pages));
     use_effect(move || {
-        let depth = HANDLERS.read().len() + usize::from(off_root());
+        let depth = HANDLERS.read().len() + pages();
         let have = *pushed.peek();
         if depth > have {
             document::eval(&format!(

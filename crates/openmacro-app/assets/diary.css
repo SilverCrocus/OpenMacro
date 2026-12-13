@@ -4,9 +4,9 @@
   padding: calc(21px + env(safe-area-inset-top)) 20px 2px;
   border-bottom: 0;
 }
-.diary .page-header { gap: 6px; margin: 0 0 16px; }
+.diary .page-header { flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
 .diary h1, .plan-view h1 { font-size: 29px; font-weight: 710; letter-spacing: -.045em; }
-.diary .header-actions { gap: 5px; }
+.diary .header-actions { margin-left: auto; gap: 5px; }
 .diary .header-actions button, .diary .copy-day {
   padding: 0;
   background: var(--surface);
@@ -56,10 +56,23 @@
 }
 .day-meter span { display: block; height: 100%; background: var(--tone); }
 .day-meter .over { background: var(--danger); }
-.diary .day-status { gap: 10px; margin-bottom: 8px; }
-.diary .day-status-options { background: var(--surface); }
-.diary .day-status-options button { flex: 1 1 auto; padding: 8px 3px; font-size: 12px; font-weight: 550; }
+.diary .day-status { gap: 6px; margin-bottom: 8px; }
+.diary .day-status-options { background: var(--surface); min-width: min-content; }
+.diary .day-status-options button {
+  flex: 1 1 auto;
+  padding: 8px 3px;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: normal;
+  line-height: 1.2;
+}
 .diary .copy-day { color: var(--muted); }
+.diary .diary-water { background: var(--surface); color: var(--water); width: 40px; height: 40px; }
+.diary .diary-water .icon { width: 20px; height: 20px; }
+@media (max-width: 350px) {
+  .diary .day-status-options { gap: 0; }
+  .diary .day-status-options button { padding-inline: 2px; font-size: 11px; }
+}
 .diary .timeline { border-left: 0; margin-left: 0; }
 .diary .hour-row { padding: 4px 0; }
 .diary .hour-row.gap { padding: 2px 0; }
@@ -121,7 +134,12 @@
 .entry-actions .food-icon { pointer-events: none; }
 .diary .entry .icon-btn.small { height: 44px; width: 36px; margin-left: -8px; }
 @media (max-height: 620px) {
-  .diary .sticky-head { position: static; }
+  .diary .sticky-head {
+    position: static;
+    background: var(--bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 /* Moving and copying food */
@@ -365,3 +383,74 @@
 .data-options h3 { color: var(--text); font-size: 17px; letter-spacing: -.03em; margin: 0; }
 .data-options > button { margin: 12px 8px 0 0; }
 .data-options .clear-history { background: none; color: var(--danger); padding-inline: 0; }
+
+/* The diary and the logger share a Monday-first calendar. */
+.date-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+}
+.date-trigger .icon { color: var(--accent); width: 16px; height: 16px; }
+.diary h1 .date-trigger { min-height: 40px; gap: 6px; font-size: clamp(20px, 6.8vw, 29px); line-height: 1.25; }
+.food-logger .date-trigger { min-height: 38px; }
+.food-logger .date-trigger .icon { width: 12px; height: 12px; }
+.date-overlay { z-index: 60; }
+.date-picker .sheet-header { border: 0; padding: 8px 18px 0; }
+.date-picker h2 { flex: 1; font-size: 20px; letter-spacing: -.035em; margin: 0; }
+.date-picker .sheet-body { padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); }
+.date-picker .icon-btn { width: 44px; height: 44px; background: var(--surface); }
+.month-nav { display: flex; align-items: center; justify-content: space-between; }
+.month-nav strong { font-size: 17px; letter-spacing: -.025em; }
+.month-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  place-items: center;
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.month-days span { padding-block: 5px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.month-days button {
+  position: relative;
+  background: transparent;
+  padding: 0;
+  width: 100%;
+  max-width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+}
+.month-days .adjacent { color: var(--muted); font-weight: 450; }
+.month-days [aria-current=date] { border: 1px solid var(--accent); color: var(--accent); }
+.month-days [aria-pressed=true] { background: var(--brand); color: var(--ink); }
+.month-days i, .month-key i { background: var(--accent); width: 5px; height: 5px; border-radius: 50%; }
+.month-days i { position: absolute; bottom: 4px; }
+.month-days [aria-pressed=true] i { background: currentColor; }
+.month-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 8px 0 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.date-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.date-shortcuts button { flex: 1; min-width: min-content; font-size: 13px; font-weight: 620; min-height: 44px; padding: 4px; background: var(--surface); }
+.date-shortcuts button:nth-child(2) { background: var(--accent-soft); color: var(--accent); }
+@media (max-width: 374px) {
+  .date-picker .sheet-body { padding-inline: 9px; }
+  .food-logger .date-trigger { gap: 2px; }
+}
+@media (max-height: 620px) {
+  .month-days button { height: 40px; max-width: 40px; }
+  .month-key { margin: 6px 0 10px; }
+}

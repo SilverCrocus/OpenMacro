@@ -28,6 +28,12 @@ pub enum Undo {
         date: NaiveDate,
         hour: u32,
     },
+    Edit {
+        before: Box<LogEntry>,
+        after: Box<LogEntry>,
+    },
+    /// Original positions preserve the order of ingredients and recent foods.
+    Deleted(Vec<(usize, LogEntry)>),
 }
 
 struct Toast {
@@ -62,6 +68,13 @@ impl Undo {
         match self {
             Self::Entries { remove, .. } | Self::Move { moved: remove, .. } => {
                 crate::second_opinion::untouched(log, remove)
+            }
+            Self::Edit { after, .. } => log.contains(after),
+            Self::Deleted(rows) => {
+                !rows.is_empty()
+                    && rows
+                        .iter()
+                        .all(|(_, row)| !log.iter().any(|e| e.id == row.id))
             }
         }
     }
@@ -102,6 +115,18 @@ fn undo(state: AppState, undo: Undo) {
         }
         Undo::Move { moved, date, hour } => {
             state.move_entries(&moved, date, hour);
+        }
+        Undo::Edit { before, after } => {
+            if !state.save_edit(&after, &before) {
+                show("Couldn't undo the edit.".into(), None);
+                return;
+            }
+        }
+        Undo::Deleted(rows) => {
+            if !state.restore_deleted(rows) {
+                show("Couldn't restore the deleted food.".into(), None);
+                return;
+            }
         }
     }
     crate::feedback::Feedback::Selection.play();
@@ -159,6 +184,26 @@ mod tests {
         assert!(!undo.applies(&data.log));
         data.log.remove(0);
         assert!(!undo.applies(&data.log));
+    }
+
+    #[test]
+    fn undo_requires_the_exact_edit_or_the_entire_deletion() {
+        let data = crate::seed::demo(crate::state::today());
+        let before = data.log[0].clone();
+        let mut after = before.clone();
+        after.hour += 1;
+        let edit = Undo::Edit {
+            before: Box::new(before.clone()),
+            after: Box::new(after.clone()),
+        };
+        assert!(edit.applies(std::slice::from_ref(&after)));
+        assert!(!edit.applies(&data.log));
+        assert!(!edit.applies(&[]));
+        let delete = Undo::Deleted(vec![(0, before), (1, data.log[1].clone())]);
+        assert!(delete.applies(&data.log[2..]));
+        assert!(!delete.applies(&data.log[1..]));
+        assert!(!delete.applies(&[after]));
+        assert!(!Undo::Deleted(vec![]).applies(&[]));
     }
 
     #[test]

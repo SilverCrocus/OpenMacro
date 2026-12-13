@@ -1,7 +1,9 @@
 /* Repeat a meal and food shortcuts */
-/* Android WebView 124 can repaint distant rows over the search field.
-   Only clip the scrolling list. Full-screen meal dialogs are siblings. */
+/* WebViews 124 and 133 can paint distant rows over the search field.
+   Clip the scroll area and give results their own layer. Meal dialogs
+   are siblings of the scroll area so they can still cover the screen. */
 .food-logger > .food-search { contain: paint; }
+.food-search .results { transform: translateZ(0); }
 .repeat-heading, .meal-overlay .sheet-header {
   display: flex;
   justify-content: space-between;
@@ -58,8 +60,11 @@
 .meal-art { position: relative; display: block; flex: none; width: 56px; height: 60px; font-size: 40px; }
 .app .meal-art .food-icon {
   position: absolute;
-  width: 1em;
-  height: 1em;
+  /* Keep enlarged emoji centred in the stack, clear of the meal name. */
+  display: flex;
+  justify-content: center;
+  width: min(1em, 78%);
+  height: min(1em, 78%);
   font-size: inherit;
   filter: drop-shadow(0 2px 2px rgba(5, 10, 24, .26));
 }
@@ -128,7 +133,7 @@
   .repeat-info strong { font-size: 15px; }
   .repeat-time { font-size: 11px; }
   .repeat-info .meal-summary { font-size: 12px; column-gap: 7px; }
-  .meal-art { width: 43px; height: 49px; font-size: 33px; }
+  .meal-art { width: 43px; height: 49px; font-size: 29px; }
   .food-result .meal-art { width: 36px; height: 38px; font-size: 27px; }
   .meal-overlay .sheet-header, .meal-review .sheet-footer { padding-inline: 14px; }
 }
@@ -137,3 +142,62 @@
 @media (max-width: 374px) {
   .food-logger .keypad-dock { margin-inline: -14px; padding-inline: 14px; }
 }
+
+/* From an unsuccessful search, keep the name and offer both local options. */
+.search-miss { margin-top: 23px; }
+.search-miss h3 { color: var(--text); font-size: 20px; letter-spacing: -.035em; margin: 0; }
+.search-miss p { color: var(--muted); font-size: 14px; margin: 5px 0 16px; }
+.search-miss button {
+  display: flex;
+  width: 100%;
+  padding: 15px;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  font-weight: 650;
+  border-radius: 18px;
+  background: var(--surface);
+}
+.search-miss button + button { margin-top: 9px; }
+.search-miss span { flex: 1; }
+.search-miss small { display: block; font-size: 13px; color: var(--muted); font-weight: 450; margin-top: 2px; }
+.search-miss .icon { color: var(--accent); width: 22px; height: 22px; }
+.search-miss .icon-book { color: var(--carbs); }
+.search-miss .icon-right { color: var(--muted); width: 16px; height: 16px; }
+.quick-tools { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.quick-tools strong { font-size: 18px; letter-spacing: -.03em; }
+.quick-tools .link-btn { min-height: 44px; }
+.quick-incomplete { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+@media (max-width: 360px) {
+  .search-miss button { padding: 12px; gap: 9px; }
+  .food-logger .plate-buttons button { padding-inline: 7px; }
+  .plate-impact { grid-template-columns: 1.2fr repeat(3, 1fr); gap: 6px; }
+  .impact-text { font-size: 12px; gap: 2px; }
+}
+@media (max-height: 500px) {
+  .search-miss { margin-top: 10px; }
+  .search-miss p { margin: 2px 0 10px; }
+}
+
+/* Show the count for staged food and a dot for a form without items. */
+.tab-add-badge.paused-dot { width: 14px; min-width: 14px; height: 14px; padding: 0; top: 0; right: 0; }
+.draft-shade { z-index: 27; }
+.draft-choice { outline: none; }
+.draft-choice .sheet-header { justify-content: space-between; border: 0; padding: 13px 20px 8px; }
+.draft-choice .sheet-header h2 { margin: 0; font-size: 22px; letter-spacing: -.035em; }
+.draft-choice .sheet-body { flex: 0 1 auto; padding: 4px 20px calc(18px + env(safe-area-inset-bottom)); }
+.draft-summary { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.draft-summary strong { color: var(--text); margin-right: auto; }
+.draft-summary .icon { color: var(--accent); width: 19px; height: 19px; }
+.draft-choice p { margin: 8px 0 16px; font-size: 15px; line-height: 1.45; color: var(--muted); }
+.draft-choice .sheet-body button { display: block; width: 100%; min-height: 48px; font-size: 15px; font-weight: 620; padding: 10px; }
+.draft-choice .sheet-body button + button { margin-top: 8px; }
+.draft-choice .draft-discard { color: var(--danger); background: var(--danger-soft); }
+.draft-choice .draft-edit { color: var(--muted); background: none; }
+.recipe-busy { color: var(--muted); font-size: 14px; margin: 8px 0 12px; }
+
+/* A labelled, thumb-sized clear button across WebView and WebKit. */
+.food-filter input { flex: 1; min-width: 0; }
+.food-filter input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.food-filter .filter-clear { width: 44px; height: 44px; flex: none; margin-right: -12px; background: transparent; }
+.food-logger .food-filter .filter-clear .icon { width: 18px; height: 18px; color: var(--muted); }

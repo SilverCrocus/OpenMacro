@@ -135,10 +135,20 @@ mod native {
             )
         }
 
-        pub fn update_entry(&self, entry: &LogEntry) {
-            if let Some(store) = &self.store {
-                report("save a food entry", store.update_log_entry(entry));
-            }
+        pub fn update_entry(&self, entry: &LogEntry) -> bool {
+            self.store.as_ref().is_none_or(|store| {
+                report("save a food entry", store.update_log_entry(entry)).is_some()
+            })
+        }
+
+        pub fn set_entries_deleted(&mut self, ids: &[i64], deleted: bool) -> bool {
+            self.store.as_mut().is_none_or(|store| {
+                report(
+                    "change food entries",
+                    store.set_log_entries_deleted(ids, deleted),
+                )
+                .unwrap_or(false)
+            })
         }
 
         pub fn delete_entry(&self, id: i64) {
@@ -737,7 +747,13 @@ mod web {
             None
         }
 
-        pub fn update_entry(&self, _entry: &LogEntry) {}
+        pub fn update_entry(&self, _entry: &LogEntry) -> bool {
+            true
+        }
+
+        pub fn set_entries_deleted(&mut self, _ids: &[i64], _deleted: bool) -> bool {
+            true
+        }
 
         pub fn delete_entry(&self, _id: i64) {}
 

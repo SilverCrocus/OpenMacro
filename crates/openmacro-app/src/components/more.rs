@@ -44,7 +44,7 @@ pub fn More() -> Element {
             header { class: "page-header",
                 h1 { "More" }
             }
-            Link { to: page("profile"), class: "card profile-card",
+            super::PageLink { to: page("profile"), class: "card profile-card",
                 span { class: "profile-avatar", Icon { name: "brand" } }
                 span { class: "profile-text",
                     span { class: "profile-name", "Your profile" }
@@ -129,6 +129,14 @@ fn health_value() -> String {
     String::new()
 }
 
+pub(super) fn parent(section: &str) -> Route {
+    if section == "colours" && colours::PREVIEW {
+        page("display")
+    } else {
+        Route::More {}
+    }
+}
+
 /// One of More's pages, opened from its row.
 #[component]
 pub fn MoreSection(section: String) -> Element {
@@ -144,13 +152,8 @@ pub fn MoreSection(section: String) -> Element {
         "about" => "About",
         _ => "More",
     };
-    let back = if section == "colours" && colours::PREVIEW {
-        page("display")
-    } else {
-        Route::More {}
-    };
     rsx! {
-        SubPageHeader { title, back }
+        SubPageHeader { title }
         div { class: "subpage",
             match section.as_str() {
                 "profile" => rsx! {
@@ -429,7 +432,7 @@ fn Privacy() -> Element {
                 h3 { "AI logging" }
                 p { "If you allow AI, the service you choose receives your submitted meal and menu photos, descriptions, corrections and any API key needed for authentication. Its own privacy and billing terms apply." }
                 p { "A second opinion can retry a photo for up to a day. Pending requests are kept outside backups. Turning AI off clears the queue. You can also remove the key." }
-                Link { to:page("ai"), class:"privacy-action",
+                super::PageLink { to:page("ai"), class:"privacy-action",
                     span { "Manage AI logging" }
                     if ai_on { "On" } else { "Off" }
                     Icon { name:"right" }
@@ -443,7 +446,7 @@ fn Privacy() -> Element {
                 section {
                     h3 { "Health Connect" }
                     p { "If connected, OpenMacro reads weight and body fat and writes meals, water, weight and body fat. Disconnect to stop syncing. Manage permissions and delete shared records in Health Connect." }
-                    Link { to:page("health"), class:"privacy-action",
+                    super::PageLink { to:page("health"), class:"privacy-action",
                         span { "Manage Health Connect" }
                         Icon { name:"right" }
                     }
@@ -464,7 +467,7 @@ fn Privacy() -> Element {
                     p { "OpenMacro opts out of Android cloud backup. Save a private copy of your diary before changing phones or deleting the app." }
                 }
                 p { "Clear history removes your logs, measurements and check-ins. Your profile, foods and settings stay. To remove all local data, delete the app and its data. Delete any exported files separately. Contact a connected service directly to remove copies it holds." }
-                Link { to:page("data"), class:"privacy-action",
+                super::PageLink { to:page("data"), class:"privacy-action",
                     span { "Backup and export" }
                     Icon { name:"right" }
                 }
@@ -497,7 +500,7 @@ fn AboutApp() -> Element {
             p { class: "muted small",
                 "An independent nutrition tracker with public source code. Estimates are for general information. Consult a qualified professional for medical advice."
             }
-            Link { to:page("privacy"), class:"privacy-action", span { "Privacy" } Icon { name:"right" } }
+            super::PageLink { to:page("privacy"), class:"privacy-action", span { "Privacy" } Icon { name:"right" } }
             a { href: "https://github.com/SilverCrocus/OpenMacro", target: "_blank", "github.com/SilverCrocus/OpenMacro" }
         }
     }

@@ -267,9 +267,9 @@ impl Store {
 
     /// Saves changes to an existing entry, matched by its id.
     pub fn update_log_entry(&self, entry: &LogEntry) -> Result<()> {
-        self.conn.execute(
+        let changed = self.conn.execute(
             "UPDATE log_entry SET date = ?1, hour = ?2, name = ?3, amount = ?4, nutrients = ?5,
-             food_id = ?6, meal = ?7, updated_at = ?8 WHERE id = ?9",
+             food_id = ?6, meal = ?7, updated_at = ?8 WHERE id = ?9 AND deleted_at IS NULL",
             params![
                 entry.date.to_string(),
                 entry.hour,
@@ -282,7 +282,33 @@ impl Store {
                 entry.id
             ],
         )?;
+        if changed != 1 {
+            return Err(SqliteError::QueryReturnedNoRows.into());
+        }
         Ok(())
+    }
+
+    /// Delete or restore a selection together. Undo revives the same rows so
+    /// order, meal membership and references to the original IDs survive.
+    pub fn set_log_entries_deleted(&mut self, ids: &[i64], deleted: bool) -> Result<bool> {
+        if ids.is_empty() {
+            return Ok(false);
+        }
+        let tx = self.conn.transaction()?;
+        let at = now();
+        for id in ids {
+            let changed = tx.execute(
+                "UPDATE log_entry SET deleted_at = ?1, updated_at = ?2
+                 WHERE id = ?3 AND (deleted_at IS NULL) = ?4",
+                params![deleted.then_some(&at), at, id, deleted],
+            )?;
+            if changed != 1 {
+                // A missing, duplicate or already changed row cancels the lot.
+                return Ok(false);
+            }
+        }
+        tx.commit()?;
+        Ok(true)
     }
 
     pub fn delete_log_entry(&self, id: i64) -> Result<()> {
@@ -926,6 +952,30 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM log_entry", [], |r| r.get(0))
             .unwrap();
         assert_eq!(rows, 2);
+    }
+
+    #[test]
+    fn undo_delete_preserves_meals_ids_and_order_and_never_restores_half() {
+        let mut store = Store::open_in_memory().unwrap();
+        let mut food = entry(14, 8, 100.0);
+        food.meal = Some("Breakfast".into());
+        let a = store.insert_log_entry(&food).unwrap();
+        let b = store.insert_log_entry(&entry(14, 8, 150.0)).unwrap();
+        let c = store.insert_log_entry(&food).unwrap();
+        let original = store.log_entries().unwrap();
+
+        for invalid in [&[][..], &[a, a], &[a, c + 1]] {
+            assert!(!store.set_log_entries_deleted(invalid, true).unwrap());
+            assert_eq!(store.log_entries().unwrap(), original);
+        }
+        assert!(store.set_log_entries_deleted(&[a, c], true).unwrap());
+        assert!(store.update_log_entry(&original[0]).is_err());
+        assert!(!store.set_log_entries_deleted(&[b, c], true).unwrap());
+        assert!(!store.set_log_entries_deleted(&[a, b], false).unwrap());
+        assert_eq!(store.snapshot().unwrap().log, [original[1].clone()]);
+        assert!(store.set_log_entries_deleted(&[a, c], false).unwrap());
+        assert!(!store.set_log_entries_deleted(&[a, c], false).unwrap());
+        assert_eq!(store.log_entries().unwrap(), original);
     }
 
     #[test]

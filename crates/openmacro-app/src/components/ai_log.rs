@@ -9,7 +9,6 @@ use openmacro_core::nutrients::Nutrient;
 use serde_json::Value;
 
 use super::Icon;
-use crate::Route;
 use crate::ai::{self, SETTINGS};
 use crate::state::{AppState, PlateItem};
 
@@ -120,6 +119,26 @@ pub(crate) struct Round {
 }
 
 pub(crate) static ROUND: GlobalSignal<Round> = Signal::global(Round::default);
+
+impl Round {
+    /// Keep the last answer on the plate until a replacement succeeds.
+    /// In particular, put_on_plate needs its IDs to remove only these foods.
+    pub(crate) fn retake(&mut self) {
+        self.phase = Phase::Camera;
+        self.asked = 0; // Ignore a late second opinion for the previous photo.
+        self.second = Second::None;
+        self.correction = None;
+        if self.plate_ids.is_empty() {
+            self.photo = None;
+        }
+    }
+
+    pub(crate) fn cancel_retake(&mut self) {
+        if self.phase == Phase::Camera && !self.plate_ids.is_empty() {
+            self.phase = Phase::Added;
+        }
+    }
+}
 
 /// Numbers each question asked, across meals, so that an answer to an
 /// earlier one, or its second opinion, is recognised as out of date even
@@ -426,6 +445,12 @@ pub(crate) fn send_correction(state: AppState) {
     }
 }
 
+/// Release the read before ask writes to the same round.
+pub(crate) fn retry(state: AppState) {
+    let correction = ROUND.peek().correction.clone();
+    ask(state, correction);
+}
+
 /// Whether the AI tab has something for the user to send (a photo to
 /// analyse, or a correction) or is sending it. Its button then takes the
 /// footer's main place from Log, so that what's just been written isn't
@@ -547,8 +572,7 @@ pub fn AiTab() -> Element {
                 button {
                     class: "primary",
                     onclick: move |_| {
-                        state.hide_plate();
-                        navigator().push(Route::MoreSection { section: "ai".into() });
+                        super::logger::set_up_ai();
                     },
                     "Set up AI logging"
                 }
@@ -602,20 +626,13 @@ pub fn AiTab() -> Element {
                     textarea {
                         rows: "2",
                         placeholder: "e.g. it's a peanut curry; about 200 g of rice; fried in butter",
-                        value: "{round.note}",
+                        initial_value: "{round.note}",
                         oninput: move |e| ROUND.write().note = e.value(),
                     }
                 }
                 div { class: "button-row",
                     // "Analyse photo" is in the sheet's footer (see PendingAction).
-                    button {
-                        onclick: move |_| {
-                            let mut round = ROUND.write();
-                            round.photo = None;
-                            round.phase = Phase::Camera;
-                        },
-                        "Retake"
-                    }
+                    button { onclick: move |_| ROUND.write().retake(), "Retake" }
                 }
                 p { class: "muted small",
                     "Sent to {service} to estimate the foods and amounts."
@@ -700,7 +717,7 @@ pub fn AiTab() -> Element {
                     textarea {
                         rows: "2",
                         placeholder: "e.g. it was a peanut curry, not chickpea; no rice",
-                        value: "{round.draft}",
+                        initial_value: "{round.draft}",
                         oninput: move |e| ROUND.write().draft = e.value(),
                     }
                 }
@@ -713,7 +730,7 @@ pub fn AiTab() -> Element {
             Phase::Failed(message) => rsx! {
                 p { class: "error pad", role: "alert", "{message}" }
                 div { class: "button-row pad",
-                    button { class: "primary", onclick: move |_| ask(state, ROUND.peek().correction.clone()), "Try again" }
+                    button { class: "primary", onclick: move |_| retry(state), "Try again" }
                     button {
                         onclick: move |_| {
                             // Back to where it was sent from, with what was
@@ -742,7 +759,7 @@ pub fn AiTab() -> Element {
                 textarea {
                     rows: "2",
                     placeholder: "e.g. 2 eggs on toast with butter, or \"about 200 g of rice\"",
-                    value: "{round.note}",
+                    initial_value: "{round.note}",
                     oninput: move |e| ROUND.write().note = e.value(),
                 }
             }
@@ -1101,6 +1118,34 @@ mod tests {
             food_id: Some(format!("ai:{}", name.to_lowercase())),
             grams: Some(grams),
         }
+    }
+
+    #[test]
+    fn retaking_preserves_the_last_answer_but_retires_pending_requests() {
+        let mut round = Round {
+            phase: Phase::Added,
+            photo: Some("original".into()),
+            note: "with milk".into(),
+            asked: 7,
+            second: Second::Asking,
+            plate_ids: vec!["ai:rice#2".into()],
+            ..Round::default()
+        };
+        round.retake();
+        assert_eq!(round.phase, Phase::Camera);
+        assert_eq!(round.asked, 0);
+        assert_eq!(round.second, Second::None);
+        assert_eq!(round.plate_ids, ["ai:rice#2"]);
+        round.cancel_retake();
+        assert_eq!(round.phase, Phase::Added);
+        assert_eq!(round.photo.as_deref(), Some("original"));
+        assert_eq!(round.note, "with milk");
+        // No existing estimate to return to on a first attempt.
+        round.plate_ids.clear();
+        round.retake();
+        round.cancel_retake();
+        assert_eq!(round.phase, Phase::Camera);
+        assert!(round.photo.is_none());
     }
 
     #[test]

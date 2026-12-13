@@ -39,6 +39,33 @@ cargo clippy -p openmacro-app --target aarch64-apple-ios-sim --no-default-featur
 
 The iOS check needs a Mac with Xcode (see [iOS](#ios)).
 
+For the browser checks, use the [Chrome and Puppeteer Core setup](../promo/nearby/README.md#record-locally) and serve the web preview on port 8133. These checks use a disposable diary.
+
+```bash
+dx serve --package openmacro-app --platform web --port 8133 --open false
+# In a second terminal
+for check in scripts/check-*.cjs; do
+  node "$check" || break
+done
+```
+
+Run individual checks with `node scripts/check-logging-flow.cjs`, for example. That check follows a daily chart reading through Log, a paused plate, the calendar and Undo. The overnight check changes the clock inside its own browser page. The camera check uses a simulated camera and local requests.
+
+Run `node scripts/check-sheet-focus.cjs` to check Tab, Shift + Tab and Escape with a calendar, a meal review and a paused draft. When testing Android Back, check that closing a nested sheet leaves its parent open.
+
+On Android, open Search with enough recent foods to scroll. Check the search field after opening the logger, scrolling back to the top and returning from **Repeat a meal → View all**. No food row should overlap the field.
+
+In the portion editor, enter **1 / 2** at the original key positions. The number keys should stay still while the amount is incomplete. Check the same sequence when editing an entry. On iPhone, the nutrient list should scroll behind the keypad without showing below it.
+
+The compact layout check enlarges labels to 150% and reduces the viewport height to simulate a keyboard. On Android, also try Quick Add with a staged meal and the system keyboard. Move between the name, energy and macro fields. The focused field should stay visible and the plate should return when the keyboard closes.
+
+<p>
+  <img width="225" alt="All three diary statuses and the navigation bar at 150% text size on Android" src="screenshots/compact-log.png">
+  <img width="225" alt="Quick Add name field above the Android keyboard with 150% text size" src="screenshots/compact-keyboard.png">
+</p>
+
+If a branch switch leaves the web preview showing old styles, stop the preview, move the generated `target/dx/open-macro/debug/web/public` directory aside and start it again.
+
 ## Android
 
 Android 8 and later need an enabled, updated Android System WebView or Chrome. The interpreter uses [optional chaining](https://v8.dev/features/optional-chaining). When the provider is missing or older than version 80, a native screen explains how to update it without clearing the diary.
@@ -141,7 +168,7 @@ xcrun simctl launch booted dev.openmacro.app
 This workflow publishes **Android APKs on GitHub**. [Store publishing](RELEASE.md) is separate.
 
 1. Update `crates/openmacro-app/Cargo.toml` and `Cargo.lock`, the README, feature guide and release notes. Run the tests and both GitHub preflights above. Check an upgrade from the last published build with a sample diary and a separate test signing identity.
-2. Check the numeric version with `scripts/version-code.sh`. The formula is major × 10,000 + minor × 100 + patch. Minor and patch must each be under 100. Version 0.12.2 is build 1202. The iPhone script uses the same default. Set `OPENMACRO_BUILD_NUMBER` for subsequent store uploads of the same marketing version.
+2. Check the numeric version with `scripts/version-code.sh`. The formula is major × 10,000 + minor × 100 + patch. Minor and patch must each be under 100. Version 0.13.0 is build 1300. The iPhone script uses the same default. Set `OPENMACRO_BUILD_NUMBER` for subsequent store uploads of the same marketing version.
 3. Merge the reviewed changes. Confirm the tested commit matches the intended release tree and CI is green. Prepare concise notes in a file outside the checkout. The update card shows the first few lines as plain text. The workflow appends installation links and source credits.
 4. From that clean merged checkout, verify the commit, version and notes before pushing the single annotated tag. Pushing it starts public distribution.
 

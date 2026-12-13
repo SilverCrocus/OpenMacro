@@ -10,7 +10,7 @@ use openmacro_core::expenditure::{DayStatus, EstimateStatus};
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 use openmacro_core::targets::MacroTargets;
 
-use super::{Icon, Sparkline, fmt0, grouped};
+use super::{Icon, Sparkline, fmt0, grouped, water};
 use crate::state::{AppState, CoachSnapshot, current_hour, day_totals, today, week_start};
 use crate::{Route, prefs};
 
@@ -326,12 +326,8 @@ pub fn Dashboard() -> Element {
             })
     };
 
-    // Water drunk today (logged from the tile), not the water inside foods.
-    let water_ml: f64 = log
-        .iter()
-        .filter(|e| e.date == today && e.food_id.as_deref() == Some(crate::state::WATER_ID))
-        .map(|e| e.nutrients.get_or_zero(Nutrient::Water))
-        .sum();
+    let water_ml = water::logged_ml(&log, today);
+    let water_sizes = water::sizes(&log);
     let water_goal = state
         .coach_settings
         .read()
@@ -412,7 +408,7 @@ pub fn Dashboard() -> Element {
                     h2 { "Log your first meal" }
                     p { "Use + to add food or try Near me to find a meal that fits." }
                     div { class: "welcome-actions",
-                        Link { to: Route::MoreSection { section: "profile".into() },
+                        super::PageLink { to: Route::MoreSection { section: "profile".into() },
                             "Edit profile" Icon { name: "right" }
                         }
                         button { class: "primary", onclick: move |_| state.open_plate(today,current_hour()), "Log food" }
@@ -450,7 +446,7 @@ pub fn Dashboard() -> Element {
         section { class: "weekly-summary",
             div { class: "section-head",
                 h2 {
-                    Link { class: "review-link", to: super::insight::route("week"), aria_label: "Open this week’s review",
+                    super::PageLink { class: "review-link", to: super::insight::route("week"), aria_label: "Open this week’s review",
                         "This week" Icon { name: "right" }
                     }
                 }
@@ -473,7 +469,7 @@ pub fn Dashboard() -> Element {
         }
         // What was eaten set against what was burned, on a bar from a
         // deficit to a surplus, with the plan's mark.
-        Link { to: super::insight::route("energy-balance"), class: "card link-tile energy-card",
+        super::PageLink { to: super::insight::route("energy-balance"), class: "card link-tile energy-card",
             TileHead { title: "Energy balance", icon: "balance" }
             div { class: "energy-head",
                 div { class: "tile-num", "{balance_text}" span { class: "unit", " {energy_unit}/day" } }
@@ -514,19 +510,19 @@ pub fn Dashboard() -> Element {
             h2 { "Your progress" }
         }
         div { class: "tiles",
-            Link { to: super::insight::route("expenditure"), class: "card tile link-tile tone-exp",
+            super::PageLink { to: super::insight::route("expenditure"), class: "card tile link-tile tone-exp",
                 TileHead { title: "Expenditure", icon: "flame" }
                 div { class: "tile-num", {energy(expenditure)} span { class: "unit", " {energy_unit}" } }
                 div { class: "muted", "{status}" }
                 Sparkline { values: exp_series, class: "exp" }
             }
-            Link { to: super::insight::route("weight"), class: "card tile link-tile tone-trend",
+            super::PageLink { to: super::insight::route("weight"), class: "card tile link-tile tone-trend",
                 TileHead { title: "Weight trend", icon: "trend" }
                 div { class: "tile-num", "{trend_text}" span { class: "unit", " {weight_unit}" } }
                 div { class: "muted", "{trend_change_text}" }
                 Sparkline { values: trend_series, class: "trend" }
             }
-            Link { to: super::insight::route("macros"), class: "card tile link-tile tone-accent",
+            super::PageLink { to: super::insight::route("macros"), class: "card tile link-tile tone-accent",
                 TileHead { title: "Calories and macros", icon: "pie" }
                 match &macros_text {
                     Some((pct, protein)) => rsx! {
@@ -540,7 +536,7 @@ pub fn Dashboard() -> Element {
                 }
                 div { class: "muted small", "Last 7 days" }
             }
-            Link { to: super::insight::route("goal"), class: "card tile link-tile tone-trend",
+            super::PageLink { to: super::insight::route("goal"), class: "card tile link-tile tone-trend",
                 TileHead { title: "Goal", icon: "flag" }
                 match goal_text {
                     Some((left, progress)) => rsx! {
@@ -556,7 +552,7 @@ pub fn Dashboard() -> Element {
                     },
                 }
             }
-            Link { to: super::insight::route("nutrients"), class: "card tile link-tile tone-success",
+            super::PageLink { to: super::insight::route("nutrients"), class: "card tile link-tile tone-success",
                 TileHead { title: "Nutrients", icon: "leaf" }
                 if nutrient_days > 0 {
                     div { class: "tile-num", "{nutrients_met}" span { class: "unit", " of {nutrients_known}" } }
@@ -566,7 +562,7 @@ pub fn Dashboard() -> Element {
                     div { class: "muted", "Log a few days to see this" }
                 }
             }
-            Link { to: super::insight::route("body"), class: "card tile link-tile",
+            super::PageLink { to: super::insight::route("body"), class: "card tile link-tile",
                 TileHead { title: "Body", icon: "body" }
                 match body_latest {
                     Some((label, text)) => rsx! {
@@ -580,18 +576,21 @@ pub fn Dashboard() -> Element {
                 }
             }
             section { class: "card tile tone-water",
-                TileHead { title: "Water", icon: "drop" }
+                div { class: "water-head",
+                    TileHead { title: "Water", icon: "drop" }
+                    water::WaterButton { date: today }
+                }
                 div { class: "tile-num", {grouped(fmt0(water_ml))} span { class: "unit", " / {grouped(fmt0(water_goal))} ml" } }
                 div { class: "bar-track tile-progress",
                     div { class: "bar-fill water-fill", style: "width: {(water_ml / water_goal.max(1.0) * 100.0).min(100.0):.0}%" }
                 }
                 div { class: "water-buttons",
-                    for ml in [250.0, 500.0] {
+                    for ml in water_sizes {
                         button {
                             key: "{ml}",
                             class: "chip",
                             aria_label: "Log {ml} ml of water",
-                            onclick: move |_| state.log_water(today, ml),
+                            onclick: move |_| state.log_water(today, current_hour(), ml),
                             "+{ml}"
                         }
                     }

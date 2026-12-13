@@ -27,11 +27,13 @@ pub fn EditEntrySheet(entry: LogEntry) -> Element {
         food_search::resolve_entry(db, &state.custom_foods.read(), &entry).map(|found| found.food)
     };
     let id = entry.id;
+    let water = entry.food_id.as_deref() == Some(WATER_ID);
+    let has_keypad = !water && food.is_some();
     let date_text = entry.date.format("%a %-d %b").to_string();
 
     rsx! {
         div { class: "sheet-backdrop",
-            div { class: "sheet", role: "dialog", aria_label: "Edit {entry.name}",
+            div { class: "sheet", role: "dialog", aria_modal: "true", aria_label: "Edit {entry.name}",
                 header { class: "sheet-header",
                     button {
                         class: "icon-btn",
@@ -56,8 +58,8 @@ pub fn EditEntrySheet(entry: LogEntry) -> Element {
                     }
                     div { class: "sheet-total", "Editing" }
                 }
-                div { class: "sheet-body",
-                    if entry.food_id.as_deref() == Some(WATER_ID) {
+                div { class: "sheet-body", class: if has_keypad { "with-keypad" },
+                    if water {
                         WaterForm { entry: entry.clone(), on_save: move |item| state.update_entry(id, hour(), item) }
                     } else if let Some(food) = food {
                         FoodDetail {
@@ -86,7 +88,7 @@ fn WaterForm(entry: LogEntry, on_save: EventHandler<PlateItem>) -> Element {
             input {
                 r#type: "text",
                 "inputmode": "decimal",
-                value: "{ml}",
+                initial_value: "{ml}",
                 oninput: move |e| ml.set(e.value()),
             }
         }
@@ -145,7 +147,7 @@ fn NumbersForm(entry: LogEntry, on_save: EventHandler<PlateItem>) -> Element {
             span { "Name" }
             input {
                 r#type: "text",
-                value: "{name}",
+                initial_value: "{name}",
                 oninput: move |e| name.set(e.value()),
             }
         }

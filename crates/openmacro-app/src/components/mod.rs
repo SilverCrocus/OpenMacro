@@ -1,12 +1,14 @@
 //! Screens and shared UI pieces.
 
 pub mod ai_log;
+mod calendar;
 mod camera;
 pub mod celebrate;
 mod chart;
 mod checkin;
 mod copy;
 mod dashboard;
+mod dialog;
 mod eat_out;
 mod edit_entry;
 mod food_log;
@@ -18,6 +20,7 @@ mod library;
 mod logger;
 mod menu_snap;
 mod more;
+mod navigation;
 mod near_map;
 mod plan;
 mod recipe;
@@ -26,6 +29,7 @@ mod start;
 pub mod toast;
 #[cfg(not(feature = "play-store"))]
 mod update;
+mod water;
 mod weigh_in;
 
 pub(crate) fn clear_ai_drafts() {
@@ -46,10 +50,10 @@ use dioxus::prelude::*;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 
 use crate::Route;
-use crate::back::use_back_handler;
 use crate::state::{AppState, current_hour};
 use checkin::CheckInSheet;
 use logger::Logger;
+use navigation::{BackLink, PageLink};
 
 #[component]
 pub fn Shell() -> Element {
@@ -58,8 +62,14 @@ pub fn Shell() -> Element {
     let check_in_open = (state.check_in_open)();
     let editing = (state.editing)();
     let log_action = (state.log_action)();
+    let picker = use_context_provider(|| Signal::new(None::<calendar::Target>));
+    let calendar = picker();
 
-    let covered = plate_open || check_in_open || editing.is_some() || log_action.is_some();
+    let covered = plate_open
+        || check_in_open
+        || editing.is_some()
+        || log_action.is_some()
+        || calendar.is_some();
     let route = use_route::<Route>();
     // A deep link always wins over first-run setup.
     let deep_link = !matches!(route, Route::Dashboard {});
@@ -75,10 +85,9 @@ pub fn Shell() -> Element {
         && !check_in_open;
     // WebKit can move the underlying page when a keyboard opens inside a
     // fixed sheet. Remember the caller's position until the last sheet closes.
-    // Navigation (including to settings from the logger) starts a new page.
-    use_effect(use_reactive((&route, &setup), |_| {
-        document::eval("delete document.documentElement.dataset.returnTop; window.scrollTo(0, 0)");
-    }));
+    navigation::use_navigation(&route, setup);
+    insight::use_positions(&route);
+    dialog::use_sheet_focus(covered);
     use_effect(use_reactive((&covered,), |(open,)| {
         if open {
             document::eval("document.documentElement.dataset.returnTop = window.scrollY");
@@ -91,8 +100,6 @@ pub fn Shell() -> Element {
             );
         }
     }));
-    #[cfg(target_os = "android")]
-    crate::back::use_system_back(route != Route::Dashboard {});
 
     rsx! {
         div { class: "app", class: if setup { "first-run" },
@@ -101,8 +108,11 @@ pub fn Shell() -> Element {
             if setup {
                 start::Start {}
             } else {
-                main { class: if matches!(route, Route::Dashboard {}) { "content dashboard" } else { "content" }, Outlet::<Route> {} }
-                NavBar {}
+                main { inert: covered.then_some(""),
+                    class: if matches!(route, Route::Dashboard {}) { "content dashboard" } else { "content" },
+                    Outlet::<Route> {}
+                }
+                NavBar { inert: covered }
             }
             if plate_open {
                 Logger {}
@@ -116,6 +126,9 @@ pub fn Shell() -> Element {
             if let Some(action) = log_action {
                 copy::LogActionSheet { action }
             }
+            if let Some(target) = calendar {
+                calendar::Calendar { target }
+            }
             toast::ToastView {}
             celebrate::Celebrations {}
             RingDefs {}
@@ -124,53 +137,56 @@ pub fn Shell() -> Element {
 }
 
 #[component]
-fn NavBar() -> Element {
+fn NavBar(inert: bool) -> Element {
     let state = use_context::<AppState>();
     let waiting = state.plate.read().items.len();
+    let paused = state.plate.read().paused.is_some();
     // A tab stays marked on the pages it leads to, such as Plan's goal page.
     let route = use_route::<Route>();
     let tab = move |on: bool| if on { "tab active" } else { "tab" };
-    let on_dashboard = matches!(route, Route::Dashboard {} | Route::Insight { .. });
+    let parent = navigation::use_parent();
+    let from_plan =
+        matches!(route, Route::Insight { .. }) && matches!(parent, Some(Route::Plan {}));
+    let on_dashboard = !from_plan && matches!(route, Route::Dashboard {} | Route::Insight { .. });
     let on_log = matches!(route, Route::FoodLog {});
-    let on_plan = matches!(route, Route::Plan {} | Route::PlanSection { .. });
+    let on_plan = from_plan || matches!(route, Route::Plan {} | Route::PlanSection { .. });
     let on_more = matches!(route, Route::More {} | Route::MoreSection { .. });
+    // Re-selecting the visible tab is also a one-tap way out of a long list.
+    let to_top = use_callback(move |_: MouseEvent| {
+        document::eval("window.scrollTo(0, 0)");
+    });
     rsx! {
-        nav { class: "tabbar",
-            Link { to: Route::Dashboard {}, class: tab(on_dashboard),
+        nav { class: "tabbar", inert: inert.then_some(""),
+            Link { to: Route::Dashboard {}, onclick: if matches!(route, Route::Dashboard {}) { to_top }, class: tab(on_dashboard),
                 Icon { name: "dashboard" }
                 span { "Dashboard" }
             }
-            Link { to: Route::FoodLog {}, class: tab(on_log),
+            Link { to: Route::FoodLog {}, onclick: if matches!(route, Route::FoodLog {}) { to_top }, class: tab(on_log),
                 Icon { name: "log" }
                 span { "Log" }
             }
             button {
                 class: "tab-add",
-                aria_label: if waiting > 0 { "Log food ({waiting} on the plate)" } else { "Log food" },
+                aria_label: if waiting > 0 { "Resume plate ({waiting} items)" }
+                    else if paused { "Resume food entry" } else { "Log food" },
                 onclick: move |_| {
-                    // Returning to a draft must not move its food to another day or meal.
-                    let (date, hour) = {
-                        let plate = state.plate.peek();
-                        if plate.items.is_empty() {
-                            let date = if on_log { (state.selected_date)() } else { crate::state::today() };
-                            (date, current_hour())
-                        } else {
-                            (plate.date, plate.hour)
-                        }
-                    };
-                    state.open_plate(date, hour);
+                    let date = if on_log { (state.selected_date)() } else { crate::state::today() };
+                    state.open_plate(date, current_hour());
                 },
                 Icon { name: "plus" }
                 // Keyed by the count, so the badge pops each time it changes.
                 for count in (waiting > 0).then_some(waiting) {
                     span { key: "{count}", class: "tab-add-badge", "{count}" }
                 }
+                if waiting == 0 && paused {
+                    span { class: "tab-add-badge paused-dot", aria_hidden: "true" }
+                }
             }
-            Link { to: Route::Plan {}, class: tab(on_plan),
+            Link { to: Route::Plan {}, onclick: if matches!(route, Route::Plan {}) { to_top }, class: tab(on_plan),
                 Icon { name: "plan" }
                 span { "Plan" }
             }
-            Link { to: Route::More {}, class: tab(on_more),
+            Link { to: Route::More {}, onclick: if matches!(route, Route::More {}) { to_top }, class: tab(on_more),
                 Icon { name: "more" }
                 span { "More" }
             }
@@ -181,17 +197,10 @@ fn NavBar() -> Element {
 /// The title of a page that opens from another, with a way back to it. The
 /// system Back button returns there too.
 #[component]
-pub fn SubPageHeader(title: String, back: Route) -> Element {
-    let nav = navigator();
-    let parent = back.clone();
-    use_back_handler(move |_| {
-        nav.push(parent.clone());
-    });
+pub fn SubPageHeader(title: String) -> Element {
     rsx! {
         header { class: "page-header insight-header",
-            Link { to: back, class: "icon-btn", aria_label: "Back",
-                Icon { name: "left" }
-            }
+            BackLink {}
             h1 { "{title}" }
         }
     }
@@ -208,7 +217,7 @@ pub fn ListRow(
     #[props(default)] value: String,
 ) -> Element {
     rsx! {
-        Link { to, class: "list-row tone-{tone}",
+        PageLink { to, class: "list-row tone-{tone}",
             span { class: "tile-icon", Icon { name: icon } }
             span { class: "list-label", "{label}" }
             span { class: "list-value", "{value}" }

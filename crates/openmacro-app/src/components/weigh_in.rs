@@ -62,7 +62,7 @@ pub(super) fn WeighInCard(on_next: Option<EventHandler<()>>) -> Element {
                     if on_next.is_some() { "Today’s weight" } else { "Weigh in" }
                 }
                 if on_next.is_none() && last.is_some() {
-                    Link { class: "weigh-history", to: super::insight::route("weight"),
+                    super::PageLink { class: "weigh-history", to: super::insight::route("weight"),
                         "History" Icon { name: "right" }
                     }
                 } else {
@@ -121,7 +121,13 @@ fn WeightEditor(
     let kg = parse_weight(&input.read(), unit);
     let position = kg.map_or(base, |kg| tenths(kg, unit));
     let invalid = !input.read().trim().is_empty() && kg.is_none();
-    let mut step = move |by: i32| input.set(display((position + by).clamp(min, max)));
+    // Only the ruler and step buttons should replace text in the field.
+    let mut revision = use_signal(|| 0u32);
+    let adjust = use_callback(move |v| {
+        input.set(display(v));
+        revision += 1;
+    });
+    let step = move |by: i32| adjust.call((position + by).clamp(min, max));
     let mut submitted = use_signal(|| false);
     let hint = display(base);
     let width = if input.read().is_empty() {
@@ -154,20 +160,22 @@ fn WeightEditor(
                     Icon { name: "minus" }
                 }
                 label { class: "weigh-value",
-                    input {
-                        r#type: "text",
-                        "inputmode": "decimal",
-                        "enterkeyhint": "done",
-                        autocomplete: "off",
-                        aria_label: "Weight in {symbol}",
-                        aria_invalid: invalid,
-                        placeholder: "{hint}",
-                        style: "--digits: {width}",
-                        value: "{input}",
-                        onfocus: move |_| {
-                            document::eval("requestAnimationFrame(() => document.querySelector('.weigh-value input:focus')?.select())");
-                        },
-                        oninput: move |e| input.set(e.value()),
+                    for version in [revision()] {
+                        input { key: "{version}",
+                            r#type: "text",
+                            "inputmode": "decimal",
+                            "enterkeyhint": "done",
+                            autocomplete: "off",
+                            aria_label: "Weight in {symbol}",
+                            aria_invalid: invalid,
+                            placeholder: "{hint}",
+                            style: "--digits: {width}",
+                            initial_value: "{input}",
+                            onfocus: move |_| {
+                                document::eval("requestAnimationFrame(() => document.querySelector('.weigh-value input:focus')?.select())");
+                            },
+                            oninput: move |e| input.set(e.value()),
+                        }
                     }
                     span { "{symbol}" }
                 }
@@ -180,7 +188,7 @@ fn WeightEditor(
                     Icon { name: "plus" }
                 }
             }
-            Ruler { position, on_change: move |v| input.set(display(v)) }
+            Ruler { position, on_change: adjust }
             p { class: if invalid { "weigh-note error" } else { "weigh-note muted" }, aria_live: "polite",
                 if invalid {
                     "Enter a weight from {display(min)} to {display(max)} {symbol}."

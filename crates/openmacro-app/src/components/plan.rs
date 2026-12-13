@@ -124,11 +124,11 @@ pub fn Plan() -> Element {
             header { class: "page-header",
                 h1 { "Plan" }
                 div { class: "plan-actions",
-                    Link { to: page("goal"), class: "action-chip",
+                    super::PageLink { to: page("goal"), class: "action-chip",
                         Icon { name: "edit" }
                         "Edit goal"
                     }
-                    Link { to: page("program"), class: "action-chip",
+                    super::PageLink { to: page("program"), class: "action-chip",
                         Icon { name: "sliders" }
                         "Program"
                     }
@@ -150,7 +150,7 @@ pub fn Plan() -> Element {
                     }
                 }
             }
-            Link { to: super::insight::route("weight"), class: "plan-progress",
+            super::PageLink { to: super::insight::route("weight"), class: "plan-progress",
                 div { "Trend weight" strong { "{trend_weight} " small { "{unit}" } } }
                 span { class: "plan-arrow", aria_hidden: "true", "→" }
                 div { "Goal" strong { "{goal_weight} " small { "{unit}" } } }
@@ -269,7 +269,7 @@ pub fn PlanSection(section: String) -> Element {
         _ => "Plan",
     };
     rsx! {
-        SubPageHeader { title, back: Route::Plan {} }
+        SubPageHeader { title }
         div { class: "subpage",
             match section.as_str() {
                 "goal" => rsx! {

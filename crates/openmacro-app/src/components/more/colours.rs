@@ -58,7 +58,7 @@ static ACTIVE: GlobalSignal<Palette> = Signal::global(|| Palette::MidnightMint);
 pub(super) fn ColourLink() -> Element {
     let current = ACTIVE();
     rsx! {
-        Link { to: super::page("colours"), class:"colour-link",
+        super::super::PageLink { to: super::page("colours"), class:"colour-link",
             span { class:"colour-dots", aria_hidden:"true", i {} i {} i {} }
             span { "App colours" }
             span { class:"colour-value", "{current.name()}" }

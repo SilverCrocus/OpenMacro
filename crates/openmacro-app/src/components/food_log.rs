@@ -8,6 +8,7 @@ use openmacro_core::expenditure::DayStatus;
 use openmacro_core::nutrients::{Nutrient, NutrientProfile};
 use openmacro_core::targets::MacroTargets;
 
+use super::calendar::{DateButton, Target};
 use super::copy::{PasteBar, row_name};
 use super::dashboard::{MacroDial, energy, energy_left, macros, remaining_text};
 use super::{Icon, fmt0, food_icon, hour_label, macro_tags};
@@ -19,6 +20,7 @@ use crate::state::{
 #[component]
 pub fn FoodLog() -> Element {
     let mut state = use_context::<AppState>();
+    let parent = super::navigation::use_parent();
     let coach = use_context::<Memo<CoachSnapshot>>();
     let coach = coach.read();
     let selected = (state.selected_date)();
@@ -60,8 +62,13 @@ pub fn FoodLog() -> Element {
     rsx! {
         div { class: "diary",
             div { class: "sticky-head",
+                if let Some(crate::Route::Insight { metric }) = parent {
+                    if let Some(label) = super::insight::title(&metric) {
+                        super::BackLink { caption: label.to_string() }
+                    }
+                }
                 header { class: "page-header",
-                    h1 { "{title}" }
+                    h1 { DateButton { target: Target::Diary, date: selected, label: title } }
                     div { class: "header-actions",
                         button {
                             class: "icon-btn",
@@ -126,6 +133,7 @@ pub fn FoodLog() -> Element {
                         }
                     }
                 }
+                super::water::WaterButton { date: selected, compact: true }
                 if !entries.is_empty() {
                     {
                         let day = entries.clone();
@@ -249,12 +257,6 @@ fn slots(entries: &[LogEntry], first: u32, last: u32) -> Vec<Slot> {
 #[component]
 fn GapRow(date: NaiveDate, start: u32, end: u32) -> Element {
     let state = use_context::<AppState>();
-    let now = current_hour();
-    let hour = if date == today() && (start..=end).contains(&now) {
-        now
-    } else {
-        start
-    };
     let text = if start == end {
         hour_label(start)
     } else {
@@ -265,7 +267,11 @@ fn GapRow(date: NaiveDate, start: u32, end: u32) -> Element {
             button {
                 class: "gap-add",
                 aria_label: "Add food, {text}",
-                onclick: move |_| state.open_plate(date, hour),
+                onclick: move |_| {
+                    let now = current_hour();
+                    let hour = if date == today() && (start..=end).contains(&now) { now } else { start };
+                    state.open_hour(date, hour);
+                },
                 Icon { name: "plus" }
                 span { "{text}" }
             }
@@ -282,7 +288,7 @@ fn day_title(date: NaiveDate) -> String {
     } else if date == today + Duration::days(1) {
         "Tomorrow".into()
     } else {
-        date.format("%a %-d %b").to_string()
+        super::calendar::short_date(date, today)
     }
 }
 
@@ -319,7 +325,7 @@ fn HourRow(date: NaiveDate, hour: u32, entries: Vec<LogEntry>) -> Element {
                 button {
                     class: "hour-add",
                     aria_label: "Add food at {label}",
-                    onclick: move |_| state.open_plate(date, hour),
+                    onclick: move |_| state.open_hour(date, hour),
                     Icon { name: "plus" }
                 }
             }
@@ -384,7 +390,7 @@ fn MealRow(name: String, entries: Vec<LogEntry>) -> Element {
     let mut open = use_signal(|| false);
     let mut confirm_delete = use_signal(|| false);
     let count = entries.len();
-    let ids: Vec<i64> = entries.iter().map(|e| e.id).collect();
+    let meal = entries.clone();
     rsx! {
         div { class: if open() { "meal open" } else { "meal" },
             div { class: "entry meal-head",
@@ -410,9 +416,7 @@ fn MealRow(name: String, entries: Vec<LogEntry>) -> Element {
                         class: "danger",
                         onclick: move |_| {
                             confirm_delete.set(false);
-                            for id in &ids {
-                                state.delete_entry(*id);
-                            }
+                            state.delete_entries(&meal);
                         },
                         "Delete"
                     }
@@ -449,7 +453,6 @@ fn day_tone(date: NaiveDate, today: NaiveDate, fraction: f64) -> &'static str {
 #[component]
 fn EntryRow(entry: LogEntry) -> Element {
     let mut state = use_context::<AppState>();
-    let id = entry.id;
     let open = entry.clone();
     rsx! {
         div { class: "entry",
@@ -460,7 +463,7 @@ fn EntryRow(entry: LogEntry) -> Element {
             button {
                 class: "icon-btn small",
                 aria_label: "Delete {entry.name}",
-                onclick: move |_| state.delete_entry(id),
+                onclick: move |_| state.delete_entries(std::slice::from_ref(&entry)),
                 Icon { name: "close" }
             }
         }
