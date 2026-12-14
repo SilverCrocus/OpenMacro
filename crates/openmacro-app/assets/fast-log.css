@@ -1,9 +1,10 @@
 /* Repeat a meal and food shortcuts */
-/* WebViews 124 and 133 can paint distant rows over the search field.
-   Clip the scroll area and give results their own layer. Meal dialogs
-   are siblings of the scroll area so they can still cover the screen. */
+/* With software rendering, Android WebViews 124 and 133 can paint the
+   meal card again over Recent. Give each top-level section a layer
+   and keep the rows of each results list together. Meal dialogs are
+   siblings of the scroll area so they can still cover the screen. */
 .food-logger > .food-search { contain: paint; }
-.food-search .results { transform: translateZ(0); }
+.food-search > * { transform: translateZ(0); }
 .repeat-heading, .meal-overlay .sheet-header {
   display: flex;
   justify-content: space-between;
