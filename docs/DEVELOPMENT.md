@@ -53,7 +53,7 @@ Run individual checks with `node scripts/check-logging-flow.cjs`, for example. T
 
 Run `node scripts/check-sheet-focus.cjs` to check Tab, Shift + Tab and Escape with a calendar, a meal review and a paused draft. When testing Android Back, check that closing a nested sheet leaves its parent open.
 
-On Android, open Search with enough recent foods to scroll. Check the search field after opening the logger, scrolling back to the top and returning from **Repeat a meal → View all**. No food row should overlap the field.
+On Android, open Search with enough recent foods to scroll and a suggested meal whose name wraps onto two lines. Scroll down and back up, open **Repeat a meal → View all** and return, then type and clear a search. The field should stay clear and the meal should appear once above **Recent**. Compare screenshots with software and host graphics. The card can appear twice even when its layout bounds are correct.
 
 In the portion editor, enter **1 / 2** at the original key positions. The number keys should stay still while the amount is incomplete. Check the same sequence when editing an entry. On iPhone, the nutrient list should scroll behind the keypad without showing below it.
 
@@ -64,6 +64,7 @@ In **More → Display**, choose **System**. Add a portion to the plate, start ty
 On Dashboard, change the system text size between 100%, 150% and 200%. Check the date, totals, macros and seven day labels. Tap a day and return to Dashboard. `scripts/check-compact.cjs` also checks both layouts on a single mounted page.
 
 <p>
+  <img width="225" alt="One suggested meal with a two-line title above Recent on Android" src="screenshots/search-recent.png">
   <img width="225" alt="All three diary statuses and the navigation bar at 150% text size on Android" src="screenshots/compact-log.png">
   <img width="225" alt="Quick Add name field above the Android keyboard with 150% text size" src="screenshots/compact-keyboard.png">
 </p>
