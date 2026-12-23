@@ -1,23 +1,44 @@
 # Eat out near me
 
+[Compare two meals](#current-experience) · [Scan a menu](#scan-the-menu) · [Filter places](#search-and-filters) · [Understand the ranking](ALGORITHMS.md#nearby-meals)
+
 ## Current experience
 
 Open **Near me** from the dashboard for a focused meal list, or choose **+ → Eat out → Near me** to keep the logger tabs visible. The dashboard starts at the current day and hour. An existing plate keeps its date, hour and items. Choose **Use my location** or search for a suburb. Tap the area name to change it. Coverage is Australian. The web preview and builds without `places.db` offer **Explore Melbourne** with sample places.
 
 To search without location permission, type the start of a suburb or postcode. OpenMacro shows up to six choices from the local database, busiest first. Duplicate spellings with the same name, state and postcode share the busiest result’s centre. Melbourne, Melbourne CBD and Melbourne Airport remain separate. Postcodes with leading zeroes work.
 
-The dials show energy and protein left or over for the selected day, including the draft plate. **Best fit** ranks one portion per branch using remaining energy, protein and estimated walk. The first meal previews **After this meal**. The daily balance uses the same rounding as the dashboard, so logging that serving keeps the projected balance. Other sorts are **Shortest walk**, **Most protein** and **Fewest calories** (**Least energy** in kJ). See [how portions and ranks are calculated](ALGORITHMS.md#nearby-meals).
+With a plan, the dials show energy and protein left or over for the selected day, including the draft plate. **Best fit** ranks one portion per branch using remaining energy, protein and estimated walk. The first meal previews **After this meal**. The daily balance uses the same rounding as the dashboard, so logging that serving keeps the projected balance. Other sorts are **Shortest walk**, **Most protein** and **Fewest calories** (**Least energy** in kJ). See [how portions and ranks are calculated](ALGORITHMS.md#nearby-meals).
 
 - Tap the dish or portion to adjust the exact serving shown. Tap the restaurant to browse its full menu. **Log** records the displayed portion at the selected time and offers **Undo**. **Add** keeps it on an existing plate or in a recipe being edited.
 - **Compare** shows up to two portions side by side, including walk, energy, macros and the balance after each choice. **Switch dish** replaces either column when another meal is available. **Filters** opens search and sorting in Compare. A count shows how many constraints and sort changes are active. **Done** closes the controls without resetting the pair. The list and map keep search visible.
 - **Map** uses the same results. Tap an energy label or dot, or use the **Place** selector, to preview a meal or place and get **Directions**. The selected meal comes first when returning to **List**. Changing the area, search, filters or sort clears the selection.
-- Places without a suggested meal follow the meals in distance order. They can still offer a menu or, where OpenMacro lacks one, cuisine tips and **Snap the menu**. AI estimates require review on the plate. See the [accuracy results](#accuracy-results).
+- Places without a suggested meal follow the meals in distance order. Open a venue for its available details, cuisine tips or a [menu scan](#scan-the-menu). You can always use **Search** or **Quick Add** without AI.
 
 | Meals | Map | Compare |
 |---|---|---|
 | ![Meal list and the projected daily balance](screenshots/nearby-meals.png) | ![Map and selected branch in Melbourne](screenshots/nearby-map.png) | ![Two meals and the totals after each](screenshots/nearby-compare.png) |
 
 The list and map show the web preview’s Melbourne sample. Compare shows the Android app with an example diary. Map data from OpenFreeMap, OpenMapTiles and OpenStreetMap contributors.
+
+### Scan the menu
+
+**Published chain menus and comparisons are free.** To estimate a menu OpenMacro doesn’t have, open **+ → Eat out → Near me**, find the venue and tap its name. The steps depend on the [edition](../README.md#choose-your-edition).
+
+#### Google Play and iPhone with Plus
+
+1. Choose **Scan the menu**. Sign in and review sharing if prompted. Choose up to three pages. Tap a page to zoom or remove it. Only **Send menu to OpenAI** submits the pages.
+2. Read up to 20 dishes in printed order. Open **Photo** to check a line against the original. Longer menus offer search. You can also sort by protein, energy or, with targets and a suitable main, **Best fit**.
+3. Tap a dish to see its full description and change your share from ¼ to 2 servings. For a shared set menu you might choose ½ of a main and ¼ of a side. Tap a selected dish again to edit or remove it.
+4. Tap **Review plate** to check the time, portions and totals. **Back to menu** keeps your position. Log once when you are ready. [Undo](FEATURES.md#undo-a-change) reverses the diary entry.
+
+One successful scan uses one of the [two daily menu scans within Plus](SUPPORTER.md#the-offer). Changing shares and adding dishes use the returned figures locally.
+
+#### GitHub APK 0.13.1
+
+Choose **Snap the menu** with a [personal provider](../README.md#github-apk). Add up to three photos, then select **Read the menu**. Expand the remaining dishes below **Best for your day**. **Put on plate** sends a further estimate request for that dish, so the totals can change and the provider may charge again.
+
+Both flows estimate nutrition from menu text. Check the portion you actually ate. A restaurant can confirm ingredients and allergens. Leave faces and payment details out of the photos.
 
 ### Search and filters
 
@@ -39,7 +60,11 @@ The search checks 2, 5 and 10 km in turn, stopping at the first radius with at l
 
 ## Original implementation history
 
-The four phases below record the December 2026 implementation and tests. Their descriptions of the original layout, filters and pin actions predate the [current experience](#current-experience).
+<details>
+<summary>Earlier layouts, menu experiments and accuracy results</summary>
+
+
+The following notes record the original implementation, experiments and design options. References to personal providers and **Put on plate** describe the GitHub flow. For instructions on the submitted store apps, use [Scan the menu](#scan-the-menu).
 
 ### Phase 4: Snap the menu
 
@@ -184,7 +209,13 @@ The plan below asked for these. They were left out when the phases were built (D
 | A tip on each dish Snap the menu reads | Later | The model would write the tips, and could quote figures, which the cuisine tips are written never to do. *Ordering lighter* already shows tips for the kind of place on the same page. |
 | A dashboard tile | Resolved | The dashboard now has a **Near me** shortcut. |
 
+</details>
+
 ## Original plan and research
+
+<details>
+<summary>Historical design proposals, data sources and alternatives considered</summary>
+
 
 The following sections preserve the original proposals, source notes and decisions. See [Current experience](#current-experience) for the implemented flow.
 
@@ -333,7 +364,7 @@ The build follows the same steps as `foods.db`:
 
 - **Library:** [MapLibre GL JS](https://maplibre.org/), bundled as an app asset rather than loaded from a CDN.
   - Driven through `document::eval`, as the camera is.
-  - Or try the [`dioxus-maplibre`](https://crates.io/crates/dioxus-maplibre) crate (0.0.9 in November 2026), if it's mature enough.
+  - Or try the [`dioxus-maplibre`](https://docs.rs/crate/dioxus-maplibre/0.0.9) crate (0.0.9 in November 2026), if it's mature enough.
 - **Tiles:** [OpenFreeMap](https://openfreemap.org/) vector tiles.
   - Free, with no key or registration and no limits on views. Commercial use is allowed.
   - There's no service guarantee, so the list must work without the map.
@@ -408,14 +439,14 @@ The user photographs the menu (up to 3 photos, or a screenshot of the place's on
 - No published study checks AI estimates from restaurant menu text against measured figures.
 - From text, GPT-4 got energy within ±10% for only 35–48% of 222 foods (a JAMA Network Open study, [reported by Healio](https://cm.healio.com/news/primary-care/20240103/ai-shows-potential-in-providing-nutritional-information-researchers-find)).
 - Diners underestimate restaurant meals by 175 kcal on average, more as meals get bigger ([Block et al., BMJ, 2013](https://pubmed.ncbi.nlm.nih.gov/23704170/)).
-- Meals at independent US restaurants averaged 1,327 kcal ([Urban et al., 2013](https://www.pubmed.gov/23700076/)).
+- Meals at independent US restaurants averaged 1,327 kcal ([Urban et al., 2013](https://pubmed.ncbi.nlm.nih.gov/23700076/)).
 
 **Before shipping, measure it** like [AI_PHOTO_EVAL.md](AI_PHOTO_EVAL.md). `menu-eval` does this; see the [accuracy results](#accuracy-results).
 - **Test set:** menu pages of chains whose figures we have, with the numbers hidden.
 - **Measure:** compare the model's estimates with the published figures, for each model we recommend.
 - **Check the picks:** confirm the top three are still good choices.
 
-**Privacy:** the photos go only to the user's AI provider, as with AI logging. The location is never sent.
+The original design sent menu photos to the selected personal provider. See [current privacy details by edition](../SECURITY.md#where-data-goes) for the submitted store service and map requests.
 
 ## Privacy summary
 
@@ -459,3 +490,5 @@ The user photographs the menu (up to 3 photos, or a screenshot of the place's on
 - **Map wrapper:** answered. Our own JavaScript bridge over `document::eval` (`components/near_map.rs`).
 - **Location on devices:** still open. It's tested on the iOS Simulator and an Android 15 emulator, not on real phones, nor on Android 8–11.
 - The dashboard shortcut and the Eat out tab both open **Near me**.
+
+</details>

@@ -1,6 +1,17 @@
 # Food data
 
-OpenMacro searches one SQLite file, `foods.db`, built from public datasets by the `build-food-db` tool in [`crates/openmacro-foods`](../crates/openmacro-foods). The raw downloads and the built database are not committed to git.
+OpenMacro reads `foods.db` for foods and barcodes, `places.db` for venues and suburbs, and [separate JSON files](../crates/openmacro-app/data/chains) for Australian chain menus. The private diary is a different database. The [importers](../crates/openmacro-foods) are in this repository. The raw datasets and generated SQLite files are excluded from Git.
+
+## What ships in 0.13.1
+
+| Channel | Food snapshot | Food rows | With a barcode | Venue snapshot | Venues | Suburbs |
+| --- | --- | ---: | ---: | --- | ---: | ---: |
+| [GitHub Android APK](https://github.com/SilverCrocus/OpenMacro/releases/tag/v0.13.1) | 14 Dec 2026 | 212,508 | 197,580 | 14 Dec 2026 | 116,711 | 5,723 |
+| [Australian store submissions](RELEASE.md#australian-store-submissions) | 19 Nov 2026 | 211,438 | 196,510 | 30 Nov 2026 | 116,711 | 5,723 |
+
+These are database row counts. Some products are available by barcode only. Region selection also affects results. The two editions use different snapshots even though the app version matches. [Inspect a release](#inspect-a-released-catalogue) before comparing search results.
+
+The [store credits page](https://slothkiwistudio.com/openmacro/credits/) provides the store catalogues, source notices, software licences and checksums. The venue snapshot uses Overture `2026-11-18.0` and removes query strings, fragments and unsuitable website links. Rebuilding from live sources can give different results. The 19 chain menus are separate from the catalogue download.
 
 ## Sources
 
@@ -44,7 +55,7 @@ The **Eat out** tab (and search) has the menus of Australian fast-food chains. T
   | dressing | 30 g | AFCD F003607 Dressing, French or Italian |
 - **Ids:** each item has a fixed `id` in its file. Logged entries and favourites find the item by it, so keep it when refreshing a chain, even if the chain renames the item.
 - **What's left out:** limited-time items, anything whose figures don't add up (the energy must be within about 15% of 17 kJ/g protein + 37 kJ/g fat + 17 kJ/g carbohydrate + 8 kJ/g fibre), and anything whose figures disagree with another the chain publishes, such as the kJ on its menu.
-- **Suggestions:** meal-sized orders that fit the calories left today, with the most protein per calorie first. See ALGORITHMS.md §7.
+- **Suggestions:** meal-sized orders that fit the calories left today, with the most protein per calorie first. See [how meals are ranked](ALGORITHMS.md#chain-menus).
 - **Updating:** menus change. To refresh a chain, update its items from the chain's current guide, keeping each item's `id`, and update `source.published` and `source.accessed`.
 
 ## Places to eat (`places.db`)
@@ -52,12 +63,12 @@ The **Eat out** tab (and search) has the menus of Australian fast-food chains. T
 Eat out near me searches a second SQLite file, `places.db`: Australia's places to eat from [Overture Maps](https://docs.overturemaps.org/guides/places/) (CDLA-Permissive-2.0; credit "Overture Maps Foundation"), with opening hours and vegetarian tags from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL; credit "© OpenStreetMap contributors"). It isn't committed to git either:
 
 ```bash
-pip install duckdb
+python3 -m pip install duckdb
 python3 scripts/places/extract-overture.py 2026-11-18.0
-curl -L -o data/raw/places/australia-latest.osm.pbf \
+curl -fL -o data/raw/places/australia-latest.osm.pbf \
     https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
 python3 scripts/places/extract-osm.py data/raw/places/australia-latest.osm.pbf
-cargo run --release -p openmacro-foods --features import --bin build-places-db -- \
+cargo run --locked --release -p openmacro-foods --features import --bin build-places-db -- \
     data/raw/places/overture-au.csv data/places.db --release 2026-11-18.0 \
     --osm data/raw/places/osm-au.csv
 cp data/places.db crates/openmacro-app/assets/places.db
@@ -65,7 +76,7 @@ cp data/places.db crates/openmacro-app/assets/places.db
 
 - **Overture:** the extract reads only Australia's part of Overture's files from their public bucket and takes about a minute.
 - **OpenStreetMap:** Geofabrik's Australia extract is about 1 GB; reading its food places takes seconds. `--osm` is optional: without it, places have no hours.
-- **Licence:** with OpenStreetMap's hours in it, `places.db` is a derived database under the ODbL, as `foods.db` is. The app credits both sources under **More → Food database**, and the build steps above recreate it. Then build the app with `--features bundled-places` (the Android and iOS scripts add it when the file is there). What's kept, how places get their kind and how chain branches are matched are in [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md) and `crates/openmacro-foods/src/import/places.rs`.
+- **Licence:** with OpenStreetMap's hours in it, `places.db` is a derived database under the ODbL, as `foods.db` is. The app credits both sources under **More → Food database**, and the steps above show how to build a new snapshot. Then build the app with `--features bundled-places` (the Android and iOS scripts add it when the file is there). What's kept, how places get their kind and how chain branches are matched are in [EAT_OUT_NEAR_ME.md](EAT_OUT_NEAR_ME.md) and `crates/openmacro-foods/src/import/places.rs`.
 
 ## Building `foods.db`
 
@@ -83,11 +94,11 @@ cp data/places.db crates/openmacro-app/assets/places.db
 2. Build the database and copy it into the app's assets:
 
    ```bash
-   cargo run --release -p openmacro-foods --features import --bin build-food-db -- data/raw data/foods.db
+   cargo run --locked --release -p openmacro-foods --features import --bin build-food-db -- data/raw data/foods.db
    cp data/foods.db crates/openmacro-app/assets/foods.db
    ```
 
-   The Open Food Facts file is streamed, so the build takes about 20 seconds and under 100 MB of RAM. Options:
+   The importer streams the Open Food Facts file. Two options control the size of the result.
    - `--skip-off`: generic foods only (about 7 MB).
    - `--us-min-scans N`: keep only US products scanned at least N times (default 1).
 
@@ -113,16 +124,18 @@ cp data/places.db crates/openmacro-app/assets/places.db
 
 ## Inspect a released catalogue
 
-The signed [Android APK](https://github.com/SilverCrocus/OpenMacro/releases/latest) is a ZIP archive. Each 0.13.1 APK includes the SQLite files used for local search. The filenames contain a build hash. The two architectures for the same release use the same data. Download one APK, [check the signature and file hash](../SECURITY.md#verify-an-android-download), and extract the files into a new directory.
+The signed [GitHub Android APK](https://github.com/SilverCrocus/OpenMacro/releases/tag/v0.13.1) is a ZIP archive. Each 0.13.1 APK includes the SQLite files used for local search. The filenames contain a build hash. The two architectures for the same release use the same data. Download one APK, [check the signature and file hash](../SECURITY.md#verify-an-android-download), and extract the files into a new directory.
 
 ```bash
 apk=/path/to/openmacro-0.13.1-arm64-v8a.apk
 out=$(mktemp -d)
 unzip -p "$apk" 'assets/foods-*.db' > "$out/foods.db"
 unzip -p "$apk" 'assets/places-*.db' > "$out/places.db"
-sqlite3 -readonly "$out/foods.db" 'SELECT * FROM meta; SELECT count(*) FROM food;'
+sqlite3 -readonly "$out/foods.db" "SELECT * FROM meta; SELECT count(*), count(nullif(barcode, '')) FROM food;"
 sqlite3 -readonly "$out/places.db" 'SELECT * FROM meta; SELECT count(*) FROM place; SELECT count(*) FROM suburb;'
 ```
+
+For the store submissions, use **Download the food and place databases** on the [credits page](https://slothkiwistudio.com/openmacro/credits/). Compare the downloaded ZIP’s SHA-256 digest to the published value, then extract `foods.db` and `places.db` from the root of the ZIP. Run the same read-only queries in their directory. The archive includes licences and a manifest.
 
 These files contain catalogue data only. The app creates the private diary separately. The [release workflow](../.github/workflows/release.yml) rebuilds both catalogues. Dates and counts can change with each source snapshot. The [GitHub preflight](DEVELOPMENT.md#android) compares packaged bytes to the build inputs and checks the search index, menu links and embedded credits.
 

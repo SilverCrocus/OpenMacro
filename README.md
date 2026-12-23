@@ -7,7 +7,7 @@
 <p align="center">
   <b>Find meals that fit your day.</b><br>
   Track calories and macros, repeat breakfast and compare nearby Australian menus before you order.<br>
-  Free tracking · No account · Offline diary
+  Free offline diary · No sign-in to track · No ads
 </p>
 
 <p align="center">
@@ -16,13 +16,12 @@
   <a href="LICENSE"><img alt="PolyForm Noncommercial license" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue"></a>
   <img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white">
   <img alt="Made with Rust" src="https://img.shields.io/badge/made%20with-Rust-dea584?logo=rust&logoColor=white">
-  <a href="https://github.com/SilverCrocus/OpenMacro/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/SilverCrocus/OpenMacro?style=flat&color=f2c14e"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/SilverCrocus/OpenMacro/releases/latest"><b>Download for Android</b></a>
+  <a href="https://github.com/SilverCrocus/OpenMacro/releases/latest"><b>Android APK on GitHub</b></a>
   &nbsp;·&nbsp;
-  <a href="#install">Update your app</a>
+  <a href="#choose-your-edition">Compare editions</a>
   &nbsp;·&nbsp;
   <a href="#compare-dinner-in-three-taps">Near me</a>
   &nbsp;·&nbsp;
@@ -30,14 +29,27 @@
   &nbsp;·&nbsp;
   <a href="#ai-logging">AI logging</a>
   &nbsp;·&nbsp;
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="docs/README.md">Guides</a>
 </p>
 
 <p align="center">
   <img src="docs/images/hero.png" width="100%" alt="OpenMacro’s daily macro dial and weekly grid, food log and restaurant suggestions">
 </p>
 
+## Choose your edition
+
+All editions let you log food, set goals, scan barcodes, compare Australian menus and export your diary for free. Your diary stays on your device. You can skip setup and log your first meal without an account.
+
+| Edition | How to get it | Optional AI |
+| --- | --- | --- |
+| Android from GitHub | [Download the signed APK](https://github.com/SilverCrocus/OpenMacro/releases/latest) · [Install or update](#install) | Connect your own provider. It may charge for requests. |
+| Google Play and iPhone | Submitted for Australia. [Check availability](https://slothkiwistudio.com/openmacro/) | Verify your email for one meal photo a day. [OpenMacro Plus](docs/SUPPORTER.md) adds text, corrections and menu scans. |
+
+**Switching from GitHub to Google Play?** The Android editions install side by side. [Save a JSON backup and restore it in the other app](docs/BACKUP.md). Signing in for AI won’t move your diary.
+
 ## New in 0.13.1
+
+These [release notes](docs/releases/0.13.1.md) describe the GitHub APK. See [the Australian release record](docs/RELEASE.md#australian-store-submissions) for the store builds with the same version number.
 
 Changing Android’s theme, text size or display size could leave a blank screen. Now you can keep typing in the same meal. Choose **System** in **More → Display** to follow your phone’s theme.
 
@@ -47,7 +59,7 @@ Pause a meal with **Keep for later**, check another screen and tap **+** to pick
 
 Tap the date to move a meal or find an earlier day. Open a day from a progress chart, correct the entry and return to the same reading. If you edit or delete the wrong item, tap **Undo**.
 
-[Release notes](docs/releases/0.13.1.md) · [All features](docs/FEATURES.md) · [How targets work](docs/ALGORITHMS.md) · [Privacy](SECURITY.md)
+[All features](docs/FEATURES.md) · [How targets work](docs/ALGORITHMS.md) · [Privacy](SECURITY.md)
 
 ## Quick start
 
@@ -60,7 +72,7 @@ Tap the date to move a meal or find an earlier day. Open a day from a progress c
 | Record my weight | Scroll to **Weigh in**. Type a number or drag the ruler, then tap **Save weight**. |
 | Undo a mistake | Tap **Undo** within eight seconds of logging, editing, moving, pasting or deleting an entry. |
 
-**Already using OpenMacro?** [Update in place](#install) to keep your diary. If you last used AI logging before 0.12.0, review your provider in **More → AI logging** and tap **Allow AI logging** to reconnect.
+**Already using the GitHub app?** [Update in place](#updating-an-existing-github-install) to keep your diary. If you last used AI before 0.12.0, review your provider in **More → AI logging** and tap **Allow AI logging** to reconnect.
 
 ## Compare dinner in three taps
 
@@ -106,7 +118,7 @@ Search and meal ranking work offline. **Best fit** considers the energy and prot
 - [Remembered portions, repeat meals and favourites](docs/FEATURES.md#repeat-a-meal-or-portion), custom foods, recipes with cooked weights and quick add
 - Meals from Australian chains including Oporto, KFC, Grill’d, McDonald’s, Subway and GYG. Adjust a portion or leave out an ingredient where the menu supports it.
 - Copy a meal or a whole day, browse the diary by hour and track water
-- AI logging from a photo or a description, with corrections in plain words
+- [AI estimates](#ai-logging) you can review and adjust before logging
 
 ### Insights
 
@@ -118,19 +130,25 @@ Search and meal ranking work offline. **Best fit** considers the energy and prot
 ### Your data
 
 - Your diary, profile and targets stay on your device. Open **More → Privacy** to see how optional services work.
-- [Back up your diary](docs/FEATURES.md#privacy-and-connections) as JSON or export three CSV files for spreadsheets. Keep exports private.
+- [Back up your diary](docs/BACKUP.md) as JSON or export three CSV files for spreadsheets. Keep exports private.
 - Connect Health Connect on Android if you want to import weight and body fat or share nutrition, water and measurements.
 - Choose kcal or kJ, kg or lb, dark or light appearance, reduced motion and haptics in **More → Display**.
 
 ## AI logging
 
-Take a photo or describe your meal. Add details the camera might miss, such as rice weight or cooking oil. Check the suggested foods and portions, then correct them before logging.
+### Google Play and iPhone
 
-**Second opinion** lets another model from the same service check the photo. Its estimate can update an unchanged meal even after logging. You can undo the change or limit second opinions to larger meals. Either estimate can be wrong.
+In the submitted Australian builds, open **More → AI logging** to sign in by email and review what you share with OpenAI. The free allowance covers one successful meal photo without a note per Sydney day. Tap **+ → AI**, check the suggested portions and edit them by hand before logging. Personal provider keys are exclusive to the independent edition.
 
-**Bring your own key** for Google Gemini, OpenRouter, OpenAI, Anthropic or a compatible service such as Ollama over HTTPS. Plain HTTP is limited to 127.0.0.1 on the same device.
+[OpenMacro Plus](docs/SUPPORTER.md) includes up to ten AI actions per day in total, with up to two menu scans within that allowance. The Australian offer is A$7.99 monthly or A$59.99 annually. Eligible annual subscribers can try seven days free. Check the store’s price and renewal terms before confirming. [See how to manage or cancel Plus](docs/SUPPORTER.md#manage-or-restore-a-subscription).
 
-Choose **More → AI logging**, check the destination and allow access. Saving these settings sends nothing. **Test** submits an example about a banana. A meal, menu or correction goes to the selected service with your key for authentication. The service may retain submissions or charge for requests. A second opinion can retry a photo for up to a day. OpenMacro backups exclude keys, AI settings and pending photos. You can turn off AI or remove your key at any time. Read **More → Privacy** for details.
+### GitHub APK
+
+Choose **More → AI logging**, select a provider and approve the destination. You can use your own key with Gemini, OpenRouter, OpenAI, Anthropic or a compatible service such as Ollama over HTTPS. Only 127.0.0.1 on the same device accepts plain HTTP in settings. Saving settings sends nothing. **Test** sends a banana example.
+
+Take a photo or describe a meal. Include details such as cooking oil or measured rice. Your chosen service receives your submission and uses your key for authentication. It may charge for requests or keep what you send. Check the estimate before logging.
+
+**Second opinion** lets another model on the same service check a photo. It can retry for up to a day and update an unchanged meal after logging. You can undo the change, set a size threshold or turn the feature off. [Privacy and controls](SECURITY.md#where-data-goes)
 
 <details>
 <summary><b>How the models compared on 456 photographed meals</b></summary>
@@ -151,7 +169,7 @@ The final column estimates provider costs at three photos per day using prices f
 
 ## Install
 
-**Android 8 or later** with an up-to-date Android System WebView or Chrome. Download the signed APK from [GitHub Releases](https://github.com/SilverCrocus/OpenMacro/releases/latest).
+These steps apply to the **GitHub APK** on Android 8 or later. Update Android System WebView or Chrome, then choose a signed APK from [GitHub Releases](https://github.com/SilverCrocus/OpenMacro/releases/latest). For the store editions, updates come through the store that installed the app.
 
 | Device | File to choose under Assets |
 | --- | --- |
@@ -171,11 +189,13 @@ Open the APK and allow the app that opened it to install OpenMacro if Android as
 
 The GitHub build offers updates on launch. [Obtainium](https://github.com/ImranR98/Obtainium) can also monitor this repository. [Checksums and signing identity](SECURITY.md#verify-an-android-download) are available for verification.
 
-**Other platforms.** iPhone and Google Play builds are still in preparation. The [web preview](docs/DEVELOPMENT.md#build-and-test) uses a small example catalogue and resets on refresh. Supporter purchases and hosted AI scans are proposals. Neither is enabled in this release.
+**Try it in your browser.** The [local web preview](docs/DEVELOPMENT.md#build-and-test) has a sample catalogue and a temporary diary. Reloading clears it.
+
+**Get help.** [Moving your diary](docs/BACKUP.md) · [Support](https://slothkiwistudio.com/openmacro/support/) · [Privacy](https://slothkiwistudio.com/openmacro/privacy/) · [Delete an AI account](https://slothkiwistudio.com/openmacro/delete/)
 
 ## Contributing
 
-To [report a bug or suggest a feature](https://github.com/SilverCrocus/OpenMacro/issues/new/choose), include the app version, device and steps. Remove personal data from screenshots. Never post a diary, health data or API key.
+To [report a bug or suggest a feature](https://github.com/SilverCrocus/OpenMacro/issues/new/choose), include the edition, version, device and steps. Remove personal data from screenshots. Never post a diary, health data or API key.
 
 [Contributing guide](CONTRIBUTING.md) · [Documentation](docs/README.md) · [Roadmap](docs/ROADMAP.md) · [Build and release](docs/DEVELOPMENT.md)
 
@@ -196,4 +216,4 @@ The code is under the [PolyForm Noncommercial License 1.0.0](LICENSE).
 - **Commercial use isn't allowed:** for example, selling it or an app built from it.
 - **Earlier versions:** code released earlier under the MIT license stays under that license.
 
-The food database has its own licences: USDA (public domain), FSANZ (CC BY 4.0) and Open Food Facts (ODbL). So do the places to eat: Overture Maps (CDLA-Permissive-2.0), with opening hours from OpenStreetMap (ODbL). See [docs/FOOD_DATA.md](docs/FOOD_DATA.md).
+The catalogues have separate licences and attribution requirements. See [food and venue sources](docs/FOOD_DATA.md) and [Australian store data, notices and source downloads](https://slothkiwistudio.com/openmacro/credits/).

@@ -1,45 +1,85 @@
 # OpenMacro store listing
 
-**Unpublished draft for English (Australia).** The [GitHub update](releases/0.13.1.md) is independent of store submission. The owner should approve the wording, publisher identity, data rights and disclosures against the final signed build. The suggested name still needs a store availability check.
+**Submitted copy for English (Australia), Play 1313 and iOS 1314.** See the [dated release record](RELEASE.md#australian-store-submissions) for submission and availability information. The [independent GitHub APK](releases/0.13.1.md) has separate features and distribution. Both stores use the published [support](https://slothkiwistudio.com/openmacro/support/), [privacy](https://slothkiwistudio.com/openmacro/privacy/) and [account deletion](https://slothkiwistudio.com/openmacro/delete/) pages.
 
 ## Listing fields
 
-| Field | Draft |
+| Field | Australian listing |
 | --- | --- |
 | App name | OpenMacro |
 | App Store subtitle | Calorie & macro tracker |
 | App Store keywords | food,diary,nutrition,protein,carbs,weight,meal,barcode,restaurant,offline,portion,australia |
-| App Store promotional text | Out for lunch? Compare two meals from nearby Australian chains and see what each would leave for the rest of your day. |
-| Google Play short description | Track calories and macros, repeat meals and compare nearby Australian menus. |
+| App Store promotional text | Compare two meals before you order. See the calories and protein each would leave for the rest of your day. |
+| Google Play short description | Track calories and macros, scan barcodes and compare Australian menus. |
 
-Check [App Store names and subtitles](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/), [version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) and [Google Play listing fields](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en) before submission.
+Keep proposed keyword and title experiments separate from this record. Check [App Store names and subtitles](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/), [version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) and [Google Play listing fields](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en) before submission.
 
-## Description for both stores
+## Google Play description
 
-Find meals that fit your day. OpenMacro shows how many calories and how much protein, fat and carbohydrate you have left. Compare two meals before ordering, or log a favourite breakfast in a couple of taps.
+See how lunch fits your day before you order. OpenMacro shows the calories, protein, fat and carbs each meal would leave, then lets you log the portion you actually eat.
 
-**Eating out in Australia**
+Log your way
 
-Search a suburb or postcode, or share your location. Compare meals at supported Australian chains, see the difference each would make to your day and adjust a portion before logging. Coverage varies. Menus, nutrition values, distances and opening hours are estimates.
+Scan a barcode, search foods offline or enter your own numbers. Repeat yesterday’s breakfast with the portions you used last time. Save recipes, change a serving or switch between calories and kilojoules.
 
-**Logging at home**
+Compare meals before you order
 
-Search foods offline, repeat a meal with its previous portions, scan a barcode or enter the number by hand. Save your own recipes and foods. Switch between calories and kilojoules, kilograms and pounds, or light and dark mode.
+Search an Australian suburb or postcode, or use your location. Put two dishes from supported chains side by side to see how each would change your daily totals. Coverage varies by venue.
 
-**Looking back**
+Choose a goal or just keep a diary
 
-See your week at a glance. Compare the same weekdays across two weeks, open a day’s food log or tap a point on your weight chart. Review your targets at check-in as you build up a record of meals and weigh-ins.
+Start logging without a target, or make a plan to maintain, gain or lose weight. Follow your weight trend, compare weeks and review suggested targets at check-in. You decide what to change.
 
-**Your diary**
+Keep your diary on your phone
 
-Start without an account. Your diary is stored on your device. Export a backup before changing phones. Maps and online barcode lookups use internet services. Optional AI logging uses a provider you choose and may require your own API key. The provider may charge you. Review estimates before logging.
+The tracker works without an account or ads. Export a backup before changing phones. Maps and optional online barcode searches need internet access. You can connect Health Connect to import weight and body fat and share meals, water and measurements.
 
-OpenMacro provides general nutrition information for adults. It is not a medical device and cannot diagnose, treat, cure or prevent a medical condition. Consult a qualified healthcare professional for medical advice, diagnosis or treatment.
+Optional AI estimates
+
+Sign in by email for one meal photo estimate per day. You choose what to send to OpenAI. Check the estimated foods and adjust portions by hand before logging.
+
+OpenMacro Plus includes up to 10 AI actions per day, including up to two menu scans. Describe a meal, correct an estimate or scan a menu, choose dishes and set your share of each. Allowances reset at midnight Sydney time. Estimates require internet access and may pause if the shared service budget or prepaid credit runs out. The diary remains available.
+
+Plus is an optional monthly or annual subscription. Eligible annual subscribers can try seven days free. The annual charge applies when the trial ends. Plans renew automatically unless cancelled before the next charge in Google Play.
+
+For adults aged 18 and over. Food values and meal estimates can be inaccurate. OpenMacro is not a medical device and does not diagnose, treat, cure or prevent any medical condition. Consult a qualified healthcare professional for medical advice, diagnosis or treatment.
+
+## App Store description
+
+See how lunch fits your day before you order. OpenMacro shows the calories, protein, fat and carbs each meal would leave, then lets you log the portion you actually eat.
+
+Log your way
+
+Scan a barcode, search foods offline or enter your own numbers. Repeat yesterday’s breakfast with the portions you used last time. Save recipes, change a serving or switch between calories and kilojoules.
+
+Compare meals before you order
+
+Search an Australian suburb or postcode, or use your location. Put two dishes from supported chains side by side to see how each would change your daily totals. Coverage varies by venue.
+
+Choose a goal or just keep a diary
+
+Start logging without a target, or make a plan to maintain, gain or lose weight. Follow your weight trend, compare weeks and review suggested targets at check-in. You decide what to change.
+
+Keep your diary on your phone
+
+The tracker works without an account or ads. Export a backup before changing phones. Maps and optional online barcode searches need internet access.
+
+Optional AI estimates
+
+Sign in by email for one meal photo estimate per day. You choose what to send to OpenAI. Check the estimated foods and adjust portions by hand before logging.
+
+OpenMacro Plus includes up to 10 AI actions per day, including up to two menu scans. Describe a meal, correct an estimate or scan a menu, choose dishes and set your share of each. Allowances reset at midnight Sydney time. Estimates require internet access and may pause if the shared service budget or prepaid credit runs out. The diary remains available.
+
+Choose a monthly or annual subscription. Eligible annual subscribers can try seven days free, then pay the annual price. Payment is charged to your Apple Account. Plans renew automatically unless cancelled at least 24 hours before the trial or billing period ends. Manage or cancel in your App Store subscriptions.
+
+For adults aged 18 and over. Food values and meal estimates can be inaccurate. OpenMacro is not a medical device and does not diagnose, treat, cure or prevent any medical condition. Consult a qualified healthcare professional for medical advice, diagnosis or treatment.
+
+Privacy policy https://slothkiwistudio.com/openmacro/privacy/
+Terms of use https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 
 ## Platform details
 
-- For Google Play, add the following sentence to the diary paragraph after testing the requested permissions. “You can connect Health Connect to import weight and body fat and share logged meals, water and measurements.” Keep this sentence out of the iPhone listing.
-- Keep [Supporter previews](SUPPORTER.md), hosted AI, prices and accuracy comparisons out of both listings. They need separate release decisions. The web demo has a smaller food catalogue and clears on refresh.
+- Google Play includes Health Connect. Only the iPhone listing includes Apple’s standard terms. Both describe the daily and shared service limits.
 - Use [the approved icon source](../crates/openmacro-app/ios/Assets.xcassets/AppIcon.appiconset/AppIcon.png) for the iPhone build. The Play icon is a square 512 px RGBA PNG version of the same artwork. Keep the full-bleed background. Play applies the mask.
 - The Play feature graphic uses the introductory dial and OpenMacro’s own food illustrations. Its alternative text is “Find meals that fit your day. Salad and fruit inside a three-colour macro dial.”
 
@@ -47,7 +87,7 @@ OpenMacro provides general nutrition information for adults. It is not a medical
 
 ## Screenshots in order
 
-Use the same order on both platforms. Show the app running, with its own controls and native system bars. The first three screens answer what is left, where to eat and how to log again.
+The submission uses the same order on both platforms. Show the app running, with its own controls and native system bars. The first three screens answer what is left, where to eat and how to log again.
 
 | File | Suggested alternative text |
 | --- | --- |
@@ -62,11 +102,13 @@ Use the same order on both platforms. Show the app running, with its own control
 
 ## Repeat the shoot
 
+Run the example generator below from this repository. It creates a local diary. Capture the final images on the candidate app, since store setup, AI and billing screens differ from this checkout.
+
 1. Use an isolated simulator or test phone with no real profile. Generate a new synthetic backup for the local date. The ignored test writes only to a new file and never opens the user’s database.
 
    ```bash
    example_dir="$(mktemp -d)"
-   OPENMACRO_DEMO_OUTPUT="$example_dir/Example.json" cargo test -p openmacro-app write_example_diary -- --ignored
+   OPENMACRO_DEMO_OUTPUT="$example_dir/Example.json" cargo test --locked -p openmacro-app write_example_diary -- --ignored
    ```
 
 2. Copy that file to the test device. Open **More → Backup and export** and review the selected backup. **Confirming restore replaces the local diary.** Use a test profile with AI and health connections off. The fixture contains neither connection. Importing a backup keeps the receiving phone’s connections.
@@ -78,6 +120,6 @@ Use the same order on both platforms. Show the app running, with its own control
 
 ## Review notes for the publisher
 
-No OpenMacro login is required. Use **Skip** for the dashboard or set up a plan. Tap **+** to search and log a food. Near me works with the postcode 3000 without GPS. Meal suggestions depend on availability and time. Weekly comparison needs completed days in both weeks. AI starts off. Describe how to exercise any optional services under the stores’ review arrangements without including a personal API key or real diary.
+**Skip** opens the tracker without an account. A reviewer can search locally, add a portion, compare meals and undo a log. **More → AI logging** opens optional sign-in. Use the confidential review fields for any access instructions. A reviewer can accept or decline sharing before sending an example. To scan a menu, open **Eat out → Near me**, choose a venue and tap **Scan the menu**. For the free path, use a clear photo of food. Verify the results, adjust grams and check the daily balance.
 
-Before distribution, work through the [launch checklist](RELEASE.md).
+Keep credentials out of this file and out of screenshots. Use the [launch checklist](RELEASE.md) before distribution.

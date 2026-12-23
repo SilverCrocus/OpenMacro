@@ -1,10 +1,10 @@
 # OpenMacro algorithms
 
-These are OpenMacro's own designs, built from public, standard methods. They are implemented in [`crates/openmacro-core`](../crates/openmacro-core/src). Every constant here is a default that we expect to tune.
+The [core library](../crates/openmacro-core/src) calculates energy, macros, trends and check-ins. [App state](../crates/openmacro-app/src/state.rs) applies them to the selected day. These are estimates for tracking. Model defaults are implementation details and can change.
 
-Throughout:
-- **ρ** is the energy content of body-mass change: **7700 kcal/kg** (the classic 3500 kcal/lb).
-- All internal values are metric.
+- **ρ** is the energy content of body-mass change used by the model, 7,700 kcal/kg.
+- Internal units are metric. The display can convert energy to kJ and weight to lb.
+- The independent app uses the age saved in the profile. The [store setup](FEATURES.md#first-launch) can derive it from a birthday. When someone skips store setup, the diary can run without a target.
 
 ---
 
@@ -205,7 +205,7 @@ Example: 1752 kcal at 68.4 kg, Moderate, Balanced gives **116 P / 58 F / 190 C**
 
 ## 5. Weekly check-in (`openmacro-core::checkin`)
 
-Targets are recomputed once a week rather than every day, so the plan stays stable.
+A completed check-in fixes the basis for coached targets until the next check-in. Before the first check-in the live estimate supplies that basis.
 
 **Schedule.** The user picks a check-in weekday (Monday by default).
 - Before the first check-in, the next one is due on the next check-in weekday (today if it's that day).
@@ -220,16 +220,10 @@ Targets are recomputed once a week rather than every day, so the plan stays stab
 Days already marked partial or fasted aren't shown again.
 
 **Update.** A check-in stores the current expenditure estimate and trend weight. Until the next check-in:
-- Targets are derived (§4) from those stored values, not the live estimate.
-- Changing the goal or program still applies straight away, using the stored values.
-- Before the first check-in, targets follow the live estimate.
+- Coached targets use the recorded values. A fixed expenditure setting overrides the expenditure estimate. Changes to a goal or program apply immediately.
+- A [manual program](../crates/openmacro-app/src/state.rs) repeats the entered energy and macros on all seven days. A check-in can update the expenditure estimate without changing those manual targets.
 
-The update step shows the old and new expenditure and average target. Once confirmed, the new targets become active immediately.
-
-Planned:
-- program styles: **Collaborative** keeps the user's protein and carb/fat preference and recomputes calories; **Manual** changes nothing;
-- a logging-break explanation when the estimate is holding;
-- switching individual modules off.
+The review compares the old and proposed expenditure and average target. Confirming applies the update. A collaborative program and further explanations for gaps in logging remain ideas for later.
 
 For a **Maintain** goal (rate 0), the rate stays 0 while the trend weight is within ±1.5 % of the goal weight. Outside that band, a gentle ±0.25 %/week correction applies until the trend is back inside (`Goal::effective_rate`). Each check-in records the goal in force, which gives the goal history.
 
@@ -263,12 +257,12 @@ For both chain menus and Near me, remaining energy and protein equal the selecte
 - Mains include burgers, chicken, wraps and rolls, sandwiches, pizza, tacos and burritos, sushi, bowls and salads, and soups. Breakfast counts when the selected logging hour is before 11 am.
 - For pizza slices and individual sushi rolls or pieces, choose the largest whole count that fits, up to eight. Preview and logging use the same count.
 - The menu suggests up to three qualifying meals by protein per calorie, breaking ties by higher energy. If none fit, it shows the lightest mains at one serve each.
-- **Tips:** under each suggestion, the part that saves the most energy, if it saves at least 40 kcal: "Ask for no mayo to save 146 kcal". An estimate reads "about 70 kcal". See FOOD_DATA.md for where parts come from.
+- **Tips:** under each suggestion, the part that saves the most energy, if it saves at least 40 kcal: "Ask for no mayo to save 146 kcal". An estimate reads "about 70 kcal". See [sources for ingredient estimates](FOOD_DATA.md#fast-food-chain-menus).
 - **Leaving off:** in an item's detail, each part can be toggled off. The item's serve loses that part's nutrients and its weight, and that's what's logged.
 
 ### Nearby meals
 
-`openmacro-app/src/nearby_meals.rs` applies [search and filters](EAT_OUT_NEAR_ME.md#search-and-filters) before choosing one portion per branch. It uses the meal sizes above, falling back to the lightest eligible single serve. Explicit dish searches can include items outside the usual mains.
+[The nearby meal selector](../crates/openmacro-app/src/nearby_meals.rs) applies [search and filters](EAT_OUT_NEAR_ME.md#search-and-filters) before choosing one portion per branch. It uses the meal sizes above, falling back to the lightest eligible single serve. Explicit dish searches can include items outside the usual mains.
 
 The list, map and comparison add a serving to the unrounded diary and plate totals. The daily balance is the rounded target minus the rounded combined intake, with ties rounded to even. For kJ, convert both totals before rounding. Protein uses the same calculation in grams. A negative balance reads as an amount over target. Changing units leaves the raw inputs to the ranking unchanged.
 
