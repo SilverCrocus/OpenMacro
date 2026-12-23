@@ -1,33 +1,34 @@
 # Using OpenMacro
 
-This guide covers [0.13.1](releases/0.13.1.md). The [roadmap](ROADMAP.md) lists ideas for later. [Install or update the Android app](../README.md#install).
+This guide covers the [0.13.1 Android APK from GitHub](releases/0.13.1.md) and points out where the [Australian store editions](RELEASE.md#australian-store-submissions) differ. [Compare editions](../README.md#choose-your-edition) · [Back up a diary](BACKUP.md) · [Get support](https://slothkiwistudio.com/openmacro/support/)
 
 ## Getting started
 
 ### First launch
 
-A fresh install offers guided setup, Skip and Restore a backup. The browser preview uses **Explore with demo data** instead of Restore. Existing profiles and deep links go directly to the app. New users who skip can still start setup from the empty dashboard. The app labels those initial dial values as examples.
+Choose **Skip** to log food straight away. Tap **+ → Search**, type a food, tap its name to adjust the serving, then log it. On a phone, **Restore a backup** lets you review an existing [JSON diary](BACKUP.md) first. No account is required.
 
-1. Enter age, sex, height and weight. Switch between cm/kg and in/lb without losing entered measurements.
-2. Pick a typical level of activity.
-3. Choose whether to maintain, lose or gain. Select kcal or kJ. The starting pace follows the goal editor in Plan.
-4. Review today's energy and macro targets. Optionally record today's weigh-in. Save to the dashboard or go straight to the food logger.
+Choose **Set up my plan** for guided adult targets. You can go back to revise your answers. Check the proposed daily energy, protein, fat and carbohydrate targets before saving. You can also record today’s weigh-in.
 
-Before the first entry, Search offers six illustrated searches based on the selected hour. Each opens standard local results. After logging, the user sees their recent foods here.
+| Step | GitHub APK 0.13.1 | Google Play and iPhone submissions |
+| --- | --- | --- |
+| Start a plan | Enter age, sex, height and weight, then activity, goal and units. | Choose Lose, Maintain or Gain and enter your current weight. Lose and Gain also ask for a target weight and pace. Enter your birthday, height, sex for the estimate and activity level. |
+| Keep age up to date | Update your age in your profile. | Age advances on your birthday, or on 1 March in a non-leap year for a 29 February birthday. Edit or remove the date in **More → Your profile**. Removing it keeps the current age for manual updates. |
+| Skip setup | The dashboard labels initial targets as examples. You can set up a plan later. | Start with a diary and no assumed weight or target. Open **Plan** later for guided setup or **Enter my own targets**. Existing logs stay in place. |
 
-The answers stay in memory until you save. Back keeps them and Skip discards them. Only the choice to finish, skip or resume a fresh setup persists with display preferences. The guided estimate uses adult inputs. Profile, Plan, manual targets and the food logger remain available independently.
+A restored profile with only an age keeps it until you supply a birthday. If you save a birthday, the JSON backup includes it. The [web preview from this repo](DEVELOPMENT.md#build-and-test) has an **Explore with demo data** option. The mobile setup screens use that space for restore.
 
 ### Privacy and connections
 
-**More → Privacy** explains local data, optional AI sharing, map requests, Android Health Connect and deletion. **More → AI logging** needs explicit permission for a service before sending a meal, menu, correction, test or second opinion. Switching services or changing a custom address disconnects access. **Turn off AI** keeps the saved key and stops retries. **Remove key** also deletes the key.
+**More → Privacy** explains local storage and optional connections. Your diary is separate from AI and billing. **Clear history** asks for confirmation and keeps the profile, saved foods and settings. Read [where data goes](../SECURITY.md#where-data-goes) before enabling a connection.
 
-**More → Backup and export** saves a JSON backup or three CSV spreadsheets. On Android 8 and 9, [choose a file location](https://developer.android.com/training/data-storage/shared/documents-files) for the JSON or a ZIP of the spreadsheets. Android 10 and later save to **Downloads → OpenMacro**. On iPhone look under **Files → On My iPhone → OpenMacro**. Only the JSON file restores your diary. Keep these unencrypted files in a private place.
+- **More → Backup and export** saves a portable JSON backup or three CSV spreadsheets. Only JSON supports restore. [Check the file locations and transfer steps](BACKUP.md) before changing apps or phones.
+- In the **GitHub APK**, select a provider under **More → AI logging**. Changing the destination requires fresh approval. **Turn off AI** stops retries and keeps the key. **Remove key** removes it too.
+- **Store editions** offer email sign-in and a session sharing prompt. [Manage sharing and Plus](SUPPORTER.md#manage-or-restore-a-subscription) separately from your diary. You can decline sharing and continue tracking.
 
-Selecting a backup opens a review with the date, record counts and a replacement warning on [iPhone](screenshots/iphone-restore.png) and [Android](screenshots/play-restore.png). Cancel to keep the current diary. Only **Replace my data** applies the backup.
+### Store editions and OpenMacro Plus
 
-Backup files exclude device connections, pending photos and keys. Restoring a backup preserves the receiving device's AI and Health Connect settings and discards outstanding retries. **Clear history** asks for confirmation and leaves the profile, saved foods and settings intact.
-
-Version 0.12.0 opts out of Android cloud backup. Keep your own JSON copy before changing devices. After upgrading from an older version, review the service and choose **Allow AI logging** to use it again.
+One successful photo without a note is free each Sydney day after email verification and sharing permission. Plus covers up to ten actions in total, including up to two menu scans. Descriptions and AI corrections count towards the total. Adjusting amounts manually is free. [See the full offer and examples](SUPPORTER.md#the-offer).
 
 ### Navigation
 
@@ -36,7 +37,7 @@ Version 0.12.0 opts out of Android cloud backup. Keep your own JSON copy before 
 | Dashboard | The daily macro dial, weekly grid, Near me, progress and weigh-in |
 | Log | A timeline of the selected day's food |
 | **+** (centre) | The food logger with Search, Scan, AI, Eat out, Quick Add and Library |
-| Plan | Check-in countdown, active program, goal, goal history |
+| Plan | Start or review a plan, see targets, check in and revisit past goals |
 | More | Preferences, privacy, connections, backup, export and About |
 
 The **+** button opens a new plate for the day shown in Log or for today on other tabs. Returning to a plate with food on it keeps its date and hour.
@@ -47,9 +48,9 @@ On Android and in the web preview, use **Tab** and **Shift + Tab** on a keyboard
 
 ## Dashboard
 
-The Midnight Mint dashboard shows today's energy left or over, eaten and targeted. The pink, yellow and blue arcs show protein, fat and carbs. The numbers below the dial give exact amounts. Open **Near me** to find a meal or tap a day in the weekly grid to open its log.
+With targets enabled, the Midnight Mint dashboard shows today’s energy left or over, eaten and targeted. Pink, yellow and blue arcs show protein, fat and carbs. Open **Near me** to find a meal or tap a day in the weekly grid to open its log. In the store editions, skipping setup shows what you have logged without a target.
 
-Scroll down for weigh-in, habits, water, nutrient and body measurements, energy balance and the charts for your plan.
+Scroll down for weigh-in, habits, water and measurements. Setting up a plan adds coaching and goal progress.
 
 ### Leaving the app open overnight
 
@@ -112,7 +113,7 @@ With an empty plate, **Log** records the displayed portion directly. Tap the foo
 | --- | --- |
 | **Search** | Start with recent portions or favourites, repeat a meal or type a name. Results include saved foods, recipes, common foods, menus and packaged products. |
 | **Scan** | Scan a barcode or type its number. Choose what to do if a local match is missing. |
-| **AI** | Send a photo or description to a provider you have enabled. Review the estimated foods, portions and nutrients. Correct them in your own words. A second opinion from another model on the same service can update an unchanged meal after logging. Either estimate can be wrong. [Set up your provider](../README.md#ai-logging). |
+| **AI** | [Photograph a meal](#photograph-a-meal) and review the proposed foods and portions. The GitHub APK supports a personal provider and optional second opinions. In store editions, text descriptions, AI corrections and menu scans require Plus. |
 | **Eat out** | Browse Australian chain menus, check published nutrition and adjust supported items. Find places from the dashboard too. |
 | **Quick Add** | Enter energy in kcal or kJ and optional protein, fat, carbs and alcohol in grams. Check the energy implied by the macros. |
 | **Library** | Create, find and edit your foods and recipes. |
@@ -153,11 +154,12 @@ Quick Add keeps your inputs while you switch tabs. If you start an entry and the
 
 ### Photograph a meal
 
-After setting up AI logging, tap **+ → AI**. Use the whole screen to frame your meal. Tap **Describe** to add details such as the amount of cooking oil, or **Photos** to choose an existing picture.
+Choose **+ → AI** after [setting up the service for your edition](../README.md#ai-logging). Keep private information out of the frame. The full photo may extend beyond the visible preview. Once sharing is enabled, pressing the shutter or choosing **Photos** in the live camera can send the image immediately.
 
-Tapping the shutter or choosing a picture in the camera sends the photo and any note to your selected service. The preview fills the screen, so the full photo sent for analysis can include more at the edges. The calorie ring appears with the estimate. Review the foods and portions before logging.
+- **GitHub APK.** Use **Describe** for details such as cooking oil. Your selected provider receives the meal and any note. A second opinion, if enabled, can update an unchanged meal even after you log it.
+- **Store editions.** For the free photo, leave the note empty. Check the proposed foods, adjust individual portions, or use [the measured food weight](SUPPORTER.md#try-a-meal-photo). An AI correction can resend the photo and previous estimate.
 
-Choose **Retake** to replace the last photo’s estimate. The existing foods stay on the plate until the new estimate succeeds. Use **Add another food** to include both photos. If a request fails, **Try again** resends the same details, including any correction.
+**Retake** keeps the original estimate until the replacement succeeds. **Add another food** keeps both. **Try again** can resend the same details. Check ingredients and portions before logging. Estimates can be wrong.
 
 <img width="480" alt="The same meal in the previous circular viewfinder and the new full-screen camera" src="screenshots/meal-camera-comparison.png">
 
@@ -191,9 +193,9 @@ With Search as the default tab and an empty plate, tap **+** and then **Log** on
 
 ### Near me
 
-Search for an Australian suburb or postcode or use the device's location. Search for a place or dish, filter the list and compare two meals or select a map pin. **Best fit** uses the selected day's remaining energy and protein, including the draft plate, plus estimated walking time. The leading meal and each comparison show what would be left after eating that portion.
+Search for an Australian suburb or postcode or use the device's location. Search for a place or dish, filter the list and compare two meals or select a map pin. With targets set, **Best fit** uses the selected day’s remaining energy and protein, including the draft plate, plus estimated walking time. The leading meal and each comparison show what would be left after eating that portion.
 
-Tap a dish to adjust its serving, tap the venue to browse its menu, or use **Log** or **Add** for the portion shown. Places without a published menu offer optional AI menu estimates for review. See [Near me](EAT_OUT_NEAR_ME.md#current-experience) for coverage and limitations.
+Tap a dish to adjust its serving, tap the venue to browse its menu, or use **Log** or **Add** for the portion shown. For a venue without a built-in menu, look for **Snap the menu** in the GitHub APK or **Scan the menu** with Plus in the store editions. [Compare the two flows](EAT_OUT_NEAR_ME.md#scan-the-menu) before sending a photo. See [Near me](EAT_OUT_NEAR_ME.md#current-experience) for coverage and limitations.
 
 ### Adjust a portion before logging
 
@@ -265,4 +267,4 @@ Choose **System** to follow your phone’s theme. Pick **Light** or **Dark** to 
 
 The signed [GitHub APK](../README.md#install) checks for a new release on launch. **More → About → Check for updates** checks again. Open the update on the dashboard. Android asks before installing. Keep the existing app installed to retain your diary.
 
-The [Play build](DEVELOPMENT.md#google-play-bundle) excludes the GitHub updater and installer permission. The Play and [iPhone](APP_STORE.md) builds are in preparation. Tracking is free. [Extra palettes and hosted AI](SUPPORTER.md) are proposals.
+The [Australian store builds](RELEASE.md#australian-store-submissions) use their respective stores for updates. The Play app and GitHub APK can coexist. Follow [the transfer guide](BACKUP.md) to move a diary between them. [Extra palettes](SUPPORTER.md#existing-colour-previews) are separate development previews.

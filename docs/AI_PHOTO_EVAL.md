@@ -1,8 +1,12 @@
-# AI photo logging: model comparison
+# AI photo logging and portion estimates
 
-Which vision model should OpenMacro use to log food from a photo? We
-measured models on real photos rather than relying on published
-benchmarks, which lag a model generation behind.
+The [GitHub APK](../README.md#github-apk) lets people choose a provider. The [store builds](SUPPORTER.md) use a hosted service and let people enter a measured weight. Check suggested foods and portions before logging in either edition.
+
+## What the tests cover
+
+- **November 2026.** The [provider comparison](#results) below covers 456 overhead photos. Prices, model names and latency describe that experiment. They are separate from subscription pricing and current model availability.
+- **December 2026.** A [portion study](#can-a-local-model-improve-portions) tested the effect of changing the estimated weight on a subset of the same dishes. The follow-up used different methods. Compare methods within a study.
+- Both used [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) cafeteria meals with weighed ingredients. The results cannot predict an individual meal, home cooking or an Australian restaurant portion.
 
 ## Method
 
@@ -264,6 +268,8 @@ mixture.
 
 ## Recommendation
 
+The following recommendations describe the November experiment with user-selected providers. The database matcher and the proposed provider choices are research options. For the actual submission flow see [Hosted AI and Plus](ARCHITECTURE.md#hosted-ai-and-plus).
+
 - **Gemini 4 Carbon is our lead model.** It is the most accurate, and its
   food names match the database best. Use it where accuracy matters
   most, such as a paid tier, and as the model to beat in future
@@ -289,15 +295,40 @@ mixture.
   amounts they know, such as "about 200 g of rice": no prompt change or
   repeated asking improved the models' own weights.
 
+## Can a local model improve portions?
+
+A December follow-up tested an editable estimate from OpenAI Terra, a local weight model and a measured-weight correction. We used 2,482 overhead training meals and compared the methods on 224 evaluation dishes. The local comparison kept the food names and nutrient density from the remote answer. It weighted estimated grams 75% locally and 25% remotely, rejecting suggestions outside half to twice the estimated starting weight.
+
+| Same 224 meals | Mean absolute error in kcal | Errors above 200 kcal |
+| --- | ---: | ---: |
+| Direct editable estimate | 89.00 | 27 |
+| Remote food names with local portions and a nutrient lookup | 103.50 | 36 |
+| Editable estimate with the optional local weight comparison | 58.97 | 8 |
+| Editable estimate rescaled to the known total weight | 50.55 | 8 |
+
+The last row simulates a correct scale reading. It still has error because the ingredients and relative quantities can be wrong.
+
+**Camera angle mattered.** On 187 meals with additional camera views, we held the remote overhead answer fixed and changed only the local model’s input. Mean absolute error was 92.98 kcal for the original answer and 59.93 kcal for the overhead adjustment. The two side views raised it to 115.47 and 110.41 kcal.
+
+The comparison rule was developed after inspecting the results. It needs independent testing. The submitted store builds leave out the experimental model weights and offer [manual total weight entry](SUPPORTER.md#try-a-meal-photo). These figures are exploratory, with no accuracy guarantee for the app.
+
 ## Rerunning
 
+The [evaluation tool](../crates/openmacro-ai/src/bin/food-photo-eval.rs) in this checkout covers the provider experiment. The December training and conversion pipeline is separate. Build the tool without using a key or making inference calls.
+
 ```bash
-cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- fetch data/nutrition5k
-cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- models --keys ~/.openmacro-eval/keys.env --filter flash
-cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- run data/nutrition5k --keys ~/.openmacro-eval/keys.env --model openrouter:google/gemini-3.1-flash-lite
-cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- run data/nutrition5k --keys ~/.openmacro-eval/keys.env --split tune --limit 100 --model anthropic:claude-haiku-5-5@low+freeform
-cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- report data/nutrition5k --foods crates/openmacro-app/assets/foods.db --price anthropic:claude-haiku-5-5+freeform=0.10,0.50
-cargo run --release -p openmacro-ai --features eval --bin food-photo-eval -- matching data/nutrition5k --foods crates/openmacro-app/assets/foods.db --split tune --disagree openrouter:google/gemini-4-carbon
+cargo check --locked -p openmacro-ai --features eval --bin food-photo-eval
+```
+
+The examples below run from the repository root. `fetch` downloads public data. `models` contacts a provider and `run` submits photos and can incur charges. Use a restricted test credential outside Git, confirm available model identifiers and set a small `--limit` before testing. Never substitute customer data. Prepare [`foods.db`](FOOD_DATA.md#building-foodsdb) before using `report` or `matching`.
+
+```bash
+cargo run --locked --release -p openmacro-ai --features eval --bin food-photo-eval -- fetch data/nutrition5k
+cargo run --locked --release -p openmacro-ai --features eval --bin food-photo-eval -- models --keys ~/.openmacro-eval/keys.env --filter flash
+cargo run --locked --release -p openmacro-ai --features eval --bin food-photo-eval -- run data/nutrition5k --keys ~/.openmacro-eval/keys.env --split tune --limit 1 --model openrouter:google/gemini-3.1-flash-lite
+cargo run --locked --release -p openmacro-ai --features eval --bin food-photo-eval -- run data/nutrition5k --keys ~/.openmacro-eval/keys.env --split tune --limit 1 --model anthropic:claude-haiku-5-5@low+freeform
+cargo run --locked --release -p openmacro-ai --features eval --bin food-photo-eval -- report data/nutrition5k --foods crates/openmacro-app/assets/foods.db --price anthropic:claude-haiku-5-5+freeform=0.10,0.50
+cargo run --locked --release -p openmacro-ai --features eval --bin food-photo-eval -- matching data/nutrition5k --foods crates/openmacro-app/assets/foods.db --split tune --disagree openrouter:google/gemini-4-carbon
 ```
 
 - A model is `provider:model`, then optionally `@effort` and `+freeform`.

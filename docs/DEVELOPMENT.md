@@ -1,8 +1,8 @@
 # Development
 
-How to build, test and release OpenMacro. For how to contribute, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+These commands run from the root of the public repository. Start with [the web preview](#build-and-test) for a disposable diary, [Android](#android) for a local APK or [iOS](#ios) for a simulator. See [Contributing](../CONTRIBUTING.md) for review expectations.
 
-For store distribution, start with the [mobile launch checklist](RELEASE.md) and the [listing and screenshot guide](STORE_LISTING.md). The GitHub release workflow below is separate.
+**Which build am I testing?** This source tree implements the independent app with personal AI providers. The `play-store` feature changes Android update behaviour. It does not add Plus, email sign-in, the store app ID or hosted AI. The [Australian store submissions](RELEASE.md#australian-store-submissions) have separate release code. Keep store-only steps out of local setup.
 
 ## Layout
 
@@ -18,36 +18,52 @@ Design notes: [ARCHITECTURE.md](ARCHITECTURE.md), [ALGORITHMS.md](ALGORITHMS.md)
 
 ## Build and test
 
-You need Rust (stable) and the Dioxus CLI 0.7 (`dx`). Install it with `cargo install dioxus-cli --version 0.7.10`, or download a prebuilt binary from the Dioxus releases page.
+Install stable Rust with rustup, Python 3 with SQLite FTS5 support and the Dioxus CLI used by the [release workflow](../.github/workflows/release.yml). Check `dx --version` before installing another copy.
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install dioxus-cli --version 0.7.10 --locked
+dx serve --package openmacro-app --platform web --port 8133 --addr 127.0.0.1 --open false
+```
+
+Wait for **Build completed successfully** and open `http://127.0.0.1:8133/` in your browser. The server may respond while Rust is still compiling. In this checkout, choose **Explore with demo data** on first launch or **More → Backup and export → Replace with demo data** to populate the web diary. Reloading starts over. The browser has a sample catalogue and holds the diary in memory. Mobile apps use local storage and offer backup restore.
+
+### Local checks
+
+The [CI workflow](../.github/workflows/ci.yml) covers formatting, packaging tests, Clippy, Rust tests, WebAssembly and iOS. These commands also enforce the checked-in lockfile.
 
 ```bash
 cargo fmt --all --check
 python3 -m unittest discover -s scripts
 cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
-dx serve --package openmacro-app --platform web
+TZ=UTC cargo test --locked
+cargo check --locked -p openmacro-app --target wasm32-unknown-unknown
 ```
 
-The web preview runs in your browser and keeps data in memory only. Tap **Explore with demo data** at first launch or **More → Backup and export → Replace with demo data** for a filled-in account. Reload for another clean setup. Native builds keep the user's history separate and offer backup restore.
+**Time zones.** The [backup filename test](../crates/openmacro-app/src/backup.rs) uses noon UTC on 15 October 2026 and expects 15 October. The filename uses local time, so that instant falls on 16 October in Auckland. `TZ=UTC` applies to that command only in a POSIX shell. To investigate the local date, run `cargo test --locked -p openmacro-app backup::tests::round_trips_and_summarises` without the prefix.
 
-Use Python 3 with SQLite FTS5 for the package tests. CI also checks the web target and, on a Mac, the iOS build.
+On a Mac with [Xcode](#ios), also run the simulator compile check. This checks the iOS-only Rust code without installing the app.
 
 ```bash
-cargo check -p openmacro-app --target wasm32-unknown-unknown
-cargo clippy -p openmacro-app --target aarch64-apple-ios-sim --no-default-features --features mobile -- -D warnings
+rustup target add aarch64-apple-ios-sim
+cargo clippy --locked -p openmacro-app --target aarch64-apple-ios-sim --no-default-features --features mobile -- -D warnings
 ```
 
-The iOS check needs a Mac with Xcode (see [iOS](#ios)).
+### Browser checks
 
-For the browser checks, use the [Chrome and Puppeteer Core setup](../promo/nearby/README.md#record-locally) and serve the web preview on port 8133. These checks use a disposable diary.
+Leave the [web preview](#build-and-test) running. In a second terminal at the same repository root, use Node.js, Chrome and Puppeteer Core. Supply the Chrome executable for your platform. This example uses macOS and an isolated dependency directory.
 
 ```bash
-dx serve --package openmacro-app --platform web --port 8133 --open false
-# In a second terminal
+work=$(mktemp -d)
+npm install --prefix "$work" puppeteer-core@25.19.0
+export NODE_PATH="$work/node_modules"
+export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 for check in scripts/check-*.cjs; do
   node "$check" || break
 done
 ```
+
+The scripts open disposable browser profiles on port 8133 and use the example diary. The loop stops at the first failure. Read its output and run any remaining checks after addressing the failure. If the first navigation times out, wait for compilation to finish and rerun the affected script. [Record the nearby demo](../promo/nearby/README.md#record-locally) with the same setup.
 
 Run individual checks with `node scripts/check-logging-flow.cjs`, for example. That check follows a daily chart reading through Log, a paused plate, the calendar and Undo. The overnight check changes the clock inside its own browser page. The camera check uses a simulated camera and local requests.
 
@@ -98,12 +114,12 @@ python3 scripts/github_apk.py target/unsigned-x86_64.apk x86_64
 
 The release variant applies the launcher artwork, version code, JNI keep rules and loopback network policy. The preflight reads the manifest with `apkanalyzer` and checks the release flags, CPU and native libraries, updater, absence of the development palette preview and [packaged catalogues](FOOD_DATA.md#inspect-a-released-catalogue).
 
-- **Manifest and activity:** `crates/openmacro-app/android/` holds the Android manifest and `MainActivity.kt`, which replace the ones `dx` generates. `MainActivity.kt` has the Health Connect bridge and the app's HTTP bridge for AI logging.
-- **Icon**. Edit the Open Spoon artwork in `crates/openmacro-app/assets/open-spoon.svg`, then run `python3 scripts/make-android-icons.py` with Pillow and resvg-py installed. It writes the Android launcher icons, including the themed-icon layer for Android 13+, the iOS icon, the app's favicon, and the rounded icon in `docs/images/` and `promo/tour/assets/`. `docs/images/social-preview.png` has the icon in it too and is updated by hand.
+- **Manifest and activity.** `crates/openmacro-app/android/` holds the Android manifest and `MainActivity.kt`, which replace the ones `dx` generates. `MainActivity.kt` has the Health Connect bridge and the app's HTTP bridge for AI logging.
+- **Icon.** Edit the Open Spoon artwork in `crates/openmacro-app/assets/open-spoon.svg`, then run `python3 scripts/make-android-icons.py` with Pillow and resvg-py installed. It writes the Android launcher icons, including the themed-icon layer for Android 13+, the iOS icon, the app's favicon, and the rounded icon in `docs/images/` and `promo/tour/assets/`. `docs/images/social-preview.png` has the icon in it too and is updated by hand.
 
 ### Google Play bundle
 
-Use the release script for the store. It builds a separate unsigned arm64 AAB from both [food](FOOD_DATA.md) and [restaurant](EAT_OUT_NEAR_ME.md) databases. The normal GitHub APK keeps its own updater. Both channels currently share the package name. Plan the signing key and test upgrades before switching channels or publishing a higher version code. See [Android app signing](https://developer.android.com/studio/publish/app-signing).
+This is a **local packaging exercise**. [`scripts/android-play.sh`](../scripts/android-play.sh) produces an unsigned arm64 AAB from both [SQLite catalogues](FOOD_DATA.md). Its [preflight](../scripts/check-play.py) expects `dev.openmacro.app`, the same ID as the independent Android app. Use a disposable emulator to avoid a signature conflict with a real diary. The submitted Play ID is `dev.openmacro.play`. **Do not upload this local bundle as a store update.**
 
 Install the [official bundletool JAR](https://developer.android.com/tools/bundletool) and use a matching NDK, SDK, JDK and Dioxus CLI. Set `BUNDLETOOL_JAR` for automatic verification or run the last step separately.
 
@@ -119,40 +135,38 @@ python3 scripts/check-play.py target/openmacro-play.aab
 - The staged Gradle project uses [API 36](https://developer.android.com/google/play/requirements/target-sdk) and [AGP 8.13](https://developer.android.com/build/releases/agp-8-13-0-release-notes). The script strips only its own copy of the native library. Retain the matching symbols in the generated dx project for diagnosing crashes. Avoid running two Android builds at once because dx shares one output folder.
 - Dioxus sends UI updates through an in-process loopback WebSocket. Only 127.0.0.1 gets a cleartext exception. Removing it can leave a blank WebView despite a valid bundle. See [Android network security configuration](https://developer.android.com/privacy-and-security/security-config).
 - Check the merged manifest, version, [bundled databases](RELEASE.md#build-and-verify), release flags and [16 KB alignment](https://developer.android.com/guide/practices/page-sizes) with the preflight script. Exercise a bundletool-generated APK on a clean test device and an upgrade. Test system bars, keyboard, camera denial, manual search, offline restart, Health Connect and backup export. Play builds opt out of automatic Android backup. Use **More → Backup and export** before changing devices.
-- The script has no upload key or publishing step. Use a private upload key and Play's internal testing track once the publisher account is ready. Keep keys and passwords out of the repository. Check the signed build and Play's pre-launch report before rollout.
+- The script neither signs nor uploads. Follow the [separate release checklist](RELEASE.md#before-the-next-submission) for the actual store candidate. Keep signing keys and credentials outside Git.
 
 ## iOS
 
-**Setup:**
+**Prerequisites**
+
 1. On a Mac, install Xcode. Open it once to accept its licence and install the iOS platform (the Simulator).
-2. Add the Rust targets:
+2. Add the Rust targets.
 
    ```bash
    rustup target add aarch64-apple-ios-sim aarch64-apple-ios
    ```
 
-The build uses `/Applications/Xcode.app` even if `xcode-select` points at the Command Line Tools; set `DEVELOPER_DIR` to use another Xcode.
+The script uses `/Applications/Xcode.app` by default. Set `DEVELOPER_DIR` to use a different Xcode installation.
 
-**Build:**
+**Build locally**
 
 ```bash
-scripts/ios-app.sh sim             # the iOS Simulator (Apple silicon)
-scripts/ios-app.sh device --release  # an iPhone
-python3 scripts/check-ios.py target/ios/device-release/OpenMacro.app
+scripts/ios-app.sh sim
 ```
 
-The script builds with `dx` and prints the app's path. It bundles the food and places databases when `crates/openmacro-app/assets/foods.db` and `places.db` exist (see [FOOD_DATA.md](FOOD_DATA.md)). Then it fills in what `dx` can't:
-- the icon and the launch screen's colour, compiled from `crates/openmacro-app/ios/Assets.xcassets` with Xcode's `actool`;
-- in `Info.plist`: a plain launch screen in the app's background colour, iPhone only, portrait only, and iOS 15 or later (the web view's camera needs 14.3).
-
-**Run it in the Simulator:**
+The script assembles the icon, launch colour, plist and bundle in `target/ios/sim-debug/OpenMacro.app`. With one dedicated simulator already booted, install the debug build there. Use a separate simulator if the store edition is installed, since the bundle IDs match.
 
 ```bash
-xcrun simctl install booted <app path>
+xcrun simctl install booted target/ios/sim-debug/OpenMacro.app
 xcrun simctl launch booted dev.openmacro.app
 ```
 
-**Where things live in the code:**
+The development build falls back to samples if the databases are absent. For [release packaging checks](APP_STORE.md#build-and-inspect), supply both [databases](FOOD_DATA.md). Build simulator and device variants sequentially.
+
+### iOS source notes
+
 - **iOS 27:** apps built with the iOS 27 SDK must use UIKit's scene life cycle, which Dioxus 0.7.10's window library (tao 0.34) lacks. Until a Dioxus release fixes it, the workspace patches in a copy of dioxus-desktop that uses tao 0.37 on iOS; see [vendor/README.md](../vendor/README.md). `Dioxus.toml` declares the single scene.
 - **Info.plist entries:** `[ios.plist]` in `crates/openmacro-app/Dioxus.toml` adds file sharing and the export-compliance answer. `[permissions.camera]` sets the camera prompt's text.
 - **Device-specific code:** `cfg(target_os = "ios")`:
@@ -164,18 +178,18 @@ xcrun simctl launch booted dev.openmacro.app
   - Custom providers need HTTPS. Only 127.0.0.1 on this device accepts HTTP in the settings. Check iOS transport and cross-origin restrictions with the intended service.
 - **Health Connect:** hidden on iOS.
 
-**App Store:** signing a device build and getting it to the App Store isn't scripted yet. For that and the rest of the release checklist, see [APP_STORE.md](APP_STORE.md).
+The local script leaves distribution signing and upload to the publisher. See the [iPhone checklist](APP_STORE.md).
 
-**Icon:** `scripts/make-android-icons.py` draws the iOS icon too.
+`scripts/make-android-icons.py` also draws the iOS icon.
 
 ## Releasing
 
 This workflow publishes **Android APKs on GitHub**. [Store publishing](RELEASE.md) is separate.
 
 1. Update `crates/openmacro-app/Cargo.toml` and `Cargo.lock`, the README, feature guide and release notes. Run the tests and both GitHub preflights above. Check an upgrade from the last published build with a sample diary and a separate test signing identity.
-2. Check the numeric version with `scripts/version-code.sh`. The formula is major × 10,000 + minor × 100 + patch. Minor and patch must each be under 100. Version 0.13.1 is build 1301. The iPhone script uses the same default. Set `OPENMACRO_BUILD_NUMBER` for subsequent store uploads of the same marketing version.
+2. Check the numeric version with `scripts/version-code.sh`. The formula is major × 10,000 + minor × 100 + patch. Minor and patch must each be under 100. Version 0.13.1 is build 1301. The iPhone script uses the same default. The iPhone script accepts `OPENMACRO_BUILD_NUMBER` to override that default. The public Android scripts derive the code from Cargo. Keep the independent version code separate from the [store upload numbers](RELEASE.md#australian-store-submissions).
 3. Merge the reviewed changes. Confirm the tested commit matches the intended release tree and CI is green. Prepare concise notes in a file outside the checkout. The update card shows the first few lines as plain text. The workflow appends installation links and source credits.
-4. From that clean merged checkout, verify the commit, version and notes before pushing the single annotated tag. Pushing it starts public distribution.
+4. From that clean merged checkout, verify the commit, version and notes before pushing the single annotated tag. **Pushing the tag starts public distribution.** Documentation changes use an ordinary branch and pull request. Never tag a documentation change to run CI.
 
 ```bash
 git fetch origin main --tags
